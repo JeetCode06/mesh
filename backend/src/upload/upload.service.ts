@@ -376,6 +376,14 @@ export class UploadService implements OnModuleInit {
     };
   }
 
+  /** Reads a stored object fully into memory (for small files). */
+  async getObjectBuffer(urlOrKey: string): Promise<Buffer> {
+    const { body } = await this.getObjectStream(urlOrKey);
+    const chunks: Buffer[] = [];
+    for await (const chunk of body) chunks.push(Buffer.from(chunk as Buffer));
+    return Buffer.concat(chunks);
+  }
+
   // ---------------------------------------------------------------------------
   // Deletion
   // ---------------------------------------------------------------------------

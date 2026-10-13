@@ -15,7 +15,6 @@ import { UsersService } from '../users/users.service';
 import {
   resolveVariables,
   generateCertificatePdf,
-  downloadImageBuffer,
 } from './certificate-pdf.helper';
 
 export interface CertificateJobPayload {
@@ -32,10 +31,7 @@ export interface SeriesCertificateJobPayload {
   triggeredBy: string;
 }
 
-import {
-  EMAIL_CERT_URL_TTL_SECONDS,
-  TEMPLATE_FETCH_TTL_SECONDS,
-} from './certificates.constants';
+import { EMAIL_CERT_URL_TTL_SECONDS } from './certificates.constants';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
 
 const BATCH_SIZE = 5;
@@ -95,11 +91,10 @@ export class CertificateProcessor extends WorkerHost {
       throw new Error(`No certificate template found for event ${eventId}.`);
     }
 
-    const signedTemplateUrl = await this.uploadService.getSignedUrl(
+    // Templates are stored by Mesh itself, so read them straight from storage.
+    const templateImageBuffer = await this.uploadService.getObjectBuffer(
       template.template_image_url,
-      TEMPLATE_FETCH_TTL_SECONDS,
     );
-    const templateImageBuffer = await downloadImageBuffer(signedTemplateUrl);
 
     let processed = 0;
     let skipped = 0;
@@ -213,11 +208,9 @@ export class CertificateProcessor extends WorkerHost {
     }
 
     if (template) {
-      const signedUrl = await this.uploadService.getSignedUrl(
+      templateImageBuffer = await this.uploadService.getObjectBuffer(
         template.template_image_url,
-        TEMPLATE_FETCH_TTL_SECONDS,
       );
-      templateImageBuffer = await downloadImageBuffer(signedUrl);
     }
 
     let processed = 0;
@@ -239,7 +232,7 @@ export class CertificateProcessor extends WorkerHost {
           });
           if (existing) return 'skipped';
 
-          const certId = `MESH-${new Date().getFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`;
+          const certId = `MESH-${new Date().getFullYear()}-${randomBytes(5).toString('hex').toUpperCase()}`;
 
           let pdfBuffer: Buffer;
 
@@ -320,6 +313,7 @@ export class CertificateProcessor extends WorkerHost {
           const cert = this.certRepo.create({
             registration: { id: primaryRegId },
             certificate_url: certificateUrl,
+            verification_code: certId,
             issued_at: new Date(),
           });
           await this.certRepo.save(cert);
@@ -396,7 +390,7 @@ export class CertificateProcessor extends WorkerHost {
 
     const { user, event } = registration;
 
-    const certId = `MESH-${new Date().getFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`;
+    const certId = `MESH-${new Date().getFullYear()}-${randomBytes(5).toString('hex').toUpperCase()}`;
 
     const variables = resolveVariables(
       {
@@ -427,6 +421,7 @@ export class CertificateProcessor extends WorkerHost {
     const cert = this.certRepo.create({
       registration: { id: registrationId },
       certificate_url: certificateUrl,
+      verification_code: certId,
       issued_at: new Date(),
     });
     await this.certRepo.save(cert);

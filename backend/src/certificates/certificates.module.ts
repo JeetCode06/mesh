@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
 
 import { CertificatesService } from './certificates.service';
+import { CertificateVerifyController } from './certificate-verify.controller';
 import { CertificatesController } from './certificates.controller';
 import { CertificateProcessor } from './certificate.processor';
 
@@ -49,7 +50,7 @@ import { FirebaseModule } from '../firebase/firebase.module';
     UsersModule,
     FirebaseModule,
   ],
-  controllers: [CertificatesController],
+  controllers: [CertificateVerifyController, CertificatesController],
   providers: [CertificatesService, CertificateProcessor],
   exports: [CertificatesService],
 })

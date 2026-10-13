@@ -67,9 +67,9 @@ export class CreateEventDto {
   @MaxLength(5000)
   description?: string;
 
-  // cap event capacity to prevent integer overflow or resource exhaustion
+  // Seats; 0 means no limit.
   @IsInt()
-  @Min(1)
+  @Min(0)
   @Max(100000)
   capacity: number;
 

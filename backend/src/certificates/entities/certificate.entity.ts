@@ -23,6 +23,13 @@ export class Certificate {
   @Column()
   certificate_url: string;
 
+  // Printed on the certificate; anyone can check it at /verify.
+  @Column({ type: 'varchar', length: 32, nullable: true, unique: true })
+  verification_code: string | null;
+
+  @Column({ default: false })
+  revoked: boolean;
+
   @CreateDateColumn()
   issued_at: Date;
 }

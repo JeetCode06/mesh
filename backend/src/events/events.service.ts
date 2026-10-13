@@ -93,10 +93,8 @@ export class EventsService {
 
     // validate event properties for data integrity
     if (dto.capacity !== undefined && dto.capacity !== null) {
-      if (dto.capacity <= 0) {
-        throw new BadRequestException(
-          'capacity must be greater than 0 (or null for unlimited)',
-        );
+      if (dto.capacity < 0) {
+        throw new BadRequestException('capacity cannot be negative');
       }
       if (dto.capacity > 100000) {
         throw new BadRequestException('capacity cannot exceed 100,000');
@@ -660,7 +658,7 @@ export class EventsService {
           status: RegistrationStatus.CONFIRMED,
         },
       });
-      if (dto.capacity < confirmedCount) {
+      if (dto.capacity > 0 && dto.capacity < confirmedCount) {
         throw new BadRequestException(
           `Cannot reduce capacity below ${confirmedCount} confirmed registrations`,
         );

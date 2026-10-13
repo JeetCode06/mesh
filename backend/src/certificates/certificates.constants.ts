@@ -11,6 +11,3 @@
 
 /** TTL for signed certificate URLs sent in emails. 7 days. */
 export const EMAIL_CERT_URL_TTL_SECONDS = 7 * 24 * 60 * 60; // 604800
-
-/** TTL for signed URLs used during template fetch within a single job. 10 minutes. */
-export const TEMPLATE_FETCH_TTL_SECONDS = 10 * 60; // 600

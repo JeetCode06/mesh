@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
-import { apiClient } from "@/lib/api/client";
-import { extractErrorMessage } from "@/lib/api/client";
+import { apiClient, extractErrorMessage } from "@/lib/api/client";
+import { getEvent, getEventRegistrations } from "@/lib/api/events";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/button";
-import { TextField } from "@/components/text-field";
-import { SelectField } from "@/components/select-field";
-import type { ApiEnvelope } from "@/lib/api/types";
+import type { ApiEnvelope, Event } from "@/lib/api/types";
 
+/** Mirrors the backend's CertificateField; positions are in image pixels. */
 interface CertField {
   variable: string;
   x: number;
@@ -19,43 +19,50 @@ interface CertField {
   color: string;
   align: "left" | "center" | "right";
   bold: boolean;
+  width: number;
 }
 
-const VARIABLES = [
-  { value: "student_name", label: "Student Name" },
-  { value: "roll_number", label: "Roll Number" },
-  { value: "event_title", label: "Event Title" },
-  { value: "event_date", label: "Event Date" },
-  { value: "club_name", label: "Club Name" },
-  { value: "custom_text", label: "Custom Text" },
+const VARIABLES: Array<{ value: string; label: string }> = [
+  { value: "student_name", label: "Name" },
+  { value: "roll_number", label: "Roll number" },
+  { value: "event_title", label: "Event" },
+  { value: "event_date", label: "Date" },
+  { value: "club_name", label: "Club" },
+  { value: "college_name", label: "College" },
+  { value: "certificate_id", label: "Certificate code" },
+  { value: "year", label: "Year" },
 ];
 
-const ALIGN_OPTIONS = [
-  { value: "left", label: "Left" },
-  { value: "center", label: "Center" },
-  { value: "right", label: "Right" },
-];
+const FONT = (f: CertField, size = f.fontSize) => `${f.bold ? "bold " : ""}${size}px Helvetica, Arial, sans-serif`;
 
-function makeDefaultField(): CertField {
-  return { variable: "student_name", x: 100, y: 100, fontSize: 32, color: "#000000", align: "center", bold: false };
-}
-
-export default function CertificatesPage() {
+export default function CertificateDesignerPage() {
   const { state } = useAuth();
   const router = useRouter();
-  const params = useParams();
-  const eventId = params.id as string;
+  const { id: eventId } = useParams<{ id: string }>();
   const { toast } = useToast();
 
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [event, setEvent] = useState<Event | null>(null);
+  const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [fields, setFields] = useState<CertField[]>([makeDefaultField()]);
-  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [fields, setFields] = useState<CertField[]>([]);
+  const [selected, setSelected] = useState(0);
+  const [names, setNames] = useState<string[]>([]);
+  const [eligible, setEligible] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [imageSize, setImageSize] = useState({ w: 1, h: 1 });
-  const imgRef = useRef<HTMLImageElement>(null);
-  const [eventTitle, setEventTitle] = useState("");
+  const [issuing, setIssuing] = useState<string | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ index: number; dx: number; dy: number } | null>(null);
+  const [stageWidth, setStageWidth] = useState(0);
+
+  // Text on the canvas is drawn at the size it will have in the PDF.
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setStageWidth(entry.contentRect.width));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [imageSrc]);
 
   useEffect(() => {
     if (state.status === "unauthenticated") router.replace("/login");
@@ -63,262 +70,274 @@ export default function CertificatesPage() {
 
   useEffect(() => {
     if (state.status !== "authenticated") return;
-    // load event title
-    apiClient.get<ApiEnvelope<{ title: string }>>(`/events/${eventId}`)
-      .then((r) => setEventTitle(r.data.data.title))
-      .catch(() => null);
-    // load existing template
-    apiClient.get<ApiEnvelope<{ template_url: string; fields: CertField[] }>>(`/certificates/template/${eventId}`)
-      .then((r) => {
-        const d = r.data.data;
-        if (d?.template_url) setImageUrl(d.template_url);
-        if (d?.fields?.length) setFields(d.fields);
+    getEvent(eventId).then(setEvent).catch(() => router.replace("/manage/events"));
+    getEventRegistrations(eventId)
+      .then(({ registrations }) => {
+        setNames(registrations.map((r) => r.user?.name).filter((n): n is string => !!n));
+        setEligible(registrations.filter((r) => r.status === "ATTENDED").length);
       })
-      .catch(() => null);
-  }, [state.status, eventId]);
+      .catch(() => {});
+    apiClient
+      .get<ApiEnvelope<{ template_image_url: string; template_width: number; template_height: number; fields: CertField[] }>>(
+        `/certificates/template/${eventId}`,
+      )
+      .then(({ data }) => {
+        const t = data.data;
+        setImageSrc(t.template_image_url);
+        setSize({ w: t.template_width, h: t.template_height });
+        setFields(
+          t.fields.map((f) => ({
+            ...f,
+            color: f.color ?? "#000000",
+            align: f.align ?? "left",
+            bold: f.bold ?? false,
+            width: f.width ?? Math.round(t.template_width * 0.6),
+          })),
+        );
+      })
+      .catch(() => {});
+  }, [state.status, eventId, router]);
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  /** Sample text for each variable; names use the longest real one. */
+  const samples = useMemo(() => {
+    const longest = names.reduce((a, b) => (b.length > a.length ? b : a), "Asha Krishnamurthy");
+    return {
+      student_name: longest,
+      roll_number: "B220001CS",
+      event_title: event?.title ?? "Event title",
+      event_date: event ? new Date(event.start_time).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "1 January 2026",
+      club_name: event?.club.name ?? "Club name",
+      college_name: "College",
+      certificate_id: "MESH-2026-1A2B3C4D5E",
+      year: event ? String(new Date(event.start_time).getFullYear()) : "2026",
+    } as Record<string, string>;
+  }, [names, event]);
+
+  /** Fields whose sample text is wider than their box. */
+  const overflowing = useMemo(() => {
+    if (typeof document === "undefined") return new Set<number>();
+    const ctx = document.createElement("canvas").getContext("2d");
+    const out = new Set<number>();
+    fields.forEach((f, i) => {
+      if (!ctx) return;
+      ctx.font = FONT(f);
+      if (ctx.measureText(samples[f.variable] ?? "").width > f.width) out.add(i);
+    });
+    return out;
+  }, [fields, samples]);
+
+  function update(i: number, patch: Partial<CertField>) {
+    setFields((prev) => prev.map((f, j) => (j === i ? { ...f, ...patch } : f)));
+  }
+
+  function chooseImage(file: File) {
     setImageFile(file);
     const url = URL.createObjectURL(file);
-    setImagePreview(url);
+    const img = new Image();
+    img.onload = () => {
+      setSize({ w: img.naturalWidth, h: img.naturalHeight });
+      setImageSrc(url);
+      if (fields.length === 0) {
+        setFields([
+          { variable: "student_name", x: Math.round(img.naturalWidth * 0.2), y: Math.round(img.naturalHeight * 0.45), fontSize: Math.round(img.naturalHeight / 18), color: "#000000", align: "center", bold: true, width: Math.round(img.naturalWidth * 0.6) },
+        ]);
+      }
+    };
+    img.src = url;
   }
 
-  function handleImageClick(e: React.MouseEvent<HTMLImageElement>) {
-    const rect = imgRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const x = Math.round(((e.clientX - rect.left) / rect.width) * imageSize.w);
-    const y = Math.round(((e.clientY - rect.top) / rect.height) * imageSize.h);
-    setFields((prev) => {
-      const updated = [...prev];
-      updated[selectedIdx] = { ...updated[selectedIdx], x, y };
-      return updated;
+  /** Converts a pointer position to image pixels. */
+  function toImage(clientX: number, clientY: number) {
+    const rect = stageRef.current!.getBoundingClientRect();
+    return { x: ((clientX - rect.left) / rect.width) * size.w, y: ((clientY - rect.top) / rect.height) * size.h };
+  }
+
+  function startDrag(e: React.PointerEvent, i: number) {
+    e.preventDefault();
+    setSelected(i);
+    const p = toImage(e.clientX, e.clientY);
+    drag.current = { index: i, dx: p.x - fields[i].x, dy: p.y - fields[i].y };
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  }
+
+  function moveDrag(e: React.PointerEvent) {
+    if (!drag.current) return;
+    const p = toImage(e.clientX, e.clientY);
+    const { index, dx, dy } = drag.current;
+    update(index, {
+      x: Math.max(0, Math.min(size.w - 1, Math.round(p.x - dx))),
+      y: Math.max(0, Math.min(size.h - 1, Math.round(p.y - dy))),
     });
   }
 
-  function handleImgLoad() {
-    const img = imgRef.current;
-    if (img) setImageSize({ w: img.naturalWidth, h: img.naturalHeight });
-  }
-
-  function updateField(idx: number, patch: Partial<CertField>) {
-    setFields((prev) => {
-      const updated = [...prev];
-      updated[idx] = { ...updated[idx], ...patch };
-      return updated;
-    });
-  }
-
-  function addField() {
-    setFields((prev) => [...prev, makeDefaultField()]);
-    setSelectedIdx(fields.length);
-  }
-
-  function removeField(idx: number) {
-    setFields((prev) => prev.filter((_, i) => i !== idx));
-    setSelectedIdx(Math.max(0, idx - 1));
-  }
-
-  const handleSave = useCallback(async () => {
-    if (!imageFile && !imageUrl) {
-      toast("Upload a template image first.", "error");
-      return;
-    }
+  async function save(): Promise<boolean> {
+    if (!imageSrc) { toast("Upload the certificate artwork first.", "error"); return false; }
     setSaving(true);
     try {
       const form = new FormData();
       if (imageFile) form.append("template", imageFile);
       form.append("fields", JSON.stringify(fields));
-      await apiClient.post(`/certificates/template/${eventId}`, form, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      toast("Certificate template saved.", "success");
+      await apiClient.post(`/certificates/template/${eventId}`, form, { headers: { "Content-Type": "multipart/form-data" } });
+      setImageFile(null);
+      toast("Design saved.", "success");
+      return true;
     } catch (err) {
       toast(extractErrorMessage(err), "error");
+      return false;
     } finally {
       setSaving(false);
     }
-  }, [imageFile, imageUrl, fields, eventId, toast]);
+  }
 
-  if (state.status !== "authenticated") return null;
+  async function previewPdf() {
+    if (!(await save())) return;
+    try {
+      const res = await apiClient.get<Blob>(`/certificates/preview/${eventId}`, { responseType: "blob" });
+      window.open(URL.createObjectURL(res.data), "_blank", "noopener");
+    } catch (err) {
+      toast(extractErrorMessage(err), "error");
+    }
+  }
 
-  const displayImage = imagePreview ?? imageUrl;
-  const selected = fields[selectedIdx];
+  async function issue() {
+    if (overflowing.size > 0 && !confirm("Some text will not fit its box. Issue anyway?")) return;
+    if (!(await save())) return;
+    try {
+      const res = await apiClient.post<ApiEnvelope<{ jobId: string }>>("/certificates/generate", { eventId });
+      setIssuing("Queued");
+      const jobId = res.data.data.jobId;
+      const poll = async () => {
+        const s = await apiClient.get<ApiEnvelope<{ status: string }>>(`/certificates/job/${jobId}`);
+        const st = s.data.data.status;
+        setIssuing(st);
+        if (st !== "completed" && st !== "failed") setTimeout(() => void poll(), 2000);
+        else toast(st === "completed" ? "Certificates issued and emailed." : "Issuing failed; try again.", st === "completed" ? "success" : "error");
+      };
+      void poll();
+    } catch (err) {
+      toast(extractErrorMessage(err), "error");
+    }
+  }
+
+  const f = fields[selected];
+  const scale = stageWidth / (size.w || 1);
+  const input = "h-9 rounded-lg border border-divider bg-surface-card px-2 text-sm outline-none focus:border-primary";
 
   return (
     <main className="flex-1">
-      <div className="bg-navy px-5 pt-7 pb-8">
-        <div className="mx-auto max-w-4xl">
-          <button onClick={() => router.back()} className="text-xs text-white/50 hover:text-white/80 mb-3">
-            &larr; Back
-          </button>
-          <h1 className="text-[22px] font-bold text-white">Certificate Template</h1>
-          <p className="mt-1 text-sm text-white/50">{eventTitle || eventId}</p>
+      <div className="bg-navy px-5 pt-7 pb-6">
+        <div className="mx-auto max-w-5xl">
+          <Link href={`/manage/events/${eventId}`} className="text-xs text-white/50 hover:text-white/80">&larr; Organiser console</Link>
+          <h1 className="mt-3 text-[22px] font-bold text-white">Certificates</h1>
+          <p className="mt-1 text-sm text-white/50">{event?.title}</p>
         </div>
       </div>
 
-      <div className="mx-auto max-w-4xl px-5 py-6">
-        <div className="flex flex-col lg:flex-row gap-5">
-          {/* Canvas */}
-          <div className="flex-1 min-w-0">
-            {!displayImage ? (
-              <label className="flex flex-col items-center justify-center border-2 border-dashed border-divider rounded-2xl h-64 cursor-pointer hover:border-primary transition">
-                <p className="text-sm font-medium text-text-secondary">Click to upload template image</p>
-                <p className="text-xs text-text-secondary mt-1">PNG, JPEG, or WebP</p>
-                <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
-              </label>
-            ) : (
-              <div className="relative rounded-2xl overflow-hidden border border-divider">
-                <img
-                  ref={imgRef}
-                  src={displayImage}
-                  alt="Certificate template"
-                  className="w-full cursor-crosshair"
-                  onClick={handleImageClick}
-                  onLoad={handleImgLoad}
-                />
-                {/* Field pins */}
-                {fields.map((f, i) => {
-                  if (imageSize.w === 1) return null;
-                  const left = (f.x / imageSize.w) * 100;
-                  const top = (f.y / imageSize.h) * 100;
-                  return (
-                    <button
-                      key={i}
-                      onClick={(e) => { e.stopPropagation(); setSelectedIdx(i); }}
-                      className={`absolute w-5 h-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 text-[9px] font-bold flex items-center justify-center transition ${
-                        i === selectedIdx
-                          ? "bg-primary border-white text-white shadow-lg scale-125"
-                          : "bg-white border-primary text-primary shadow"
-                      }`}
-                      style={{ left: `${left}%`, top: `${top}%` }}
-                    >
-                      {i + 1}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {displayImage && (
-              <label className="mt-2 inline-block text-xs text-primary font-medium cursor-pointer hover:opacity-70">
-                Replace image
-                <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
-              </label>
-            )}
-            <p className="text-xs text-text-secondary mt-2">Click on the image to move the selected field pin.</p>
-          </div>
+      <div className="mx-auto max-w-5xl px-5 py-6 flex flex-col lg:flex-row gap-5">
+        <div className="flex-1 min-w-0 space-y-3">
+          {imageSrc ? (
+            <div
+              ref={stageRef}
+              onPointerMove={moveDrag}
+              onPointerUp={() => (drag.current = null)}
+              className="relative select-none rounded-xl overflow-hidden border border-divider touch-none"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={imageSrc} alt="Certificate artwork" className="w-full" draggable={false} onLoad={() => setSelected((s) => s)} />
+              {fields.map((fd, i) => (
+                <div
+                  key={i}
+                  onPointerDown={(e) => startDrag(e, i)}
+                  className={`absolute cursor-move whitespace-nowrap overflow-visible ${i === selected ? "outline outline-2 outline-primary" : "outline outline-1 outline-dashed outline-navy/30"} ${overflowing.has(i) ? "outline-red-500" : ""}`}
+                  style={{
+                    left: `${(fd.x / size.w) * 100}%`,
+                    top: `${(fd.y / size.h) * 100}%`,
+                    width: `${(fd.width / size.w) * 100}%`,
+                    textAlign: fd.align,
+                    font: FONT(fd, fd.fontSize * scale),
+                    color: fd.color,
+                    lineHeight: 1.15,
+                  }}
+                >
+                  {samples[fd.variable]}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <label className="flex flex-col items-center justify-center border-2 border-dashed border-divider rounded-2xl h-64 cursor-pointer hover:border-primary transition text-sm text-text-secondary">
+              Upload the certificate artwork (PNG, JPEG or WebP)
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && chooseImage(e.target.files[0])} />
+            </label>
+          )}
+          {imageSrc && (
+            <label className="inline-block text-xs font-semibold text-primary cursor-pointer">
+              Replace artwork
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && chooseImage(e.target.files[0])} />
+            </label>
+          )}
+          <p className="text-xs text-text-secondary">Drag the boxes to position text. Names shown are the longest among registrants.</p>
+        </div>
 
-          {/* Field editor */}
-          <div className="lg:w-72 shrink-0 space-y-3">
-            {/* Field selector */}
-            <div className="rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] p-4">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Text Fields</p>
-                <button onClick={addField} className="text-xs font-semibold text-primary hover:opacity-70">
-                  + Add
+        <aside className="w-full lg:w-72 space-y-4">
+          <div className="rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] p-4 space-y-3">
+            <div className="flex flex-wrap gap-1.5">
+              {fields.map((fd, i) => (
+                <button key={i} type="button" onClick={() => setSelected(i)} className={`rounded-full px-2.5 py-1 text-xs font-medium ${i === selected ? "bg-primary text-white" : "bg-navy/5 text-text-secondary"} ${overflowing.has(i) ? "ring-2 ring-red-400" : ""}`}>
+                  {VARIABLES.find((v) => v.value === fd.variable)?.label ?? fd.variable}
                 </button>
-              </div>
-              <div className="space-y-1.5">
-                {fields.map((f, i) => (
-                  <div
-                    key={i}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-xl cursor-pointer transition ${
-                      i === selectedIdx ? "bg-primary/10 border border-primary/30" : "hover:bg-gray-50"
-                    }`}
-                    onClick={() => setSelectedIdx(i)}
-                  >
-                    <span className={`w-5 h-5 rounded-full text-[9px] font-bold flex items-center justify-center ${
-                      i === selectedIdx ? "bg-primary text-white" : "bg-gray-200 text-gray-600"
-                    }`}>{i + 1}</span>
-                    <span className="text-xs font-medium text-text-primary flex-1 truncate">
-                      {VARIABLES.find((v) => v.value === f.variable)?.label ?? f.variable}
-                    </span>
-                    {fields.length > 1 && (
-                      <button
-                        onClick={(e) => { e.stopPropagation(); removeField(i); }}
-                        className="text-red-400 hover:text-red-600 text-xs"
-                      >
-                        x
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
+              ))}
+              <button
+                type="button"
+                disabled={!imageSrc}
+                onClick={() => { setFields((prev) => [...prev, { variable: "event_title", x: Math.round(size.w * 0.2), y: Math.round(size.h * 0.6), fontSize: Math.round(size.h / 30) || 24, color: "#000000", align: "center", bold: false, width: Math.round(size.w * 0.6) }]); setSelected(fields.length); }}
+                className="rounded-full px-2.5 py-1 text-xs font-semibold text-primary disabled:opacity-40"
+              >
+                + Add
+              </button>
             </div>
 
-            {/* Selected field config */}
-            {selected && (
-              <div className="rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] p-4 space-y-3">
-                <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Field {selectedIdx + 1}</p>
-                <SelectField
-                  label="Variable"
-                  value={selected.variable}
-                  onChange={(e) => updateField(selectedIdx, { variable: e.target.value })}
-                >
-                  {VARIABLES.map((v) => (
-                    <option key={v.value} value={v.value}>{v.label}</option>
-                  ))}
-                </SelectField>
+            {f && (
+              <div className="space-y-2.5 text-sm">
+                <select value={f.variable} onChange={(e) => update(selected, { variable: e.target.value })} className={`${input} w-full`}>
+                  {VARIABLES.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+                </select>
                 <div className="grid grid-cols-2 gap-2">
-                  <TextField
-                    label="X (px)"
-                    type="number"
-                    value={String(selected.x)}
-                    onChange={(e) => updateField(selectedIdx, { x: Number(e.target.value) })}
-                  />
-                  <TextField
-                    label="Y (px)"
-                    type="number"
-                    value={String(selected.y)}
-                    onChange={(e) => updateField(selectedIdx, { y: Number(e.target.value) })}
-                  />
+                  <label className="text-xs text-text-secondary">Size
+                    <input type="number" min={6} max={200} value={f.fontSize} onChange={(e) => update(selected, { fontSize: Number(e.target.value) || 12 })} className={`${input} w-full`} />
+                  </label>
+                  <label className="text-xs text-text-secondary">Box width
+                    <input type="number" min={20} max={size.w} value={f.width} onChange={(e) => update(selected, { width: Number(e.target.value) || 100 })} className={`${input} w-full`} />
+                  </label>
                 </div>
-                <TextField
-                  label="Font size"
-                  type="number"
-                  value={String(selected.fontSize)}
-                  onChange={(e) => updateField(selectedIdx, { fontSize: Number(e.target.value) })}
-                />
-                <div className="flex items-center gap-3">
-                  <div className="flex-1">
-                    <label className="text-xs font-medium text-text-secondary mb-1 block">Color</label>
-                    <input
-                      type="color"
-                      value={selected.color}
-                      onChange={(e) => updateField(selectedIdx, { color: e.target.value })}
-                      className="h-9 w-full rounded-lg border border-divider cursor-pointer"
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <SelectField
-                      label="Align"
-                      value={selected.align}
-                      onChange={(e) => updateField(selectedIdx, { align: e.target.value as CertField["align"] })}
-                    >
-                      {ALIGN_OPTIONS.map((o) => (
-                        <option key={o.value} value={o.value}>{o.label}</option>
-                      ))}
-                    </SelectField>
-                  </div>
+                <div className="flex items-center gap-2">
+                  <input type="color" value={f.color} onChange={(e) => update(selected, { color: e.target.value })} className="h-9 w-12 rounded-lg border border-divider" />
+                  {(["left", "center", "right"] as const).map((a) => (
+                    <button key={a} type="button" onClick={() => update(selected, { align: a })} className={`h-9 flex-1 rounded-lg border text-xs capitalize ${f.align === a ? "border-primary text-primary" : "border-divider text-text-secondary"}`}>{a}</button>
+                  ))}
                 </div>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={selected.bold}
-                    onChange={(e) => updateField(selectedIdx, { bold: e.target.checked })}
-                    className="rounded"
-                  />
-                  <span className="text-sm text-text-primary">Bold</span>
+                <label className="flex items-center gap-2 text-xs text-text-secondary">
+                  <input type="checkbox" checked={f.bold} onChange={(e) => update(selected, { bold: e.target.checked })} /> Bold
                 </label>
+                {overflowing.has(selected) && (
+                  <p className="text-xs text-red-600">The longest text does not fit; widen the box or lower the size.</p>
+                )}
+                <button type="button" onClick={() => { setFields((prev) => prev.filter((_, i) => i !== selected)); setSelected(0); }} className="text-xs text-red-500">Remove field</button>
               </div>
             )}
-
-            <Button onClick={handleSave} loading={saving} className="w-full">
-              Save template
-            </Button>
           </div>
-        </div>
+
+          <div className="space-y-2">
+            <Button onClick={() => void save()} loading={saving} variant="outline" className="w-full">Save design</Button>
+            <Button onClick={() => void previewPdf()} variant="outline" className="w-full">Preview PDF</Button>
+            <Button onClick={() => void issue()} disabled={eligible === 0} className="w-full">
+              Issue to {eligible} checked-in {eligible === 1 ? "person" : "people"}
+            </Button>
+            {issuing && <p className="text-xs text-text-secondary text-center capitalize">Status: {issuing}</p>}
+            <p className="text-xs text-text-secondary">
+              Each certificate carries a code anyone can check at <Link href="/verify" className="text-primary">/verify</Link>.
+            </p>
+          </div>
+        </aside>
       </div>
     </main>
   );

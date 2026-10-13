@@ -146,4 +146,59 @@ describe('CertificatesService', () => {
       expect(result).toBeDefined();
     });
   });
+
+  describe('verify', () => {
+    const issued = (revoked = false) => ({
+      id: 'cert-1',
+      verification_code: 'MESH-2026-ABCDEF1234',
+      revoked,
+      issued_at: new Date('2026-03-01'),
+      registration: {
+        user: { name: 'Asha K', email: 'asha@test.edu', roll_number: 'B22' },
+        event: {
+          title: 'Robotics 101',
+          start_time: new Date('2026-02-28'),
+          club: { name: 'Robotics Club' },
+        },
+      },
+    });
+
+    it('confirms a valid code, normalising its case', async () => {
+      mockCertificateRepo.findOne = jest.fn().mockResolvedValue(issued());
+      const result = await service.verify(' mesh-2026-abcdef1234 ');
+      expect(mockCertificateRepo.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { verification_code: 'MESH-2026-ABCDEF1234' },
+        }),
+      );
+      expect(result).toMatchObject({
+        valid: true,
+        issued_to: 'Asha K',
+        event: 'Robotics 101',
+        club: 'Robotics Club',
+      });
+    });
+
+    it('shares nothing about the person beyond their name', async () => {
+      mockCertificateRepo.findOne = jest.fn().mockResolvedValue(issued());
+      const result = JSON.stringify(
+        await service.verify('MESH-2026-ABCDEF1234'),
+      );
+      expect(result).not.toContain('asha@test.edu');
+      expect(result).not.toContain('B22');
+    });
+
+    it('reports a withdrawn certificate as not valid', async () => {
+      mockCertificateRepo.findOne = jest.fn().mockResolvedValue(issued(true));
+      expect(await service.verify('MESH-2026-ABCDEF1234')).toMatchObject({
+        valid: false,
+        revoked: true,
+      });
+    });
+
+    it('reports an unknown code as not valid', async () => {
+      mockCertificateRepo.findOne = jest.fn().mockResolvedValue(null);
+      expect(await service.verify('NOPE')).toEqual({ valid: false });
+    });
+  });
 });

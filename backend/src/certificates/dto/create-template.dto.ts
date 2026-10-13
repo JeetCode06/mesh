@@ -1,4 +1,5 @@
 import {
+  IsIn,
   IsArray,
   IsBoolean,
   IsEnum,
@@ -14,10 +15,23 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
+/** What a certificate field can show; see resolveVariables. */
+export const CERTIFICATE_VARIABLES = [
+  'student_name',
+  'roll_number',
+  'event_title',
+  'event_date',
+  'college_name',
+  'club_name',
+  'certificate_id',
+  'year',
+];
+
 export class CertificateFieldDto {
-  @IsString()
-  @MaxLength(100)
-  variable: string; // must match one of the known variables listed in the entity
+  @IsIn(CERTIFICATE_VARIABLES, {
+    message: `variable must be one of: ${CERTIFICATE_VARIABLES.join(', ')}`,
+  })
+  variable: string;
 
   @IsNumber()
   @Min(0)

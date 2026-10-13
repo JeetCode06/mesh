@@ -32,7 +32,6 @@ import {
 import {
   resolveVariables,
   generateCertificatePdf,
-  downloadImageBuffer,
 } from './certificate-pdf.helper';
 // shared constant — was duplicated locally
 import { EMAIL_CERT_URL_TTL_SECONDS } from './certificates.constants';
@@ -113,9 +112,13 @@ export class CertificatesService
   // Template management
   // ---------------------------------------------------------------------------
 
+  /**
+   * Saves an event's certificate design. The image is needed the first time;
+   * after that, sending only the fields moves or restyles them.
+   */
   async createTemplate(
     eventId: string,
-    file: Express.Multer.File,
+    file: Express.Multer.File | undefined,
     fieldsJson: string,
     userId: string,
   ): Promise<CertificateTemplate> {
@@ -127,7 +130,7 @@ export class CertificatesService
 
     await this.assertClubLead(event.club.id, userId);
 
-    if (!ALLOWED_TEMPLATE_MIME.includes(file.mimetype)) {
+    if (file && !ALLOWED_TEMPLATE_MIME.includes(file.mimetype)) {
       throw new BadRequestException(
         `Template must be a PNG, JPEG, or WebP image. Got: ${file.mimetype}`,
       );
@@ -146,6 +149,18 @@ export class CertificatesService
       throw new BadRequestException(
         errors.flatMap((e) => Object.values(e.constraints ?? {})).join('; '),
       );
+    }
+
+    const existing = await this.templateRepo.findOne({
+      where: { event: { id: eventId } },
+    });
+
+    if (!file) {
+      if (!existing) {
+        throw new BadRequestException('Upload the certificate artwork first.');
+      }
+      existing.fields = parsedFields;
+      return this.templateRepo.save(existing);
     }
 
     let dimensions: { width?: number; height?: number };
@@ -167,10 +182,6 @@ export class CertificatesService
       file.mimetype,
       'certificate-templates',
     );
-
-    const existing = await this.templateRepo.findOne({
-      where: { event: { id: eventId } },
-    });
 
     if (existing) {
       existing.template_image_url = templateImageUrl;
@@ -216,11 +227,9 @@ export class CertificatesService
 
     await this.assertClubLead(template.event.club.id, userId);
 
-    const signedUrl = await this.uploadService.getSignedUrl(
+    const imageBuffer = await this.uploadService.getObjectBuffer(
       template.template_image_url,
-      300,
     );
-    const imageBuffer = await downloadImageBuffer(signedUrl);
 
     const variables = resolveVariables(
       {
@@ -320,6 +329,47 @@ export class CertificatesService
   // ---------------------------------------------------------------------------
   // Student profile
   // ---------------------------------------------------------------------------
+
+  /**
+   * Public check of a certificate code: who it was issued to, for what,
+   * and whether it still stands. Nothing more about the person.
+   */
+  async verify(code: string) {
+    const cert = await this.certRepo.findOne({
+      where: { verification_code: code.trim().toUpperCase() },
+      relations: [
+        'registration',
+        'registration.user',
+        'registration.event',
+        'registration.event.club',
+      ],
+    });
+    if (!cert) return { valid: false as const };
+    const { user, event } = cert.registration;
+    return {
+      valid: !cert.revoked,
+      revoked: cert.revoked,
+      code: cert.verification_code,
+      issued_to: user?.name ?? null,
+      event: event?.title ?? null,
+      event_date: event?.start_time ?? null,
+      club: event?.club?.name ?? null,
+      issued_at: cert.issued_at,
+    };
+  }
+
+  /** The organising club's leads can withdraw a certificate, or restore it. */
+  async setRevoked(certId: string, revoked: boolean, userId: string) {
+    const cert = await this.certRepo.findOne({
+      where: { id: certId },
+      relations: ['registration', 'registration.event'],
+    });
+    if (!cert) throw new NotFoundException('Certificate not found');
+    await this.assertClubLead(cert.registration.event.club_id, userId);
+    cert.revoked = revoked;
+    await this.certRepo.save(cert);
+    return { id: cert.id, revoked: cert.revoked };
+  }
 
   async getMyCertificates(userId: string): Promise<Certificate[]> {
     const certs = await this.certRepo.find({

@@ -1,4 +1,5 @@
 import {
+  Patch,
   Controller,
   Post,
   Get,
@@ -141,6 +142,20 @@ export class CertificatesController {
   // ---------------------------------------------------------------------------
   // Student profile
   // ---------------------------------------------------------------------------
+
+  @Patch(':id/revoke')
+  @ApiOperation({ summary: 'Withdraw or restore a certificate (club lead)' })
+  setRevoked(
+    @Param('id', ParseUUIDPipe) certId: string,
+    @Body('revoked') revoked: boolean,
+    @Req() req: Request,
+  ) {
+    return this.certificatesService.setRevoked(
+      certId,
+      revoked !== false,
+      req.user!.id,
+    );
+  }
 
   @Get('my-certs')
   @ApiOperation({
