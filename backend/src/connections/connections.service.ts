@@ -93,12 +93,14 @@ export class ConnectionsService {
     return {
       ...summarise(person),
       connection: state,
-      clubs: clubs.map((m) => ({
-        id: m.club.id,
-        name: m.club.name,
-        role: m.role,
-        position: m.position,
-      })),
+      clubs: clubs
+        .filter((m) => m.club)
+        .map((m) => ({
+          id: m.club.id,
+          name: m.club.name,
+          role: m.role,
+          position: m.position,
+        })),
       contact: visible
         ? {
             email: person.email,

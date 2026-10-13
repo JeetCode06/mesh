@@ -12,7 +12,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Not, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import {
   paginateRepository,
@@ -335,7 +335,8 @@ export class RecruitmentService {
     return paginateRepository(
       this.applicationRepo,
       {
-        where: { user_id: userId },
+        // Skip rounds whose club has been deleted.
+        where: { user_id: userId, period: { club: { id: Not(IsNull()) } } },
         relations: ['period', 'period.club'],
         order: { created_at: 'DESC' },
       },

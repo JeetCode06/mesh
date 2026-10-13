@@ -11,7 +11,7 @@ describe('RegistrationsController', () => {
       create: jest.fn().mockResolvedValue({ id: 'reg-1' }),
       findMyTickets: jest.fn().mockResolvedValue([]),
       remove: jest.fn().mockResolvedValue({}),
-      findOne: jest.fn().mockResolvedValue({ id: 'reg-1' }),
+      findTicket: jest.fn().mockResolvedValue({ id: 'reg-1' }),
       getQrCode: jest.fn().mockResolvedValue({ qr_code: 'qr-code' }),
     };
 

@@ -7,7 +7,14 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
-import { Repository, DataSource, EntityManager, In } from 'typeorm';
+import {
+  Repository,
+  DataSource,
+  EntityManager,
+  In,
+  IsNull,
+  Not,
+} from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import * as QRCode from 'qrcode';
@@ -713,34 +720,54 @@ export class RegistrationsService {
     return this.registrationRepo.find({ relations: ['event', 'user'] });
   }
 
-  // paginated
-  findMyTickets(
+  /** The caller's tickets, newest first, skipping events that were deleted. */
+  async findMyTickets(
     userId: string,
     page = 1,
     limit = 20,
   ): Promise<PaginatedResult<Registration>> {
-    return paginateRepository(
+    const result = await paginateRepository(
       this.registrationRepo,
       {
-        where: { user_id: userId },
-        relations: ['event'],
+        where: { user_id: userId, event: { id: Not(IsNull()) } },
+        relations: ['event', 'event.club'],
         order: { registered_at: 'DESC' },
       },
       page,
       limit,
     );
+    result.data.forEach((r) => this.hideTicketSecrets(r));
+    return result;
   }
 
   async findOne(id: string, userId: string): Promise<Registration> {
     const registration = await this.registrationRepo.findOne({
       where: { id },
-      relations: ['event', 'user'],
+      relations: ['event', 'event.club'],
     });
-    if (!registration) throw new NotFoundException('Registration not found');
+    if (!registration || !registration.event) {
+      throw new NotFoundException('Registration not found');
+    }
     if (registration.user_id !== userId) {
       throw new ForbiddenException('You cannot view this ticket');
     }
     return registration;
+  }
+
+  /** One of the caller's tickets, as shown on the ticket page. */
+  async findTicket(id: string, userId: string): Promise<Registration> {
+    const registration = await this.findOne(id, userId);
+    this.hideTicketSecrets(registration);
+    return registration;
+  }
+
+  /**
+   * Tickets go to their owner, but the meeting link follows the event's own
+   * rule (shown near the start, on the event page) and the QR salt stays put.
+   */
+  private hideTicketSecrets(r: Registration) {
+    if (r.event) (r.event as Partial<Event>).meeting_link = undefined;
+    (r as Partial<Registration>).qr_salt = undefined;
   }
 
   async getQrCode(

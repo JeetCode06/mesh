@@ -127,6 +127,7 @@ export class ClubsService {
     // A deleted club's events go with it, so none are left listed without a club.
     await this.clubRepo.manager.transaction(async (manager) => {
       await manager.getRepository(Event).softDelete({ club_id: id });
+      await manager.getRepository(ClubMembership).softDelete({ club_id: id });
       await manager.getRepository(Club).softDelete(id);
     });
   }
@@ -251,7 +252,10 @@ export class ClubsService {
       where: { user_id: userId, deleted_at: IsNull() },
       relations: ['club'],
     });
-    return memberships.map((m) => ({ club: m.club, role: m.role }));
+    // Skip clubs that have since been deleted.
+    return memberships
+      .filter((m) => m.club)
+      .map((m) => ({ club: m.club, role: m.role }));
   }
 
   async joinClub(clubId: string, userId: string, collegeId: string) {
@@ -454,11 +458,12 @@ export class ClubsService {
   }
 
   async getFollowedClubs(userId: string): Promise<ClubFollow[]> {
-    return this.clubFollowRepo.find({
+    const follows = await this.clubFollowRepo.find({
       where: { user_id: userId },
       relations: ['club'],
       order: { created_at: 'DESC' },
     });
+    return follows.filter((f) => f.club);
   }
 
   async isFollowing(clubId: string, userId: string): Promise<boolean> {
@@ -496,13 +501,9 @@ export class ClubsService {
 
     if (memberships.length === 0) return [];
 
-    // Check which clubs already have a semester dispute submitted
+    // Any claim for this semester, pending or decided, means no prompt.
     const alreadyClaimed = await this.disputeRepo.find({
-      where: {
-        user_id: userId,
-        semester,
-        status: DisputeStatus.PENDING,
-      },
+      where: { user_id: userId, semester },
       select: ['club_id'],
     });
     const alreadyClaimedClubIds = new Set(
@@ -512,7 +513,7 @@ export class ClubsService {
     );
 
     return memberships
-      .filter((m) => !alreadyClaimedClubIds.has(m.club_id))
+      .filter((m) => m.club && !alreadyClaimedClubIds.has(m.club_id))
       .map((m) => ({ club: m.club, role: m.role }));
   }
 

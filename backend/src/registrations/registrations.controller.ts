@@ -51,7 +51,7 @@ export class RegistrationsController {
 
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
-    return this.registrationsService.findOne(id, req.user!.id);
+    return this.registrationsService.findTicket(id, req.user!.id);
   }
 
   @Get(':id/qr')
