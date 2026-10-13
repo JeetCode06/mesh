@@ -420,21 +420,18 @@ export class EventsService {
     });
     if (!event) throw new NotFoundException('Event not found');
 
-    // prevent non-authors from viewing DRAFT events
+    // Drafts are visible to the organising club's leads and core team only.
     if (event.status === EventStatus.DRAFT) {
-      if (userId) {
-        // Check if user is a LEAD of the club (author)
-        const membership = await this.membershipRepo.findOne({
+      const organiser =
+        userId &&
+        (await this.membershipRepo.exists({
           where: {
             user_id: userId,
             club_id: event.club_id,
-            role: MembershipRole.LEAD,
+            role: In(CORE_ROLES),
           },
-        });
-        if (!membership) {
-          throw new ForbiddenException('Cannot view this draft event');
-        }
-      } else if (!userId) {
+        }));
+      if (!organiser) {
         throw new ForbiddenException('Cannot view this draft event');
       }
     }
@@ -770,7 +767,7 @@ export class EventsService {
     id: string,
     userId: string,
   ): Promise<{ message: string; refunded: number }> {
-    const event = await this.findOne(id);
+    const event = await this.findOne(id, userId);
 
     {
       const membership = await this.membershipRepo.findOne({

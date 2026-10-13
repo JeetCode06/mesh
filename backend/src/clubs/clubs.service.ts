@@ -1,3 +1,4 @@
+import { Event } from '../events/entities/event.entity';
 import {
   Injectable,
   NotFoundException,
@@ -123,7 +124,11 @@ export class ClubsService {
     if (!membership) {
       throw new ForbiddenException('Only club leads can delete the club');
     }
-    await this.clubRepo.softDelete(id);
+    // A deleted club's events go with it, so none are left listed without a club.
+    await this.clubRepo.manager.transaction(async (manager) => {
+      await manager.getRepository(Event).softDelete({ club_id: id });
+      await manager.getRepository(Club).softDelete(id);
+    });
   }
 
   // paginated
