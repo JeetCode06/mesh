@@ -230,7 +230,9 @@ export class UploadService implements OnModuleInit {
       throw new BadRequestException(`File too large. Maximum: ${sizeLimit}MB`);
     }
 
-    const uploadFolder = isPdf ? 'documents' : folder;
+    // PDFs without a folder of their own go under documents/; an explicit
+    // folder (private/documents for proofs and signed scans) always wins.
+    const uploadFolder = isPdf && folder === 'uploads' ? 'documents' : folder;
     return this.putToS3(buffer, originalName, detected.mime, uploadFolder);
   }
 

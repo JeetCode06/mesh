@@ -6,10 +6,13 @@ import { confirmShift, getMyShifts } from "@/lib/api/volunteers";
 import { getMyFeedback, sendFeedback } from "@/lib/api/feedback";
 import { getMyWaitlistPosition, leaveWaitlist } from "@/lib/api/waitlist";
 import { TeamPanel } from "@/components/team-panel";
+import { getEventPaperwork } from "@/lib/api/paperwork";
+import { PaperworkItemRow } from "@/components/paperwork-item-row";
+import { useAuth } from "@/lib/auth/auth-context";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { PollBars } from "@/components/poll-bars";
-import type { ActivePoll, Event, MyFeedback, MyShift, WaitlistPosition } from "@/lib/api/types";
+import type { ActivePoll, Event, MyFeedback, MyShift, PaperworkItem, WaitlistPosition } from "@/lib/api/types";
 
 const card = "mt-4 rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] p-4";
 const heading = "text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2";
@@ -29,6 +32,7 @@ export function EventAttendeePanels({ event }: { event: Event }) {
       <WaitlistSpot eventId={event.id} />
       {event.allow_teams && event.status === "published" && <TeamPanel event={event} />}
       <MyShifts eventId={event.id} />
+      <MyPaperwork eventId={event.id} />
       {event.status === "published" && <LivePoll eventId={event.id} />}
       <RateEvent eventId={event.id} />
     </>
@@ -66,6 +70,43 @@ function WaitlistSpot({ eventId }: { eventId: string }) {
         <button type="button" onClick={() => void leave()} className="shrink-0 text-xs text-text-secondary hover:text-red-600">
           Leave
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** Signatures the viewer has been asked to chase for this event. */
+function MyPaperwork({ eventId }: { eventId: string }) {
+  const { state } = useAuth();
+  const myId = state.status === "authenticated" ? state.user.id : null;
+  const [items, setItems] = useState<PaperworkItem[]>([]);
+  const [now, setNow] = useState(0);
+
+  useEffect(() => {
+    if (!myId) return;
+    getEventPaperwork(eventId)
+      .then((p) => {
+        setNow(Date.now());
+        setItems(p.items.filter((i) => i.assignee?.id === myId));
+      })
+      .catch(() => {});
+  }, [eventId, myId]);
+
+  if (items.length === 0) return null;
+  return (
+    <div className={`${card} p-0 overflow-hidden`}>
+      <p className={`${heading} px-4 pt-4`}>Paperwork you&apos;re chasing</p>
+      <div className="divide-y divide-divider">
+        {items.map((item) => (
+          <PaperworkItemRow
+            key={item.id}
+            item={item}
+            canManage={false}
+            members={[]}
+            now={now}
+            onChange={(next) => setItems((prev) => prev.map((i) => (i.id === next.id ? next : i)))}
+          />
+        ))}
       </div>
     </div>
   );

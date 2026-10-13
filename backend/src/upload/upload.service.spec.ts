@@ -63,6 +63,23 @@ describe('UploadService', () => {
     });
   });
 
+  describe('uploadPrivateDocument', () => {
+    it('keeps PDFs under private/documents so the link resolves', async () => {
+      const { fileTypeFromBuffer } = jest.requireMock('file-type');
+      fileTypeFromBuffer.mockResolvedValueOnce({
+        mime: 'application/pdf',
+        ext: 'pdf',
+      });
+
+      const url = await service.uploadPrivateDocument(
+        Buffer.from('%PDF-1.4'),
+        'signed.pdf',
+      );
+
+      expect(url).toMatch(/\/api\/v1\/files\/private\/documents\/[^/]+\.pdf$/);
+    });
+  });
+
   describe('uploadPhoto', () => {
     it('should upload photo', async () => {
       const buffer = Buffer.from('test');

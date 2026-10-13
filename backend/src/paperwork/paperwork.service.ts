@@ -1,0 +1,520 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, IsNull, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { PaperworkKit } from './entities/paperwork-kit.entity';
+import {
+  EventPaperwork,
+  OPEN_STATUSES,
+  PaperworkStatus,
+} from './entities/event-paperwork.entity';
+import { KitItem, validateKitItems, validateLetter } from './paperwork-kit';
+import {
+  buildLetterContext,
+  renderLetterPdf,
+  renderLetterText,
+} from './paperwork-letter';
+import {
+  AddPaperworkDto,
+  SaveKitDto,
+  UpdatePaperworkDto,
+} from './dto/paperwork.dto';
+import { Event, EventStatus } from '../events/entities/event.entity';
+import {
+  ClubMembership,
+  CORE_ROLES,
+  MembershipRole,
+} from '../clubs/entities/club-membership.entity';
+import { assertModuleEnabled, ClubModule } from '../clubs/club-settings';
+import { User } from '../users/entities/user.entity';
+import { CollegeConfigService } from '../college-config/college-config.service';
+import { InboxService } from '../inbox/inbox.service';
+import { publicFilesBase } from '../upload/upload.service';
+
+const DAY = 24 * 3600e3;
+/** Remind when a signature is due within this window, or overdue. */
+const REMIND_WITHIN = 2 * DAY;
+/** At most one reminder per item in this period. */
+const REMIND_EVERY = 20 * 3600e3;
+
+/** Fields an assignee (not just the core team) may change. */
+const ASSIGNEE_FIELDS = new Set(['status', 'notes', 'signed_scan_url']);
+
+type Access = { membership: ClubMembership; organiser: boolean };
+
+@Injectable()
+export class PaperworkService {
+  constructor(
+    @InjectRepository(PaperworkKit)
+    private readonly kitRepo: Repository<PaperworkKit>,
+    @InjectRepository(EventPaperwork)
+    private readonly itemRepo: Repository<EventPaperwork>,
+    @InjectRepository(Event)
+    private readonly eventRepo: Repository<Event>,
+    @InjectRepository(ClubMembership)
+    private readonly membershipRepo: Repository<ClubMembership>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+    private readonly collegeConfig: CollegeConfigService,
+    private readonly inbox: InboxService,
+    @InjectPinoLogger(PaperworkService.name)
+    private readonly logger: PinoLogger,
+  ) {}
+
+  // ── Kits ────────────────────────────────────────────────────────────────
+
+  /** The college's starter kits plus the club's own. */
+  async listKits(clubId: string, userId: string) {
+    await this.assertOrganiser(clubId, userId);
+    const own = await this.kitRepo.find({
+      where: { club_id: clubId },
+      order: { name: 'ASC' },
+    });
+    return {
+      college: this.collegeKits(),
+      club: own,
+    };
+  }
+
+  async createKit(clubId: string, dto: SaveKitDto, userId: string) {
+    await this.assertOrganiser(clubId, userId);
+    return this.kitRepo.save(
+      this.kitRepo.create({
+        club_id: clubId,
+        name: dto.name.trim(),
+        description: dto.description?.trim() || null,
+        items: validateKitItems(dto.items),
+        is_shared: dto.is_shared ?? false,
+        created_by: userId,
+      }),
+    );
+  }
+
+  async updateKit(kitId: string, dto: SaveKitDto, userId: string) {
+    const kit = await this.kitRepo.findOne({ where: { id: kitId } });
+    if (!kit) throw new NotFoundException('Kit not found');
+    await this.assertOrganiser(kit.club_id, userId);
+    kit.name = dto.name.trim();
+    kit.description = dto.description?.trim() || null;
+    kit.items = validateKitItems(dto.items);
+    if (dto.is_shared !== undefined) kit.is_shared = dto.is_shared;
+    return this.kitRepo.save(kit);
+  }
+
+  async deleteKit(kitId: string, userId: string) {
+    const kit = await this.kitRepo.findOne({ where: { id: kitId } });
+    if (!kit) throw new NotFoundException('Kit not found');
+    await this.assertOrganiser(kit.club_id, userId);
+    await this.kitRepo.delete({ id: kitId });
+  }
+
+  // ── An event's paperwork ────────────────────────────────────────────────
+
+  /** Everything the event needs signed, with a readiness summary. Club members only. */
+  async getForEvent(eventId: string, userId: string) {
+    const event = await this.findEvent(eventId);
+    const access = await this.access(event.club_id, userId);
+    if (!access) {
+      throw new ForbiddenException(
+        'Only club members can see an event’s paperwork.',
+      );
+    }
+    const items = await this.itemRepo.find({
+      where: { event_id: eventId },
+      relations: ['assignee'],
+      order: { position: 'ASC', created_at: 'ASC' },
+    });
+    return {
+      can_manage: access.organiser,
+      summary: summarise(items),
+      items: items.map(toView),
+    };
+  }
+
+  /** Copies a kit's items onto the event, due the kit's lead time before the start. */
+  async applyKit(eventId: string, kitId: string, userId: string) {
+    const event = await this.findEvent(eventId, true);
+    await this.assertOrganiser(event.club_id, userId);
+    assertModuleEnabled(event.club?.settings, ClubModule.PAPERWORK);
+
+    const items = await this.kitItems(kitId, event.club_id);
+    const existing = await this.itemRepo.find({ where: { event_id: eventId } });
+    const have = new Set(existing.map((i) => i.title.toLowerCase()));
+    let position = existing.reduce((m, i) => Math.max(m, i.position), -1) + 1;
+
+    const fresh = items
+      .filter((i) => !have.has(i.title.toLowerCase())) // applying twice adds nothing
+      .map((i) =>
+        this.itemRepo.create({
+          event_id: eventId,
+          title: i.title,
+          signer: i.signer,
+          mandatory: i.mandatory,
+          due_at: dueBefore(event.start_time, i.lead_days),
+          letter_template: i.letter ?? null,
+          position: position++,
+        }),
+      );
+    if (fresh.length) await this.itemRepo.save(fresh);
+    return this.getForEvent(eventId, userId);
+  }
+
+  async addItem(eventId: string, dto: AddPaperworkDto, userId: string) {
+    const event = await this.findEvent(eventId, true);
+    await this.assertOrganiser(event.club_id, userId);
+    assertModuleEnabled(event.club?.settings, ClubModule.PAPERWORK);
+    const [item] = validateKitItems([dto]);
+    const last = await this.itemRepo.findOne({
+      where: { event_id: eventId },
+      order: { position: 'DESC' },
+    });
+    const saved = await this.itemRepo.save(
+      this.itemRepo.create({
+        event_id: eventId,
+        title: item.title,
+        signer: item.signer,
+        mandatory: item.mandatory,
+        due_at: dueBefore(event.start_time, item.lead_days),
+        letter_template: item.letter ?? null,
+        position: (last?.position ?? -1) + 1,
+      }),
+    );
+    return toView(saved);
+  }
+
+  /** The core team can change anything; the assignee can move it along. */
+  async updateItem(itemId: string, dto: UpdatePaperworkDto, userId: string) {
+    const item = await this.findItem(itemId);
+    const access = await this.access(item.event.club_id, userId);
+    const isAssignee = item.assignee_id === userId;
+    if (!access || (!access.organiser && !isAssignee)) {
+      throw new ForbiddenException(
+        'Only the core team or the assigned member can update this.',
+      );
+    }
+    const fields = Object.keys(dto).filter(
+      (k) => dto[k as keyof UpdatePaperworkDto] !== undefined,
+    );
+    if (!access.organiser && fields.some((f) => !ASSIGNEE_FIELDS.has(f))) {
+      throw new ForbiddenException(
+        'You can update the status, notes and signed copy.',
+      );
+    }
+
+    if (dto.title !== undefined) item.title = dto.title.trim();
+    if (dto.signer !== undefined) item.signer = dto.signer.trim();
+    if (dto.mandatory !== undefined) item.mandatory = dto.mandatory;
+    if (dto.due_at !== undefined) {
+      item.due_at = dto.due_at ? new Date(dto.due_at) : null;
+      item.last_reminded_at = null;
+    }
+    if (dto.notes !== undefined) item.notes = dto.notes?.trim() || null;
+    if (dto.letter_template !== undefined) {
+      item.letter_template = dto.letter_template
+        ? validateLetter(dto.letter_template)
+        : null;
+    }
+    if (dto.signed_scan_url !== undefined) {
+      item.signed_scan_url = dto.signed_scan_url
+        ? ownPrivateFile(dto.signed_scan_url)
+        : null;
+    }
+    if (dto.status !== undefined && dto.status !== item.status) {
+      item.status = dto.status;
+      item.signed_at =
+        dto.status === PaperworkStatus.SIGNED ? new Date() : null;
+    }
+
+    let newAssignee: string | null = null;
+    if (dto.assignee_id !== undefined && dto.assignee_id !== item.assignee_id) {
+      if (dto.assignee_id) {
+        const member = await this.membershipRepo.exists({
+          where: { club_id: item.event.club_id, user_id: dto.assignee_id },
+        });
+        if (!member)
+          throw new BadRequestException('Assign a member of the club.');
+        newAssignee = dto.assignee_id;
+      }
+      item.assignee_id = dto.assignee_id;
+      item.assignee = null;
+      item.last_reminded_at = null;
+    }
+
+    await this.itemRepo.save(item);
+    if (newAssignee && newAssignee !== userId) {
+      void this.inbox.notify(newAssignee, {
+        kind: 'paperwork_assigned',
+        title: `You're getting "${item.title}" signed`,
+        body: `For ${item.event.title}. Signed by: ${item.signer}.`,
+        link: `/events/${item.event_id}`,
+      });
+    }
+    const fresh = await this.findItem(itemId);
+    return toView(fresh);
+  }
+
+  async removeItem(itemId: string, userId: string) {
+    const item = await this.findItem(itemId);
+    await this.assertOrganiser(item.event.club_id, userId);
+    await this.itemRepo.delete({ id: itemId });
+  }
+
+  /** Fills in the item's letter and returns a printable PDF. */
+  async letter(itemId: string, userId: string) {
+    const item = await this.findItem(itemId);
+    const access = await this.access(item.event.club_id, userId);
+    if (!access || (!access.organiser && item.assignee_id !== userId)) {
+      throw new ForbiddenException(
+        'Only the core team or the assigned member can print this.',
+      );
+    }
+    if (!item.letter_template) {
+      throw new BadRequestException(
+        'This item has no letter. Add one, or write your own.',
+      );
+    }
+    const sender = await this.userRepo.findOne({
+      where: { id: userId },
+      select: { id: true, name: true, email: true, phone: true },
+    });
+    const { config } = this.collegeConfig;
+    const ctx = buildLetterContext({
+      college: {
+        name: config.name,
+        short_name: config.short_name,
+        timezone: config.timezone,
+      },
+      club: { name: item.event.club?.name ?? '' },
+      event: item.event,
+      signer: item.signer,
+      sender: {
+        name: sender?.name ?? '',
+        email: sender?.email ?? '',
+        phone: sender?.phone ?? null,
+        position:
+          access.membership.position ?? roleName(access.membership.role),
+      },
+    });
+    const pdf = await renderLetterPdf({
+      text: renderLetterText(item.letter_template, ctx),
+      today: ctx.today,
+      signer: item.signer,
+      title: `${item.title}: ${item.event.title}`,
+      footer: `${item.title} · ${item.event.title} · prepared with Mesh`,
+    });
+    if (item.status === PaperworkStatus.NOT_STARTED) {
+      await this.itemRepo.update(
+        { id: item.id },
+        { status: PaperworkStatus.LETTER_READY },
+      );
+    }
+    return {
+      pdf,
+      filename: `${slug(item.title)}-${slug(item.event.title)}.pdf`,
+    };
+  }
+
+  // ── Reminders ───────────────────────────────────────────────────────────
+
+  /**
+   * Hourly sweep: anything not yet signed that is due within two days (or
+   * overdue) for an upcoming event gets a nudge, at most once a day.
+   */
+  @Cron(CronExpression.EVERY_HOUR)
+  async sendReminders(now = new Date()): Promise<number> {
+    try {
+      const due = await this.itemRepo.find({
+        where: {
+          status: In(OPEN_STATUSES),
+          due_at: LessThanOrEqual(new Date(now.getTime() + REMIND_WITHIN)),
+          event: {
+            start_time: MoreThan(new Date(now.getTime() - DAY)),
+            status: In([EventStatus.DRAFT, EventStatus.PUBLISHED]),
+          },
+        },
+        relations: ['event'],
+        take: 500,
+      });
+      const cutoff = now.getTime() - REMIND_EVERY;
+      const pending = due.filter(
+        (i) => !i.last_reminded_at || i.last_reminded_at.getTime() < cutoff,
+      );
+
+      for (const item of pending) {
+        const overdue = item.due_at! < now;
+        const to = item.assignee_id
+          ? [item.assignee_id]
+          : await this.organiserIds(item.event.club_id);
+        await this.inbox.notify(to, {
+          kind: 'paperwork_reminder',
+          title: overdue
+            ? `Overdue: "${item.title}" for ${item.event.title}`
+            : `Due soon: "${item.title}" for ${item.event.title}`,
+          body: `Needs signing by: ${item.signer}.`,
+          link: item.assignee_id
+            ? `/events/${item.event_id}`
+            : `/manage/events/${item.event_id}?tab=paperwork`,
+        });
+        await this.itemRepo.update({ id: item.id }, { last_reminded_at: now });
+      }
+      return pending.length;
+    } catch (err) {
+      this.logger.error({ err }, 'Paperwork reminder sweep failed');
+      return 0;
+    }
+  }
+
+  // ── helpers ──
+
+  private collegeKits() {
+    return (this.collegeConfig.config.paperwork_kits ?? []).map((k, i) => ({
+      id: `college:${i}`,
+      name: k.name,
+      description: k.description ?? null,
+      items: k.items,
+    }));
+  }
+
+  private async kitItems(kitId: string, clubId: string): Promise<KitItem[]> {
+    if (kitId.startsWith('college:')) {
+      const kit = this.collegeKits().find((k) => k.id === kitId);
+      if (!kit) throw new NotFoundException('Kit not found');
+      return kit.items;
+    }
+    if (!/^[0-9a-f-]{36}$/i.test(kitId))
+      throw new NotFoundException('Kit not found');
+    const kit = await this.kitRepo.findOne({ where: { id: kitId } });
+    // A club's own kits, or one another club has shared.
+    if (!kit || (kit.club_id !== clubId && !kit.is_shared)) {
+      throw new NotFoundException('Kit not found');
+    }
+    return kit.items;
+  }
+
+  private async findEvent(eventId: string, withClub = false) {
+    const event = await this.eventRepo.findOne({
+      where: { id: eventId },
+      relations: withClub ? ['club'] : [],
+    });
+    if (!event) throw new NotFoundException('Event not found');
+    return event;
+  }
+
+  private async findItem(itemId: string) {
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId },
+      relations: ['event', 'event.club', 'assignee'],
+    });
+    if (!item || !item.event)
+      throw new NotFoundException('Paperwork item not found');
+    return item;
+  }
+
+  private async access(clubId: string, userId: string): Promise<Access | null> {
+    const membership = await this.membershipRepo.findOne({
+      where: { club_id: clubId, user_id: userId, deleted_at: IsNull() },
+    });
+    if (!membership) return null;
+    return { membership, organiser: CORE_ROLES.includes(membership.role) };
+  }
+
+  private async assertOrganiser(clubId: string, userId: string) {
+    const access = await this.access(clubId, userId);
+    if (!access?.organiser) {
+      throw new ForbiddenException(
+        'Only the club leads and core team can do this.',
+      );
+    }
+    return access;
+  }
+
+  private async organiserIds(clubId: string): Promise<string[]> {
+    const rows = await this.membershipRepo.find({
+      where: { club_id: clubId, role: In(CORE_ROLES), deleted_at: IsNull() },
+      select: { user_id: true },
+    });
+    return rows.map((r) => r.user_id);
+  }
+}
+
+// ── pure helpers ──
+
+export function dueBefore(start: Date, days: number): Date {
+  return new Date(new Date(start).getTime() - days * DAY);
+}
+
+export function summarise(items: EventPaperwork[]) {
+  const mandatory = items.filter((i) => i.mandatory);
+  const now = Date.now();
+  return {
+    total: items.length,
+    signed: items.filter((i) => i.status === PaperworkStatus.SIGNED).length,
+    mandatory_total: mandatory.length,
+    mandatory_signed: mandatory.filter(
+      (i) => i.status === PaperworkStatus.SIGNED,
+    ).length,
+    overdue: items.filter(
+      (i) =>
+        i.status !== PaperworkStatus.SIGNED &&
+        i.due_at &&
+        i.due_at.getTime() < now,
+    ).length,
+  };
+}
+
+function toView(i: EventPaperwork) {
+  return {
+    id: i.id,
+    event_id: i.event_id,
+    title: i.title,
+    signer: i.signer,
+    mandatory: i.mandatory,
+    status: i.status,
+    due_at: i.due_at,
+    has_letter: !!i.letter_template,
+    letter_template: i.letter_template,
+    signed_scan_url: i.signed_scan_url,
+    notes: i.notes,
+    signed_at: i.signed_at,
+    position: i.position,
+    assignee: i.assignee
+      ? {
+          id: i.assignee.id,
+          name: i.assignee.name,
+          avatar_url: i.assignee.avatar_url,
+        }
+      : null,
+  };
+}
+
+/** Signed copies must be files uploaded to this Mesh, not arbitrary links. */
+export function ownPrivateFile(url: string): string {
+  if (!url.startsWith(`${publicFilesBase()}private/documents/`)) {
+    throw new BadRequestException('Upload the signed copy through Mesh.');
+  }
+  return url;
+}
+
+function roleName(role: MembershipRole): string {
+  return role === MembershipRole.LEAD
+    ? 'Club lead'
+    : role === MembershipRole.CORE
+      ? 'Core team member'
+      : 'Member';
+}
+
+function slug(s: string): string {
+  return (
+    s
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 40) || 'letter'
+  );
+}

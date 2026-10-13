@@ -214,6 +214,11 @@ export default function ClubDetailPage() {
                 {club.is_verified ? "Remove verification" : "Verify club"}
               </button>
             )}
+            {canPost && (settings.modules?.paperwork ?? true) && (
+              <Link href={`/manage/clubs/${club.id}/paperwork`} className="h-9 px-4 rounded-full text-sm font-semibold bg-white/10 text-white hover:bg-white/20 transition inline-flex items-center">
+                Paperwork kits
+              </Link>
+            )}
             {canPost && recruitmentOn && (
               <Link href={`/manage/clubs/${club.id}/recruitment`} className="h-9 px-4 rounded-full text-sm font-semibold bg-white/10 text-white hover:bg-white/20 transition inline-flex items-center">
                 Recruitment

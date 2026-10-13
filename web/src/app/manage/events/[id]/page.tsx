@@ -1,21 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
 import { getEvent, getEventRegistrations, reviewRegistration, updateEvent } from "@/lib/api/events";
 import { checkInRegistration, scanTicket } from "@/lib/api/scan";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
+import { PrivateFileLink } from "@/components/private-file-link";
 import { QrScanner } from "@/components/qr-scanner";
 import { PollsTab } from "@/components/console/polls-tab";
 import { VolunteersTab } from "@/components/console/volunteers-tab";
 import { FeedbackTab } from "@/components/console/feedback-tab";
 import { WaitlistList } from "@/components/console/waitlist-list";
+import { PaperworkOverview, PaperworkTab } from "@/components/console/paperwork-tab";
 import type { Event, FormQuestion, OrganiserRegistration, RegistrationStatus } from "@/lib/api/types";
 
-type Tab = "overview" | "registrants" | "check-in" | "volunteers" | "polls" | "feedback";
+type Tab = "overview" | "registrants" | "check-in" | "paperwork" | "volunteers" | "polls" | "feedback";
+const TABS: Tab[] = ["overview", "registrants", "check-in", "paperwork", "volunteers", "polls", "feedback"];
 
 const STATUS: Partial<Record<RegistrationStatus, { label: string; className: string }>> = {
   AWAITING_APPROVAL: { label: "Awaiting approval", className: "bg-amber-100 text-amber-700" },
@@ -45,7 +48,11 @@ export default function OrganiserConsolePage() {
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
 
-  const [tab, setTab] = useState<Tab>("overview");
+  const searchParams = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => {
+    const asked = searchParams.get("tab") as Tab | null;
+    return asked && TABS.includes(asked) ? asked : "overview";
+  });
   const [event, setEvent] = useState<Event | null>(null);
   const [form, setForm] = useState<FormQuestion[]>([]);
   const [registrations, setRegistrations] = useState<OrganiserRegistration[]>([]);
@@ -191,6 +198,7 @@ export default function OrganiserConsolePage() {
     "overview",
     "registrants",
     "check-in",
+    ...((modules.paperwork ?? true) ? (["paperwork"] as Tab[]) : []),
     ...((modules.volunteers ?? true) ? (["volunteers"] as Tab[]) : []),
     ...((modules.polls ?? true) ? (["polls"] as Tab[]) : []),
     "feedback",
@@ -235,6 +243,7 @@ export default function OrganiserConsolePage() {
                 </div>
               ))}
             </div>
+            {(modules.paperwork ?? true) && <PaperworkOverview eventId={event.id} onOpen={() => setTab("paperwork")} />}
             <AnswerSummary form={form} registrations={registrations} />
             <div className={`${card} p-4 flex flex-wrap gap-2`}>
               <Link href={`/manage/events/${event.id}/edit`} className="rounded-full border border-divider px-4 py-2 text-sm font-semibold">Edit event</Link>
@@ -299,7 +308,7 @@ export default function OrganiserConsolePage() {
                         <div key={q.id}>
                           <p className="text-xs text-text-secondary">{q.label}</p>
                           {q.type === "file" && r.answers[q.id] ? (
-                            <a href={answerText(r.answers[q.id])} target="_blank" rel="noopener noreferrer" className="text-primary">Open file</a>
+                            <PrivateFileLink url={answerText(r.answers[q.id])}>Open file</PrivateFileLink>
                           ) : (
                             <p className="text-text-primary whitespace-pre-line">{answerText(r.answers[q.id]) || "—"}</p>
                           )}
@@ -314,6 +323,7 @@ export default function OrganiserConsolePage() {
           </>
         )}
 
+        {tab === "paperwork" && <PaperworkTab event={event} />}
         {tab === "volunteers" && <VolunteersTab event={event} />}
         {tab === "polls" && <PollsTab eventId={event.id} />}
         {tab === "feedback" && <FeedbackTab eventId={event.id} />}

@@ -23,11 +23,15 @@ const SIGNED_TTL_SECONDS = 60 * 60;
 export class FilesController {
   constructor(private readonly uploadService: UploadService) {}
 
+  /**
+   * Browsers can't attach the sign-in token to a plain link, so the web app
+   * asks with `?link=1` and gets the signed URL back as JSON to open.
+   */
   @Get('private/*path')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Redirects signed-in users to a private file' })
   privateFile(@Req() req: Request, @Res() res: Response) {
-    return this.redirect('private', req, res);
+    return this.redirect('private', req, res, req.query.link === '1');
   }
 
   @Get('public/*path')
@@ -42,6 +46,7 @@ export class FilesController {
     area: 'public' | 'private',
     req: Request,
     res: Response,
+    asJson = false,
   ) {
     const raw = (req.params as Record<string, string | string[]>).path;
     const rest = Array.isArray(raw) ? raw.join('/') : raw;
@@ -52,6 +57,16 @@ export class FilesController {
       `${area}/${rest}`,
       SIGNED_TTL_SECONDS,
     );
+    if (asJson) {
+      res.set('Cache-Control', 'no-store');
+      res.json({
+        success: true,
+        statusCode: 200,
+        data: { url },
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
     // Browsers may reuse the redirect while the signed link is still valid.
     res.set('Cache-Control', `${area}, max-age=${SIGNED_TTL_SECONDS - 300}`);
     res.redirect(302, url);

@@ -13,6 +13,7 @@ import {
 } from "@/lib/api/recruitment";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
+import { PrivateFileLink } from "@/components/private-file-link";
 import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
 import { Avatar } from "@/components/avatar";
@@ -347,7 +348,7 @@ function Board({ period }: { period: RecruitmentPeriod }) {
                   <div key={q.id}>
                     <p className="text-xs text-text-secondary">{q.label}</p>
                     {q.type === "file" && a.answers[q.id] ? (
-                      <a href={answerText(a.answers[q.id])} target="_blank" rel="noopener noreferrer" className="text-primary">Open file</a>
+                      <PrivateFileLink url={answerText(a.answers[q.id])}>Open file</PrivateFileLink>
                     ) : (
                       <p className="text-text-primary whitespace-pre-line">{answerText(a.answers[q.id]) || "—"}</p>
                     )}

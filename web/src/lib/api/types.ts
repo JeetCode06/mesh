@@ -460,3 +460,52 @@ export interface WaitlistEntry {
   joined_at: string;
   user: { id: string; name: string; email: string; roll_number: string | null } | null;
 }
+
+export type PaperworkStatus = "not_started" | "letter_ready" | "submitted" | "signed" | "rejected";
+
+export interface KitItem {
+  title: string;
+  signer: string;
+  mandatory: boolean;
+  lead_days: number;
+  letter?: string;
+}
+
+export interface PaperworkKit {
+  id: string;
+  name: string;
+  description: string | null;
+  items: KitItem[];
+  is_shared?: boolean;
+}
+
+export interface PaperworkItem {
+  id: string;
+  event_id: string;
+  title: string;
+  signer: string;
+  mandatory: boolean;
+  status: PaperworkStatus;
+  due_at: string | null;
+  has_letter: boolean;
+  letter_template: string | null;
+  signed_scan_url: string | null;
+  notes: string | null;
+  signed_at: string | null;
+  position: number;
+  assignee: { id: string; name: string; avatar_url: string | null } | null;
+}
+
+export interface PaperworkSummary {
+  total: number;
+  signed: number;
+  mandatory_total: number;
+  mandatory_signed: number;
+  overdue: number;
+}
+
+export interface EventPaperwork {
+  can_manage: boolean;
+  summary: PaperworkSummary;
+  items: PaperworkItem[];
+}

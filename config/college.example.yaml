@@ -58,6 +58,97 @@ venues:
       - name: Room 101
         capacity: 60
 
+# Paperwork kits clubs can apply to an event. Each item is something that
+# needs a signature; Mesh tracks who is chasing it, when it is due (days
+# before the event) and the signed scan. A letter, if given, is a template
+# Mesh fills in and turns into a printable PDF. Template fields:
+#   {{college.name}} {{club.name}} {{event.title}} {{event.description}}
+#   {{event.date}} {{event.start_time}} {{event.end_time}} {{event.venue}}
+#   {{event.expected_attendance}} {{event.mode}} {{signer}} {{today}}
+#   {{sender.name}} {{sender.email}} {{sender.phone}} {{sender.position}}
+#   {{#each organisers}}{{name}} {{phone}}{{/each}}
+# A starter kit: check the signers and wording against how approvals work
+# at your college.
+paperwork_kits:
+  - name: Standard campus event
+    description: Permission, venue and security paperwork for an event on campus.
+    items:
+      - title: Event permission
+        signer: Faculty in-charge
+        lead_days: 7
+        letter: |
+          To
+          The {{signer}},
+          {{club.name}}, {{college.name}}
+
+          Subject: Permission to conduct "{{event.title}}"
+
+          Respected Sir/Madam,
+
+          {{club.name}} requests permission to conduct "{{event.title}}" on {{event.date}}, from {{event.start_time}} to {{event.end_time}}, at {{event.venue}}. We expect about {{event.expected_attendance}} participants.
+
+          {{event.description}}
+
+          The event will be coordinated by:
+          {{#each organisers}}
+          - {{name}}{{#if phone}}, {{phone}}{{/if}}
+          {{/each}}
+
+          We request you to kindly grant permission for the same.
+
+          Thanking you,
+
+          {{sender.name}}
+          {{sender.position}}, {{club.name}}
+          {{sender.email}}
+      - title: Venue booking
+        signer: Venue in-charge
+        lead_days: 7
+        letter: |
+          To
+          The {{signer}},
+          {{college.name}}
+
+          Subject: Booking of {{event.venue}} on {{event.date}}
+
+          Respected Sir/Madam,
+
+          {{club.name}} requests the use of {{event.venue}} on {{event.date}}, from {{event.start_time}} to {{event.end_time}}, for "{{event.title}}". We expect about {{event.expected_attendance}} people and will leave the venue as we found it.
+
+          Thanking you,
+
+          {{sender.name}}
+          {{sender.position}}, {{club.name}}
+          {{sender.email}}
+      - title: Department approval
+        signer: Head of Department
+        lead_days: 5
+        mandatory: false
+      - title: Security intimation
+        signer: Chief Security Officer
+        lead_days: 2
+        letter: |
+          To
+          The {{signer}},
+          {{college.name}}
+
+          Subject: Intimation of "{{event.title}}" on {{event.date}}
+
+          Sir/Madam,
+
+          This is to inform you that {{club.name}} is conducting "{{event.title}}" at {{event.venue}} on {{event.date}}, from {{event.start_time}} to {{event.end_time}}, with about {{event.expected_attendance}} participants. Please contact {{sender.name}} ({{sender.phone}}) for anything needed.
+
+          Thanking you,
+
+          {{sender.name}}
+          {{sender.position}}, {{club.name}}
+  - name: Online event
+    description: For events held only online.
+    items:
+      - title: Event permission
+        signer: Faculty in-charge
+        lead_days: 3
+
 # Activity points. Remove this whole section if your college has none.
 activity_points:
   # Points a student needs to meet the requirement.

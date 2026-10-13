@@ -1,5 +1,6 @@
 import * as Joi from 'joi';
 import { ActivityCategory } from '../activity-points/entities/activity-point-rule.entity';
+import { KitItem, validateKitItems } from '../paperwork/paperwork-kit';
 
 export interface ActivityPointRuleConfig {
   activity_type: string;
@@ -28,6 +29,12 @@ export interface CollegeConfig {
   venues: Array<{
     building: string;
     rooms: Array<{ name: string; capacity?: number }>;
+  }>;
+  /** Starter paperwork kits every club can apply to its events. */
+  paperwork_kits: Array<{
+    name: string;
+    description?: string;
+    items: KitItem[];
   }>;
   activity_points?: {
     minimums: { institute: number; department: number; total: number };
@@ -62,6 +69,14 @@ const ruleRef = (depth: number) =>
       ? value
       : helpers.error('any.invalid');
   });
+
+const kitItems = (value: unknown, helpers: Joi.CustomHelpers) => {
+  try {
+    return validateKitItems(value);
+  } catch (err) {
+    return helpers.message({ custom: (err as Error).message });
+  }
+};
 
 const validTimezone = (value: string, helpers: Joi.CustomHelpers) => {
   try {
@@ -111,6 +126,16 @@ export const collegeConfigSchema = Joi.object<CollegeConfig>({
   event_categories: Joi.array()
     .items(Joi.string().trim().min(1).max(50))
     .unique((a: string, b: string) => a.toLowerCase() === b.toLowerCase())
+    .default([]),
+  paperwork_kits: Joi.array()
+    .items(
+      Joi.object({
+        name: Joi.string().trim().min(1).max(120).required(),
+        description: Joi.string().trim().max(500),
+        items: Joi.array().min(1).custom(kitItems).required(),
+      }),
+    )
+    .unique('name')
     .default([]),
   activity_points: Joi.object({
     minimums: Joi.object({
