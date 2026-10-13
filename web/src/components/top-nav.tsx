@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useMeta } from "@/lib/meta/meta-context";
+import { InboxBell } from "@/components/inbox-bell";
 
 const NAV_LINKS = [
   { href: "/events", label: "Events" },
@@ -52,11 +53,12 @@ export function TopNav() {
               <NavLink key={href} href={href} label={label} active={pathname.startsWith(href)} />
             ))}
           </nav>
-          {meta?.activity_points && (
-            <nav className="flex items-center h-full gap-4 shrink-0">
+          <nav className="flex items-center h-full gap-5 shrink-0">
+            {meta?.activity_points && (
               <NavLink href="/activity-points" label="Points" active={pathname.startsWith("/activity-points")} />
-            </nav>
-          )}
+            )}
+            <InboxBell />
+          </nav>
         </>
       )}
     </header>

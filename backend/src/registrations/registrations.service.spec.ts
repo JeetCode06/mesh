@@ -1,3 +1,4 @@
+import { InboxService } from '../inbox/inbox.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken, getDataSourceToken } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
@@ -194,6 +195,7 @@ describe('RegistrationsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RegistrationsService,
+        { provide: InboxService, useValue: { notify: jest.fn() } },
         {
           provide: getRepositoryToken(Registration),
           useValue: {

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
 import { getEvent } from "@/lib/api/events";
 import { RegisterModal } from "@/components/register-modal";
+import { ReportEventButton } from "@/components/report-event-button";
 import type { Event } from "@/lib/api/types";
 
 function formatDateTime(iso: string) {
@@ -168,6 +169,11 @@ export default function EventDetailPage() {
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+          {!event.can_manage && (
+            <div className="mt-6 mb-4">
+              <ReportEventButton eventId={event.id} />
             </div>
           )}
         </div>

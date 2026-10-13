@@ -1,3 +1,4 @@
+import { ReportsService } from '../operators/reports.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { EventsController } from './events.controller';
 import { EventsService } from './events.service';
@@ -31,6 +32,7 @@ describe('EventsController', () => {
           provide: ClubsService,
           useValue: { findOne: jest.fn(), findAll: jest.fn() },
         },
+        { provide: ReportsService, useValue: { report: jest.fn() } },
       ],
     }).compile();
 

@@ -1,3 +1,4 @@
+import { InboxService } from '../inbox/inbox.service';
 import {
   BadRequestException,
   ForbiddenException,
@@ -96,6 +97,7 @@ describe('ClubsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ClubsService,
+        { provide: InboxService, useValue: { notify: jest.fn() } },
         { provide: getRepositoryToken(Club), useValue: clubs },
         {
           provide: getRepositoryToken(ClubMembership),

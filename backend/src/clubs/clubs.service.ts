@@ -25,6 +25,14 @@ import {
 } from '../activity-points/entities/point-dispute.entity';
 import { ActivityPointRule } from '../activity-points/entities/activity-point-rule.entity';
 import { CollegeConfigService } from '../college-config/college-config.service';
+import { InboxService } from '../inbox/inbox.service';
+
+const ROLE_NAMES: Record<MembershipRole, string> = {
+  [MembershipRole.LEAD]: 'a lead',
+  [MembershipRole.CORE]: 'core team',
+  [MembershipRole.VOLUNTEER]: 'a volunteer',
+  [MembershipRole.MEMBER]: 'a member',
+};
 
 @Injectable()
 export class ClubsService {
@@ -45,6 +53,7 @@ export class ClubsService {
     private ruleRepo: Repository<ActivityPointRule>,
 
     private readonly collegeConfig: CollegeConfigService,
+    private readonly inbox: InboxService,
   ) {}
 
   /** Anyone can start a club; the founder becomes its first lead. */
@@ -212,7 +221,17 @@ export class ClubsService {
     dispute.lead_verified = verified;
     dispute.status = verified ? DisputeStatus.APPROVED : DisputeStatus.REJECTED;
     dispute.reviewed_by = callerId;
-    return this.disputeRepo.save(dispute);
+    const saved = await this.disputeRepo.save(dispute);
+    const club = await this.clubRepo.findOne({ where: { id: clubId } });
+    void this.inbox.notify(dispute.user_id, {
+      kind: verified ? 'claim_confirmed' : 'claim_rejected',
+      title: verified
+        ? `${club?.name ?? 'Your club'} confirmed your membership`
+        : `${club?.name ?? 'Your club'} did not confirm your membership`,
+      body: dispute.semester ? `For ${dispute.semester}.` : undefined,
+      link: '/activity-points',
+    });
+    return saved;
   }
 
   // Check if user is a member of the club
@@ -328,8 +347,18 @@ export class ClubsService {
       );
     }
 
+    const previous = targetMembership.role;
     targetMembership.role = newRole;
-    return this.membershipRepo.save(targetMembership);
+    const saved = await this.membershipRepo.save(targetMembership);
+    if (previous !== newRole && targetUserId !== callerId) {
+      const club = await this.clubRepo.findOne({ where: { id: clubId } });
+      void this.inbox.notify(targetUserId, {
+        kind: 'club_role',
+        title: `You're now ${ROLE_NAMES[newRole]} of ${club?.name ?? 'a club'}`,
+        link: `/clubs/${clubId}`,
+      });
+    }
+    return saved;
   }
 
   /** Leads set the title shown next to a member on the roster. */

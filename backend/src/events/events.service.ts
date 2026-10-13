@@ -12,6 +12,7 @@ import { Event, EventStatus, EventVisibility } from './entities/event.entity';
 import { validateForm } from '../common/forms/form';
 import { VenuesService } from '../venues/venues.service';
 import { roomLabel } from '../venues/entities/venue.entity';
+import { InboxService } from '../inbox/inbox.service';
 import { SavedEvent } from './entities/saved-event.entity';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
@@ -57,6 +58,7 @@ export class EventsService {
     private firebaseService: FirebaseService,
     private usersService: UsersService,
     private venuesService: VenuesService,
+    private inbox: InboxService,
   ) {}
   async create(dto: CreateEventDto, userId: string): Promise<Event> {
     const startTime = new Date(dto.startTime);
@@ -863,17 +865,15 @@ export class EventsService {
         where: { event_id: event.id, status: RegistrationStatus.CONFIRMED },
         select: ['user_id'],
       });
-      const tokens = await this.usersService.findFcmTokensForUsers(
+      await this.inbox.notify(
         rows.map((r) => r.user_id),
+        {
+          kind: 'event_changed',
+          title: `${event.title} has changed`,
+          body: `Now ${event.start_time.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} at ${event.venue}.`,
+          link: `/events/${event.id}`,
+        },
       );
-      if (tokens.length) {
-        await this.firebaseService.sendToMany(
-          tokens,
-          `${event.title} has changed`,
-          `Now ${event.start_time.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} at ${event.venue}.`,
-          { eventId: event.id },
-        );
-      }
     } catch (err) {
       this.logger.error('Failed to notify registrants of a change', err);
     }

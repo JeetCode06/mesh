@@ -1,3 +1,4 @@
+import { InboxService } from '../inbox/inbox.service';
 import { VenuesService } from '../venues/venues.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -18,6 +19,7 @@ describe('EventsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         EventsService,
+        { provide: InboxService, useValue: { notify: jest.fn() } },
         {
           provide: getRepositoryToken(Event),
           useValue: {

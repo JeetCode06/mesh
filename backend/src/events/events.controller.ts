@@ -18,6 +18,15 @@ import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import type { Request as ExpressRequest } from 'express';
 import { EventsService } from './events.service';
+import { ReportsService } from '../operators/reports.service';
+import { IsString, MaxLength, MinLength } from 'class-validator';
+
+class ReportEventDto {
+  @IsString()
+  @MinLength(5)
+  @MaxLength(1000)
+  reason!: string;
+}
 import { ClubsService } from '../clubs/clubs.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
@@ -31,6 +40,7 @@ export class EventsController {
   constructor(
     private readonly eventsService: EventsService,
     private readonly clubsService: ClubsService,
+    private readonly reportsService: ReportsService,
   ) {}
 
   // ── Public event listing (with optional timeframe filter) ──
@@ -41,6 +51,18 @@ export class EventsController {
   }
 
   // ⚠️ All named GET routes MUST appear before @Get(':id')
+
+  @Post(':id/report')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  report(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ReportEventDto,
+    @Request() req: ExpressRequest,
+  ) {
+    return this.reportsService.report(id, req.user!.id, dto.reason);
+  }
 
   @Get('managed')
   @ApiBearerAuth()

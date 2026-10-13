@@ -5,6 +5,7 @@ import { Repository, In } from 'typeorm';
 import { Job } from 'bullmq';
 import { randomBytes } from 'crypto';
 
+import { InboxService } from '../inbox/inbox.service';
 import { Certificate } from './entities/certificate.entity';
 import { CertificateTemplate } from './entities/certificate-template.entity';
 import { Registration } from '../registrations/entities/registration.entity';
@@ -41,6 +42,7 @@ export class CertificateProcessor extends WorkerHost {
   private readonly logger = new Logger(CertificateProcessor.name);
 
   constructor(
+    private readonly inbox: InboxService,
     @InjectRepository(Certificate)
     private readonly certRepo: Repository<Certificate>,
 
@@ -425,6 +427,17 @@ export class CertificateProcessor extends WorkerHost {
       issued_at: new Date(),
     });
     await this.certRepo.save(cert);
+
+    void this.inbox.notify(
+      user.id,
+      {
+        kind: 'certificate_ready',
+        title: `Your certificate for ${event.title} is ready`,
+        body: `Code ${certId}`,
+        link: '/profile',
+      },
+      { push: false },
+    );
 
     const signedCertUrl = await this.uploadService.getSignedUrl(
       certificateUrl,

@@ -17,6 +17,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OperatorGuard } from './operator.guard';
 import { OperatorsService } from './operators.service';
 import { ClubsService } from '../clubs/clubs.service';
+import { ReportsService } from './reports.service';
 import { SetClubVerifiedDto } from '../clubs/dto/club-settings.dto';
 
 @ApiTags('operators')
@@ -27,6 +28,7 @@ export class OperatorsController {
   constructor(
     private readonly operators: OperatorsService,
     private readonly clubs: ClubsService,
+    private readonly reports: ReportsService,
   ) {}
 
   @Get('me')
@@ -44,6 +46,23 @@ export class OperatorsController {
     @Body() dto: SetClubVerifiedDto,
   ) {
     return this.clubs.setVerified(clubId, dto.verified);
+  }
+
+  @Get('reports')
+  @UseGuards(OperatorGuard)
+  @ApiOperation({ summary: 'Open event reports' })
+  listReports() {
+    return this.reports.listOpen();
+  }
+
+  @Post('reports/:reportId/resolve')
+  @UseGuards(OperatorGuard)
+  @HttpCode(HttpStatus.OK)
+  resolveReport(
+    @Param('reportId', ParseUUIDPipe) reportId: string,
+    @Req() req: Request,
+  ) {
+    return this.reports.resolve(reportId, req.user!.id);
   }
 
   @Post('users/:userId/revoke-sessions')

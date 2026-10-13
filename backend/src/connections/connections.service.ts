@@ -8,6 +8,7 @@ import { Brackets, IsNull, Repository } from 'typeorm';
 import { Connection, ConnectionStatus } from './entities/connection.entity';
 import { User } from '../users/entities/user.entity';
 import { ClubMembership } from '../clubs/entities/club-membership.entity';
+import { InboxService } from '../inbox/inbox.service';
 
 /** How the viewer relates to a person. */
 export type ConnectionState =
@@ -45,6 +46,7 @@ export class ConnectionsService {
     private readonly users: Repository<User>,
     @InjectRepository(ClubMembership)
     private readonly memberships: Repository<ClubMembership>,
+    private readonly inbox: InboxService,
   ) {}
 
   /** Finds people by name or roll number. */
@@ -125,6 +127,12 @@ export class ConnectionsService {
           addressee_id: personId,
         }),
       );
+      const viewer = await this.users.findOne({ where: { id: viewerId } });
+      void this.inbox.notify(personId, {
+        kind: 'connection_request',
+        title: `${viewer?.name ?? 'Someone'} wants to connect`,
+        link: `/people/${viewerId}`,
+      });
       return 'requested';
     }
     if (
@@ -149,6 +157,13 @@ export class ConnectionsService {
     pending.status = ConnectionStatus.ACCEPTED;
     pending.responded_at = new Date();
     await this.connections.save(pending);
+    const viewer = await this.users.findOne({ where: { id: viewerId } });
+    void this.inbox.notify(personId, {
+      kind: 'connection_accepted',
+      title: `${viewer?.name ?? 'Someone'} accepted your request`,
+      body: 'You can now see each other’s contact details.',
+      link: `/people/${viewerId}`,
+    });
     return 'connected';
   }
 

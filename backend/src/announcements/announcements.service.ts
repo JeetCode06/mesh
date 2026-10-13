@@ -13,6 +13,7 @@ import {
   MembershipRole,
 } from '../clubs/entities/club-membership.entity';
 import { CollegeConfigService } from '../college-config/college-config.service';
+import { InboxService } from '../inbox/inbox.service';
 
 /** Authors are shown by name only; never leak their email. */
 function publicView(a: Announcement): Announcement {
@@ -34,6 +35,7 @@ export class AnnouncementsService {
     @InjectRepository(ClubMembership)
     private membershipRepo: Repository<ClubMembership>,
     private readonly collegeConfig: CollegeConfigService,
+    private readonly inbox: InboxService,
   ) {}
 
   async create(
@@ -46,7 +48,25 @@ export class AnnouncementsService {
       posted_by: userId,
       college_id: this.collegeConfig.collegeId,
     });
-    return this.announcementRepo.save(announcement);
+    const saved = await this.announcementRepo.save(announcement);
+    this.notifyMembers(saved, userId).catch(() => undefined);
+    return saved;
+  }
+
+  private async notifyMembers(a: Announcement, authorId: string) {
+    const members = await this.membershipRepo.find({
+      where: { club_id: a.club_id },
+      relations: ['club'],
+    });
+    await this.inbox.notify(
+      members.map((m) => m.user_id).filter((id) => id !== authorId),
+      {
+        kind: 'announcement',
+        title: `${members[0]?.club?.name ?? 'Your club'}: ${a.title}`,
+        body: a.body?.slice(0, 200),
+        link: `/clubs/${a.club_id}`,
+      },
+    );
   }
 
   async findAll(clubId?: string, page: number = 1, limit: number = 20) {

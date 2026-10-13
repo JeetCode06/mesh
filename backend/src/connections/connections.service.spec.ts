@@ -1,3 +1,4 @@
+import { InboxService } from '../inbox/inbox.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -69,6 +70,7 @@ describe('ConnectionsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ConnectionsService,
+        { provide: InboxService, useValue: { notify: jest.fn() } },
         { provide: getRepositoryToken(Connection), useValue: connections },
         {
           provide: getRepositoryToken(User),

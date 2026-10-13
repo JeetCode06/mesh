@@ -24,6 +24,7 @@ import {
   CORE_ROLES,
 } from '../clubs/entities/club-membership.entity';
 import { validateAnswers } from '../common/forms/form';
+import { InboxService } from '../inbox/inbox.service';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
 import { FirebaseService } from '../firebase/firebase.service';
 import { UsersService } from '../users/users.service';
@@ -61,6 +62,7 @@ export class RegistrationsService {
     private readonly emailService: EmailService,
     private readonly redisService: RedisService,
     private readonly remindersService: RemindersService,
+    private readonly inbox: InboxService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -356,7 +358,33 @@ export class RegistrationsService {
     if (confirmed.registration && confirmed.event) {
       this.afterConfirmed(confirmed.registration, confirmed.event);
     }
+    this.notifyDecision(eventId, result).catch((err: unknown) =>
+      this.logger.error('Failed to notify about a registration decision', err),
+    );
     return result;
+  }
+
+  private async notifyDecision(
+    eventId: string,
+    registration: Registration,
+  ): Promise<void> {
+    const event = await this.dataSource
+      .getRepository(Event)
+      .findOne({ where: { id: eventId } });
+    if (!event) return;
+    const approved = registration.status !== RegistrationStatus.REJECTED;
+    await this.inbox.notify(registration.user_id, {
+      kind: approved ? 'registration_approved' : 'registration_rejected',
+      title: approved
+        ? `You're in: ${event.title}`
+        : `Not this time: ${event.title}`,
+      body: approved
+        ? registration.status === RegistrationStatus.PENDING
+          ? 'Your registration was approved. Pay to confirm your seat.'
+          : 'Your registration was approved. Your ticket is ready.'
+        : 'The organisers could not offer you a place.',
+      link: approved ? `/tickets/${registration.id}` : `/events/${eventId}`,
+    });
   }
 
   /** Everyone registered for an event, with answers, for its organisers. */

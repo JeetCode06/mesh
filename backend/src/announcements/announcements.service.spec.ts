@@ -1,3 +1,4 @@
+import { InboxService } from '../inbox/inbox.service';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -12,7 +13,7 @@ import { CollegeConfigService } from '../college-config/college-config.service';
 describe('AnnouncementsService', () => {
   let service: AnnouncementsService;
   let announcements: Record<string, jest.Mock>;
-  let memberships: { findOne: jest.Mock };
+  let memberships: { findOne: jest.Mock; find: jest.Mock };
 
   const existing = {
     id: 'ann-1',
@@ -29,11 +30,15 @@ describe('AnnouncementsService', () => {
       save: jest.fn((v: object) => Promise.resolve({ id: 'ann-2', ...v })),
       softDelete: jest.fn().mockResolvedValue({ affected: 1 }),
     };
-    memberships = { findOne: jest.fn().mockResolvedValue(null) };
+    memberships = {
+      findOne: jest.fn().mockResolvedValue(null),
+      find: jest.fn().mockResolvedValue([]),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AnnouncementsService,
+        { provide: InboxService, useValue: { notify: jest.fn() } },
         { provide: getRepositoryToken(Announcement), useValue: announcements },
         { provide: getRepositoryToken(ClubMembership), useValue: memberships },
         { provide: CollegeConfigService, useValue: { collegeId: 'college-1' } },

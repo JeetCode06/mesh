@@ -12,14 +12,14 @@ import { AuditService } from '../audit/audit.service';
  */
 @Injectable()
 export class OperatorsService {
-  private readonly emails: Set<string>;
+  private readonly emailSet: Set<string>;
 
   constructor(
     configService: ConfigService,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     private readonly auditService: AuditService,
   ) {
-    this.emails = new Set(
+    this.emailSet = new Set(
       (configService.get<string>('MESH_OPERATORS') ?? '')
         .split(',')
         .map((e) => e.trim().toLowerCase())
@@ -27,8 +27,13 @@ export class OperatorsService {
     );
   }
 
+  /** The configured operator addresses. */
+  get emails(): string[] {
+    return [...this.emailSet];
+  }
+
   isOperator(email: string | null | undefined): boolean {
-    return !!email && this.emails.has(email.toLowerCase());
+    return !!email && this.emailSet.has(email.toLowerCase());
   }
 
   /** Signs a user out everywhere by invalidating every token they hold. */
