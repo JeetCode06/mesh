@@ -141,6 +141,13 @@ export default function ProfilePage() {
 
         <MyCertificatesCard />
 
+        <Link
+          href="/recruitment"
+          className="block rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] px-4 py-3.5 text-sm font-medium text-text-primary hover:text-primary"
+        >
+          My club applications &rarr;
+        </Link>
+
         {/* Points card, for colleges that use activity points */}
         {meta?.activity_points && points && (
           <Link href="/activity-points" className="block rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] overflow-hidden hover:opacity-90 transition">

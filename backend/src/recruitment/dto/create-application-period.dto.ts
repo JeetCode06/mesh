@@ -16,29 +16,6 @@ import { Type } from 'class-transformer';
  * Form field definition with size constraints.
  * validate nested field definitions to prevent injection attacks
  */
-class ApplicationFormFieldDto {
-  @IsString()
-  @MaxLength(500)
-  name: string;
-
-  @IsString()
-  @MaxLength(100)
-  type: string;
-
-  @IsBoolean()
-  @IsOptional()
-  required?: boolean;
-
-  @IsString()
-  @MaxLength(1000)
-  @IsOptional()
-  placeholder?: string;
-
-  @IsString()
-  @MaxLength(2000)
-  @IsOptional()
-  description?: string;
-}
 
 /**
  * Each element of application_form is a field definition, e.g.:
@@ -63,11 +40,9 @@ export class CreateApplicationPeriodDto {
    * cap form fields to prevent DOS attacks
    * validate nested field definitions with size constraints
    */
+  /** Questions, in the shared form format (see common/forms). */
   @IsArray()
-  @ArrayMaxSize(100)
-  @ValidateNested({ each: true })
-  @Type(() => ApplicationFormFieldDto)
-  application_form: ApplicationFormFieldDto[];
+  application_form: unknown[];
 
   /** ISO-8601 timestamp — when the recruitment window opens. */
   @IsDateString()

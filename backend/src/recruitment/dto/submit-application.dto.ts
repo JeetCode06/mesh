@@ -1,22 +1,6 @@
 import { IsObject, ValidateBy } from 'class-validator';
 
-/**
- * Body for POST /recruitment/:id/apply.
- *
- * answers is a flat key-value map where each key is the form field name
- * defined in the period's application_form array, and each value is the
- * applicant's response (string, boolean, number — whatever the field type
- * requires).
- *
- * Example:
- *   {
- *     "Why do you want to join?": "I love competitive programming.",
- *     "Relevant experience": "Won ICPC regional 2024.",
- *     "Available weekends": true
- *   }
- *
- * Pass an empty object {} for periods with no form fields.
- */
+/** Body for POST /recruitment/:id/apply: answers keyed by question id. */
 export class SubmitApplicationDto {
   @IsObject()
   @ValidateBy({

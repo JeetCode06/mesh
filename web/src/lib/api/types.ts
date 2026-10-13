@@ -324,3 +324,41 @@ export interface MembershipConfirmation {
   club: Club;
   role: string;
 }
+
+export type RecruitmentStatus = "OPEN" | "CLOSED" | "RESULTS_ANNOUNCED";
+export type ApplicationStatus = "PENDING" | "SHORTLISTED" | "ACCEPTED" | "REJECTED";
+
+export interface RecruitmentPeriod {
+  id: string;
+  club_id: string;
+  title: string;
+  description: string | null;
+  application_form: FormQuestion[];
+  opens_at: string;
+  closes_at: string;
+  max_applicants: number | null;
+  status: RecruitmentStatus;
+  created_at: string;
+}
+
+export interface Application {
+  id: string;
+  application_period_id: string;
+  user_id: string;
+  answers: FormAnswers;
+  status: ApplicationStatus;
+  reviewer_note: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  applicant?: {
+    id: string;
+    name: string;
+    email: string;
+    avatar_url: string | null;
+    department: string | null;
+    batch_year: number | null;
+    roll_number: string | null;
+    programme: string | null;
+  };
+  period?: RecruitmentPeriod & { club?: Club };
+}

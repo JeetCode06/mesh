@@ -1,3 +1,9 @@
+import { InboxService } from '../inbox/inbox.service';
+import {
+  FormQuestion,
+  validateAnswers,
+  validateForm,
+} from '../common/forms/form';
 import {
   BadRequestException,
   ConflictException,
@@ -6,7 +12,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Not, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import {
   paginateRepository,
@@ -20,18 +26,19 @@ import {
 import { Application, ApplicationStatus } from './entities/application.entity';
 import {
   ClubMembership,
+  CORE_ROLES,
   MembershipRole,
 } from '../clubs/entities/club-membership.entity';
-import { UsersService } from '../users/users.service';
-import { FirebaseService } from '../firebase/firebase.service';
 
+import { Club } from '../clubs/entities/club.entity';
+import { ClubModule, isModuleEnabled } from '../clubs/club-settings';
 import { CreateApplicationPeriodDto } from './dto/create-application-period.dto';
 import { SubmitApplicationDto } from './dto/submit-application.dto';
 import { UpdateApplicationStatusDto } from './dto/update-application-status.dto';
 import { UpdatePeriodStatusDto } from './dto/update-period-status.dto';
 import { ListApplicationsQueryDto } from './dto/list-applications-query.dto';
 
-/** Human-readable FCM push copy for each application status transition. */
+/** Inbox copy for each application status change. */
 const STATUS_NOTIFICATION: Record<
   ApplicationStatus,
   { title: string; body: string }
@@ -79,8 +86,10 @@ export class RecruitmentService {
     @InjectRepository(ClubMembership)
     private readonly membershipRepo: Repository<ClubMembership>,
 
-    private readonly usersService: UsersService,
-    private readonly firebaseService: FirebaseService,
+    @InjectRepository(Club)
+    private readonly clubRepo: Repository<Club>,
+
+    private readonly inbox: InboxService,
 
     @InjectPinoLogger(RecruitmentService.name)
     private readonly logger: PinoLogger,
@@ -94,6 +103,7 @@ export class RecruitmentService {
     userId: string,
   ): Promise<ApplicationPeriod> {
     await this.assertClubLead(clubId, userId);
+    await this.assertRecruitmentOn(clubId);
 
     const opensAt = new Date(dto.opens_at);
     const closesAt = new Date(dto.closes_at);
@@ -106,7 +116,7 @@ export class RecruitmentService {
       club_id: clubId,
       title: dto.title,
       description: dto.description ?? null,
-      application_form: dto.application_form,
+      application_form: validateForm(dto.application_form),
       opens_at: opensAt,
       closes_at: closesAt,
       max_applicants: dto.max_applicants ?? null,
@@ -173,6 +183,12 @@ export class RecruitmentService {
       );
     }
 
+    await this.assertRecruitmentOn(period.club_id);
+
+    if (new Date() < period.opens_at) {
+      throw new BadRequestException('Applications have not opened yet.');
+    }
+
     if (new Date() > period.closes_at) {
       throw new BadRequestException(
         'The deadline for this recruitment period has passed.',
@@ -197,7 +213,10 @@ export class RecruitmentService {
       const application = this.applicationRepo.create({
         application_period_id: periodId,
         user_id: userId,
-        answers: dto.answers,
+        answers: validateAnswers(
+          period.application_form as FormQuestion[],
+          dto.answers,
+        ),
         status: ApplicationStatus.PENDING,
       });
       return await this.applicationRepo.save(application);
@@ -223,7 +242,7 @@ export class RecruitmentService {
     const period = await this.findPeriodOrFail(periodId);
     await this.assertClubLead(period.club_id, userId);
 
-    return paginateRepository(
+    const result = await paginateRepository(
       this.applicationRepo,
       {
         where: {
@@ -236,6 +255,21 @@ export class RecruitmentService {
       page,
       limit,
     );
+    // Reviewers see who applied, not the account's bookkeeping.
+    for (const a of result.data) {
+      const u = a.applicant;
+      a.applicant = {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        avatar_url: u.avatar_url,
+        department: u.department,
+        batch_year: u.batch_year,
+        roll_number: u.roll_number,
+        programme: u.programme,
+      } as Application['applicant'];
+    }
+    return result;
   }
 
   async updateApplicationStatus(
@@ -260,12 +294,35 @@ export class RecruitmentService {
 
     const saved = await this.applicationRepo.save(application);
 
-    void this.sendStatusPush(
-      application.user_id,
-      dto.status,
-      application.period.title,
-    );
+    // Accepting someone makes them a member.
+    if (dto.status === ApplicationStatus.ACCEPTED) {
+      const existing = await this.membershipRepo.findOne({
+        where: {
+          club_id: application.period.club_id,
+          user_id: application.user_id,
+        },
+      });
+      if (!existing) {
+        await this.membershipRepo.save(
+          this.membershipRepo.create({
+            club_id: application.period.club_id,
+            user_id: application.user_id,
+            role: MembershipRole.MEMBER,
+          }),
+        );
+      }
+    }
 
+    const { title, body } = STATUS_NOTIFICATION[dto.status];
+    void this.inbox.notify(application.user_id, {
+      kind: `application_${dto.status.toLowerCase()}`,
+      title: `${title}: ${application.period.title}`,
+      body,
+      link:
+        dto.status === ApplicationStatus.ACCEPTED
+          ? `/clubs/${application.period.club_id}`
+          : '/recruitment',
+    });
     return saved;
   }
 
@@ -295,37 +352,25 @@ export class RecruitmentService {
     return period;
   }
 
+  private async assertRecruitmentOn(clubId: string): Promise<void> {
+    const club = await this.clubRepo.findOne({
+      where: { id: clubId },
+      select: { id: true, settings: true },
+    });
+    if (!club) throw new NotFoundException('Club not found');
+    if (!isModuleEnabled(club.settings, ClubModule.RECRUITMENT)) {
+      throw new BadRequestException('This club has recruitment turned off.');
+    }
+  }
+
   private async assertClubLead(clubId: string, userId: string): Promise<void> {
     const membership = await this.membershipRepo.findOne({
-      where: { club_id: clubId, user_id: userId, role: MembershipRole.LEAD },
+      where: { club_id: clubId, user_id: userId, role: In(CORE_ROLES) },
     });
 
     if (!membership) {
       throw new ForbiddenException(
-        'Only club leads or admins can perform this action.',
-      );
-    }
-  }
-
-  private async sendStatusPush(
-    userId: string,
-    status: ApplicationStatus,
-    periodTitle: string,
-  ): Promise<void> {
-    try {
-      const token = await this.usersService.getFcmToken(userId);
-      if (!token) return;
-
-      const { title, body } = STATUS_NOTIFICATION[status];
-      await this.firebaseService.sendToDevice(token, title, body, {
-        type: 'recruitment_status_update',
-        periodTitle,
-        status,
-      });
-    } catch (err: unknown) {
-      this.logger.warn(
-        { err, userId, status },
-        'FCM push failed for recruitment status update',
+        'Only the club leads and core team can do this.',
       );
     }
   }

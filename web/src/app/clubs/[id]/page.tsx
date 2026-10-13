@@ -23,6 +23,7 @@ import { useToast } from "@/components/toast";
 import { EventCard } from "@/components/event-card";
 import { Avatar, VerifiedBadge } from "@/components/avatar";
 import { Button } from "@/components/button";
+import { RecruitmentCard } from "@/components/recruitment-card";
 import type { Announcement, ClubDetail, ClubMember, Event } from "@/lib/api/types";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -144,6 +145,7 @@ export default function ClubDetailPage() {
   const isLead = membership?.role === "lead";
   const canPost = isLead || membership?.role === "core";
   const settings = club.settings ?? {};
+  const recruitmentOn = settings.modules?.recruitment ?? true;
 
   return (
     <main className="flex-1">
@@ -212,6 +214,11 @@ export default function ClubDetailPage() {
                 {club.is_verified ? "Remove verification" : "Verify club"}
               </button>
             )}
+            {canPost && recruitmentOn && (
+              <Link href={`/manage/clubs/${club.id}/recruitment`} className="h-9 px-4 rounded-full text-sm font-semibold bg-white/10 text-white hover:bg-white/20 transition inline-flex items-center">
+                Recruitment
+              </Link>
+            )}
             {isLead && (
               <>
                 <Link href={`/manage/clubs/${club.id}/members`} className="h-9 px-4 rounded-full text-sm font-semibold bg-white/10 text-white hover:bg-white/20 transition inline-flex items-center">
@@ -248,6 +255,8 @@ export default function ClubDetailPage() {
             )}
           </div>
         )}
+
+        {recruitmentOn && !canPost && <RecruitmentCard clubId={club.id} />}
 
         <ClubFeed clubId={club.id} canPost={canPost} isLead={isLead} />
 

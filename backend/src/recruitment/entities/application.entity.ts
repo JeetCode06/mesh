@@ -40,10 +40,7 @@ export class Application {
   @JoinColumn({ name: 'user_id' })
   applicant: User;
 
-  /**
-   * Key-value map of applicant answers, keyed by form field name.
-   * e.g. { "Why do you want to join?": "I love music." }
-   */
+  /** Answers keyed by question id, checked against the period's form. */
   @Column({ type: 'jsonb', default: {} })
   answers: Record<string, unknown>;
 

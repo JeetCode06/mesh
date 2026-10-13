@@ -34,11 +34,7 @@ export class ApplicationPeriod {
   @Column({ type: 'text', nullable: true })
   description: string | null;
 
-  /**
-   * Array of field definition objects, e.g.:
-   * [{ name: "Why do you want to join?", type: "text", required: true }]
-   * Same schema as custom event registration form fields.
-   */
+  /** Questions in the shared form format (common/forms). */
   @Column({ type: 'jsonb', default: [] })
   application_form: object[];
 
