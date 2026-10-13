@@ -11,7 +11,6 @@ import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
-import { CollegesService } from '../colleges/colleges.service';
 import { CollegeConfigService } from '../college-config/college-config.service';
 import { EmailService } from '../email/email.service';
 import { AuditService } from '../audit/audit.service';
@@ -25,7 +24,6 @@ import { UserRole } from '../users/entities/user.entity';
 describe('AuthService', () => {
   let service: AuthService;
   let mockUsersService: any;
-  let mockCollegesService: any;
   let mockCollegeConfig: any;
   let mockEmailService: any;
   let mockAuditService: any;
@@ -52,10 +50,6 @@ describe('AuthService', () => {
       config: { short_name: 'TC', roll_number_pattern: undefined },
       collegeId: 'college-1',
       isCollegeEmail: jest.fn().mockReturnValue(true),
-    };
-    mockCollegesService = {
-      findOne: jest.fn().mockResolvedValue({ id: 'college-1' }),
-      findByDomain: jest.fn().mockResolvedValue({ id: 'college-1' }),
     };
 
     mockEmailService = {
@@ -129,7 +123,6 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: UsersService, useValue: mockUsersService },
-        { provide: CollegesService, useValue: mockCollegesService },
         {
           provide: CollegeConfigService,
           useValue: mockCollegeConfig,

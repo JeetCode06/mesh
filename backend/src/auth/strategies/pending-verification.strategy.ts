@@ -10,7 +10,6 @@ interface JwtPayload {
   email: string;
   role: UserRole;
   college_id: string | null;
-  plan: string | null;
   tv?: number;
   twofa_pending?: boolean;
   twofa_verified?: boolean;
@@ -58,7 +57,6 @@ export class PendingVerificationStrategy extends PassportStrategy(
       email: user.email,
       role: user.role,
       collegeId: payload.college_id ?? null,
-      plan: payload.plan ?? null,
       twofaVerified: payload.twofa_verified ?? false,
     };
   }

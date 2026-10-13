@@ -22,7 +22,6 @@ import {
   ClubMembership,
   MembershipRole,
 } from '../clubs/entities/club-membership.entity';
-import { UserRole } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { FirebaseService } from '../firebase/firebase.service';
 
@@ -93,9 +92,8 @@ export class RecruitmentService {
     clubId: string,
     dto: CreateApplicationPeriodDto,
     userId: string,
-    userRole: string,
   ): Promise<ApplicationPeriod> {
-    await this.assertClubLead(clubId, userId, userRole);
+    await this.assertClubLead(clubId, userId);
 
     const opensAt = new Date(dto.opens_at);
     const closesAt = new Date(dto.closes_at);
@@ -144,10 +142,9 @@ export class RecruitmentService {
     periodId: string,
     dto: UpdatePeriodStatusDto,
     userId: string,
-    userRole: string,
   ): Promise<ApplicationPeriod> {
     const period = await this.findPeriodOrFail(periodId);
-    await this.assertClubLead(period.club_id, userId, userRole);
+    await this.assertClubLead(period.club_id, userId);
 
     const allowed = VALID_PERIOD_TRANSITIONS[period.status] ?? [];
     if (!allowed.includes(dto.status)) {
@@ -220,12 +217,11 @@ export class RecruitmentService {
     periodId: string,
     query: ListApplicationsQueryDto,
     userId: string,
-    userRole: string,
     page = 1,
     limit = 20,
   ): Promise<PaginatedResult<Application>> {
     const period = await this.findPeriodOrFail(periodId);
-    await this.assertClubLead(period.club_id, userId, userRole);
+    await this.assertClubLead(period.club_id, userId);
 
     return paginateRepository(
       this.applicationRepo,
@@ -246,7 +242,6 @@ export class RecruitmentService {
     applicationId: string,
     dto: UpdateApplicationStatusDto,
     callerId: string,
-    callerRole: string,
   ): Promise<Application> {
     const application = await this.applicationRepo.findOne({
       where: { id: applicationId },
@@ -256,7 +251,7 @@ export class RecruitmentService {
       throw new NotFoundException('Application not found');
     }
 
-    await this.assertClubLead(application.period.club_id, callerId, callerRole);
+    await this.assertClubLead(application.period.club_id, callerId);
 
     application.status = dto.status;
     application.reviewer_note = dto.reviewer_note ?? application.reviewer_note;
@@ -300,15 +295,7 @@ export class RecruitmentService {
     return period;
   }
 
-  private async assertClubLead(
-    clubId: string,
-    userId: string,
-    userRole: string,
-  ): Promise<void> {
-    if (userRole === UserRole.ADMIN || userRole === UserRole.SUPERADMIN) {
-      return;
-    }
-
+  private async assertClubLead(clubId: string, userId: string): Promise<void> {
     const membership = await this.membershipRepo.findOne({
       where: { club_id: clubId, user_id: userId, role: MembershipRole.LEAD },
     });

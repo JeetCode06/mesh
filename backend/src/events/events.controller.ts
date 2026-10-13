@@ -1,7 +1,3 @@
-// src/events/events.controller.ts
-// COMPLETE FILE — replaces existing events.controller.ts
-// v63: passes req.user!.role to create/update/remove/getAttendees for admin bypass
-
 import {
   Controller,
   Get,
@@ -12,7 +8,6 @@ import {
   Param,
   Query,
   UseGuards,
-  UseInterceptors,
   Request,
   ParseUUIDPipe,
   HttpCode,
@@ -29,12 +24,9 @@ import { UpdateEventDto } from './dto/update-event.dto';
 import { QueryEventsDto } from './dto/query-events.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
-import { CollegeScopeInterceptor } from '../common/interceptors/college-scope.interceptor';
-import { UserRole } from '../users/entities/user.entity';
 
 @ApiTags('Events')
 @Controller('events')
-@UseInterceptors(CollegeScopeInterceptor)
 export class EventsController {
   constructor(
     private readonly eventsService: EventsService,
@@ -44,20 +36,8 @@ export class EventsController {
   // ── Public event listing (with optional timeframe filter) ──
   @Get()
   @UseGuards(OptionalJwtAuthGuard)
-  findAll(
-    @Query() query: QueryEventsDto,
-    @Query('college_id') collegeIdParam: string | undefined,
-    @Request() req: ExpressRequest,
-  ) {
-    const user = req.user;
-    // non-SUPERADMIN users can ONLY view their own college's events
-    // never from collegeIdParam, which could leak other colleges' data
-    const scopeCollegeId: string | undefined =
-      user?.role === UserRole.SUPERADMIN && collegeIdParam
-        ? collegeIdParam
-        : (user?.collegeId ?? undefined);
-
-    return this.eventsService.findAll(query, scopeCollegeId);
+  findAll(@Query() query: QueryEventsDto) {
+    return this.eventsService.findAll(query);
   }
 
   // ⚠️ All named GET routes MUST appear before @Get(':id')
@@ -133,7 +113,7 @@ export class EventsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Request() req: ExpressRequest,
   ) {
-    return this.eventsService.findOne(id, req.user?.id, req.user?.role);
+    return this.eventsService.findOne(id, req.user?.id);
   }
 
   @Get(':id/attendees')
@@ -143,7 +123,7 @@ export class EventsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Request() req: ExpressRequest,
   ) {
-    return this.eventsService.getAttendees(id, req.user!.id, req.user!.role);
+    return this.eventsService.getAttendees(id, req.user!.id);
   }
 
   @Get(':id/is-saved')
@@ -163,7 +143,7 @@ export class EventsController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   create(@Body() dto: CreateEventDto, @Request() req: ExpressRequest) {
-    return this.eventsService.create(dto, req.user!.id, req.user!.role);
+    return this.eventsService.create(dto, req.user!.id);
   }
 
   // rate limit event saving to prevent spam
@@ -189,7 +169,7 @@ export class EventsController {
     @Body() dto: UpdateEventDto,
     @Request() req: ExpressRequest,
   ) {
-    return this.eventsService.update(id, dto, req.user!.id, req.user!.role);
+    return this.eventsService.update(id, dto, req.user!.id);
   }
 
   // rate limit unsave operations to prevent spam
@@ -214,6 +194,6 @@ export class EventsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Request() req: ExpressRequest,
   ) {
-    return this.eventsService.remove(id, req.user!.id, req.user!.role);
+    return this.eventsService.remove(id, req.user!.id);
   }
 }

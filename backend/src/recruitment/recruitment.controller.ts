@@ -1,6 +1,3 @@
-import { FeatureFlagGuard } from '../common/guards/feature-flag.guard';
-import { RequiresFeature } from '../common/decorators/requires-feature.decorator';
-import { PlanFeature } from '../common/enums/plan-feature.enum';
 import {
   Body,
   Controller,
@@ -24,8 +21,6 @@ import { UpdateApplicationStatusDto } from './dto/update-application-status.dto'
 import { UpdatePeriodStatusDto } from './dto/update-period-status.dto';
 import { ListApplicationsQueryDto } from './dto/list-applications-query.dto';
 
-@UseGuards(FeatureFlagGuard)
-@RequiresFeature(PlanFeature.CLUB_RECRUITMENT)
 @Controller()
 export class RecruitmentController {
   constructor(private readonly recruitmentService: RecruitmentService) {}
@@ -39,12 +34,7 @@ export class RecruitmentController {
     @Body() dto: CreateApplicationPeriodDto,
     @Req() req: Request,
   ) {
-    return this.recruitmentService.createPeriod(
-      clubId,
-      dto,
-      req.user!.id,
-      req.user!.role,
-    );
+    return this.recruitmentService.createPeriod(clubId, dto, req.user!.id);
   }
 
   // add pagination to prevent loading all periods at once
@@ -112,7 +102,6 @@ export class RecruitmentController {
       periodId,
       query,
       req.user!.id,
-      req.user!.role,
       page,
       safeLimit,
     );
@@ -131,7 +120,6 @@ export class RecruitmentController {
       periodId,
       dto,
       req.user!.id,
-      req.user!.role,
     );
   }
 
@@ -148,7 +136,6 @@ export class RecruitmentController {
       applicationId,
       dto,
       req.user!.id,
-      req.user!.role,
     );
   }
 }

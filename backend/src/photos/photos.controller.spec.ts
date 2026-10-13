@@ -3,13 +3,11 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { PhotosController } from './photos.controller';
 import { PhotosService } from './photos.service';
 import { Event } from '../events/entities/event.entity';
-import { FeatureFlagService } from '../billing/feature-flag.service';
 
 describe('PhotosController', () => {
   let controller: PhotosController;
   let mockService: any;
   let mockEventRepo: any;
-  let mockFeatureFlagService: any;
 
   beforeEach(async () => {
     mockService = {
@@ -24,16 +22,11 @@ describe('PhotosController', () => {
         .mockResolvedValue({ id: 'event-1', college_id: 'college-1' }),
     };
 
-    mockFeatureFlagService = {
-      isEnabled: jest.fn().mockReturnValue(true),
-    };
-
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PhotosController],
       providers: [
         { provide: PhotosService, useValue: mockService },
         { provide: getRepositoryToken(Event), useValue: mockEventRepo },
-        { provide: FeatureFlagService, useValue: mockFeatureFlagService },
       ],
     }).compile();
 

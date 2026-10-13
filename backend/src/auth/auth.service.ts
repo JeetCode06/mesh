@@ -12,7 +12,6 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UsersService } from '../users/users.service';
-import { CollegesService } from '../colleges/colleges.service';
 import { CollegeConfigService } from '../college-config/college-config.service';
 import { EmailService } from '../email/email.service';
 import { AuditService } from '../audit/audit.service';
@@ -25,7 +24,6 @@ import { VerificationToken } from './entities/verification-token.entity';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
 import { PasswordHistory } from './entities/password-history.entity';
 import { TotpService } from './totp.service';
-import { isAdminOrAbove } from '../common/utils/role-check.util';
 import { CryptoUtil } from '../common/utils/crypto.util';
 import { parseRollNumber } from '../common/utils/parse-roll-number';
 
@@ -38,7 +36,6 @@ const PASSWORD_HISTORY_LIMIT = 3;
 export class AuthService {
   constructor(
     private readonly usersService: UsersService,
-    private readonly collegesService: CollegesService,
     private readonly collegeConfig: CollegeConfigService,
     private readonly emailService: EmailService,
     private readonly auditService: AuditService,
@@ -238,9 +235,8 @@ export class AuthService {
       });
     }
 
-    // 2FA gate for ADMIN and SUPERADMIN once enrolled
-    // (was only checking ADMIN; now uses isAdminOrAbove)
-    if (isAdminOrAbove(user.role)) {
+    // Second factor for anyone who has enrolled in 2FA.
+    {
       const enrolled = await this.totpService.isTotpEnabled(user.id);
       if (enrolled) {
         const tempToken = await this.jwtService.signAsync(
@@ -249,7 +245,6 @@ export class AuthService {
             email: user.email,
             role: user.role,
             college_id: user.college_id,
-            plan: null,
             twofa_pending: true,
           },
           {
@@ -261,9 +256,6 @@ export class AuthService {
       }
     }
 
-    // look up college plan for JWT
-    const plan = await this.resolveCollegePlan(user.college_id);
-
     const tokens = await this.getTokens(
       user.id,
       user.email,
@@ -271,7 +263,6 @@ export class AuthService {
       user.college_id,
       user.token_version ?? 0,
       false,
-      plan,
     );
     await this.updateRefreshToken(user.id, tokens.refresh_token);
 
@@ -289,7 +280,7 @@ export class AuthService {
   }
 
   // ---------------------------------------------------------------------------
-  // S.9 — Second leg of ADMIN login
+  // Second step of a 2FA sign-in
   // ---------------------------------------------------------------------------
 
   async complete2faLogin(
@@ -306,8 +297,6 @@ export class AuthService {
     const user = await this.usersService.findOne(tempPayload.sub);
     if (!user) throw new UnauthorizedException('Account not found.');
 
-    const plan = await this.resolveCollegePlan(user.college_id);
-
     const tokens = await this.getTokens(
       user.id,
       user.email,
@@ -315,7 +304,6 @@ export class AuthService {
       user.college_id,
       user.token_version ?? 0,
       true,
-      plan,
     );
     await this.updateRefreshToken(user.id, tokens.refresh_token);
 
@@ -388,8 +376,6 @@ export class AuthService {
     const decoded = this.jwtService.decode(refreshToken);
     const twofaVerified = decoded?.['twofa_verified'] === true;
 
-    const plan = await this.resolveCollegePlan(user.college_id);
-
     const tokens = await this.getTokens(
       user.id,
       user.email,
@@ -397,7 +383,6 @@ export class AuthService {
       user.college_id,
       user.token_version ?? 0,
       twofaVerified,
-      plan,
     );
     await this.updateRefreshToken(user.id, tokens.refresh_token);
     return tokens;
@@ -601,7 +586,6 @@ export class AuthService {
     await this.usersService.updateInternal(userId, { refreshTokenHash: hash });
   }
 
-  // accept optional plan param instead of hardcoding null
   async getTokens(
     userId: string,
     email: string,
@@ -609,7 +593,6 @@ export class AuthService {
     collegeId: string | null,
     tokenVersion: number,
     twofaVerified = false,
-    plan: string | null = null,
   ): Promise<{ access_token: string; refresh_token: string }> {
     const jwtExpiry = this.configService.get<string>('JWT_EXPIRY') ?? '15m';
     const jwtRefreshExpiry =
@@ -620,7 +603,6 @@ export class AuthService {
       email,
       role,
       college_id: collegeId,
-      plan,
       tv: tokenVersion,
     };
     if (twofaVerified) payload['twofa_verified'] = true;
@@ -637,26 +619,6 @@ export class AuthService {
     ]);
 
     return { access_token: at, refresh_token: rt };
-  }
-
-  /**
-   * M12 helper: resolves the active billing plan for a college.
-   * Returns null for SUPERADMIN (no college) or if lookup fails.
-   */
-  private async resolveCollegePlan(
-    collegeId: string | null,
-  ): Promise<string | null> {
-    if (!collegeId) return null;
-    try {
-      const college = await this.collegesService.findOne(collegeId);
-      // The college entity or its subscription may carry the plan.
-      // Adjust the property access to match your College entity structure.
-      return (
-        (college as any)?.subscription?.plan ?? (college as any)?.plan ?? null
-      );
-    } catch {
-      return null;
-    }
   }
 
   private async sendOtp(

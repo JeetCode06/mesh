@@ -11,12 +11,11 @@ import { Repository } from 'typeorm';
 const sharp = require('sharp') as typeof import('sharp');
 
 import { EventPhoto } from './entities/event-photo.entity';
-import { Event, EventStatus } from '../events/entities/event.entity';
+import { Event } from '../events/entities/event.entity';
 import {
   ClubMembership,
   MembershipRole,
 } from '../clubs/entities/club-membership.entity';
-import { UserRole } from '../users/entities/user.entity';
 import { UploadService } from '../upload/upload.service';
 import { UploadPhotoDto } from './dto/upload-photo.dto';
 
@@ -60,14 +59,13 @@ export class PhotosService {
     file: Express.Multer.File,
     dto: UploadPhotoDto,
     userId: string,
-    userRole: string,
   ): Promise<EventPhoto & { photo_url: string; thumbnail_url: string | null }> {
     if (!file) {
       throw new BadRequestException('No photo file provided.');
     }
 
     const event = await this.findEventOrFail(eventId);
-    await this.assertCanUpload(event.club_id, userId, userRole);
+    await this.assertCanUpload(event.club_id, userId);
 
     // Enforce per-event cap before touching S3
     const count = await this.photoRepo.count({ where: { event_id: eventId } });
@@ -197,7 +195,6 @@ export class PhotosService {
     eventId: string,
     photoId: string,
     userId: string,
-    userRole: string,
   ): Promise<void> {
     const photo = await this.photoRepo.findOne({
       where: { id: photoId, event_id: eventId },
@@ -205,10 +202,8 @@ export class PhotosService {
     if (!photo) throw new NotFoundException('Photo not found');
 
     const isUploader = photo.uploaded_by === userId;
-    const isPlatformAdmin =
-      userRole === UserRole.ADMIN || userRole === UserRole.SUPERADMIN;
 
-    if (!isUploader && !isPlatformAdmin) {
+    if (!isUploader) {
       // Check if the caller is a club lead
       const event = await this.findEventOrFail(eventId);
       const membership = await this.membershipRepo.findOne({
@@ -243,18 +238,10 @@ export class PhotosService {
   }
 
   /**
-   * Asserts the caller has VOLUNTEER, LEAD, or ADMIN membership in the club
-   * that owns this event. Platform ADMIN / SUPERADMIN always bypass.
+   * Asserts the caller is a volunteer or above in the club that owns this
+   * event.
    */
-  private async assertCanUpload(
-    clubId: string,
-    userId: string,
-    userRole: string,
-  ): Promise<void> {
-    if (userRole === UserRole.ADMIN || userRole === UserRole.SUPERADMIN) {
-      return;
-    }
-
+  private async assertCanUpload(clubId: string, userId: string): Promise<void> {
     const membership = await this.membershipRepo.findOne({
       where: { club_id: clubId, user_id: userId },
     });

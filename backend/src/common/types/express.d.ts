@@ -6,8 +6,7 @@ declare global {
       id: string;
       email: string;
       role: UserRole;
-      collegeId: string | null; // null only for SUPERADMIN
-      plan: string | null; // populated once college_subscriptions exists
+      collegeId: string | null;
       twofaVerified: boolean;
     }
   }

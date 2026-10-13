@@ -16,7 +16,6 @@ import {
   ClubMembership,
   MembershipRole,
 } from '../clubs/entities/club-membership.entity';
-import { isAdminOrAbove } from '../common/utils/role-check.util';
 
 @Injectable()
 export class FeedbackService {
@@ -74,14 +73,7 @@ export class FeedbackService {
 
   // paginated
   // only LEADs of event's club can view feedback
-  async findByEvent(
-    eventId: string,
-    page = 1,
-    limit = 20,
-    userId?: string,
-    userRole?: UserRole,
-    collegeId?: string,
-  ) {
+  async findByEvent(eventId: string, page = 1, limit = 20, userId?: string) {
     const safePage = Math.max(1, page);
     const safeLimit = Math.max(1, Math.min(100, limit));
 
@@ -101,9 +93,8 @@ export class FeedbackService {
       };
     }
 
-    // Only admins or club LEADs can view feedback
-    const isAdmin = userRole && isAdminOrAbove(userRole);
-    if (!isAdmin && userId) {
+    // Only the organising club's leads can view feedback
+    if (userId) {
       const membership = await this.membershipRepo.findOne({
         where: {
           user_id: userId,
@@ -114,21 +105,8 @@ export class FeedbackService {
       if (!membership) {
         throw new ForbiddenException('Only event leads can view feedback');
       }
-    } else if (!isAdmin) {
+    } else {
       throw new ForbiddenException('Only event leads can view feedback');
-    }
-
-    // If collegeId provided, verify event belongs to that college
-    if (collegeId && event.college_id !== collegeId) {
-      return {
-        event_id: eventId,
-        count: 0,
-        avg_rating: null,
-        page: safePage,
-        limit: safeLimit,
-        totalPages: 0,
-        feedbacks: [],
-      };
     }
 
     const [feedbacks, total] = await this.feedbackRepo.findAndCount({

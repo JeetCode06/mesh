@@ -1,4 +1,3 @@
-import { BillingModule } from '../billing/billing.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtModule } from '@nestjs/jwt';
@@ -16,7 +15,6 @@ import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
-    BillingModule,
     UsersModule,
     TypeOrmModule.forFeature([
       Poll,
@@ -26,7 +24,7 @@ import { UsersModule } from '../users/users.module';
       ClubMembership,
     ]),
     JwtModule.registerAsync({
-      imports: [BillingModule, ConfigModule],
+      imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (cs: ConfigService) => ({
         secret: cs.get<string>('JWT_SECRET'),

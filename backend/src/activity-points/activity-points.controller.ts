@@ -2,24 +2,18 @@ import {
   Controller,
   Get,
   Post,
-  Patch,
-  Delete,
   Body,
-  Param,
   UseGuards,
-  ForbiddenException,
-  ParseUUIDPipe,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import type { Request } from 'express';
-import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
+import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { ActivityPointsService } from './activity-points.service';
-import { CreatePointRuleDto, ClaimPointsDto } from './dto/activity-points.dto';
+import { ClaimPointsDto } from './dto/activity-points.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { UserRole } from '../users/entities/user.entity';
-import { isAdminOrAbove } from '../common/utils/role-check.util';
 
 @ApiTags('Activity Points')
 @ApiBearerAuth()
@@ -28,103 +22,45 @@ import { isAdminOrAbove } from '../common/utils/role-check.util';
 export class ActivityPointsController {
   constructor(private readonly service: ActivityPointsService) {}
 
-  // rate limit rule seeding to prevent spam
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  @Post('rules/seed')
-  seedRules(@Req() req: Request) {
-    if (!isAdminOrAbove(req.user!.role)) throw new ForbiddenException();
-    return this.service.seedDefaultRules();
-  }
-
-  // rate limit rule creation to prevent spam
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  @Post('rules')
-  createRule(@Req() req: Request, @Body() dto: CreatePointRuleDto) {
-    if (!isAdminOrAbove(req.user!.role)) throw new ForbiddenException();
-    return this.service.createRule(dto);
-  }
-
-  // paginated
   @Get('rules')
+  @ApiOperation({ summary: 'What students can earn points for' })
   listRules(@Query('page') page?: string, @Query('limit') limit?: string) {
     return this.service.listRules(Number(page) || 1, Number(limit) || 100);
   }
 
-  // rate limit rule updates to prevent spam
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  @Patch('rules/:id')
-  updateRule(
-    @Req() req: Request,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: Partial<CreatePointRuleDto>,
-  ) {
-    if (!isAdminOrAbove(req.user!.role)) throw new ForbiddenException();
-    return this.service.updateRule(id, dto);
-  }
-
-  // rate limit rule deletion to prevent spam
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @Delete('rules/:id')
-  deleteRule(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {
-    if (!isAdminOrAbove(req.user!.role)) throw new ForbiddenException();
-    return this.service.deleteRule(id);
-  }
-
-  // rate limit activity point claims to prevent spam submissions
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('claims')
+  @ApiOperation({ summary: 'Declare an activity, with proof' })
   submitClaim(@Req() req: Request, @Body() dto: ClaimPointsDto) {
     return this.service.submitClaim(req.user!.id, dto);
   }
 
   @Get('claims/mine')
-  getMyClaims(@Req() req: Request, @Query('userId') userId?: string) {
-    const isFaOrAdmin =
-      req.user!.role === UserRole.FACULTY_ADVISOR ||
-      isAdminOrAbove(req.user!.role);
-    const targetId = isFaOrAdmin && userId ? userId : req.user!.id;
-    return this.service.getMyClaims(targetId);
+  getMyClaims(@Req() req: Request) {
+    return this.service.getMyClaims(req.user!.id);
   }
 
   @Get('mine')
-  getMyPoints(@Req() req: Request, @Query('userId') userId?: string) {
-    const isFaOrAdmin =
-      req.user!.role === UserRole.FACULTY_ADVISOR ||
-      isAdminOrAbove(req.user!.role);
-    const targetId = isFaOrAdmin && userId ? userId : req.user!.id;
-    return this.service.getMyPoints(targetId);
+  @ApiOperation({ summary: 'Confirmed and estimated totals with breakdown' })
+  getMyPoints(@Req() req: Request) {
+    return this.service.getMyPoints(req.user!.id);
   }
 
-  // pass collegeId to scope leaderboard by college
-  @Get('leaderboard')
-  getLeaderboard(
-    @Req() req: Request,
-    @Query('department') department?: string,
-    @Query('batch_year') batch_year?: string,
-    @Query('limit') limit?: string,
-    @Query('college_id') collegeIdParam?: string,
-  ) {
-    if (
-      req.user!.role !== UserRole.FACULTY_ADVISOR &&
-      !isAdminOrAbove(req.user!.role)
-    ) {
-      throw new ForbiddenException();
-    }
-
-    // cap leaderboard limit to prevent timeout attacks
-    const parsedLimit = limit ? parseInt(limit, 10) : 20;
-    const safeLimit = Math.min(Math.max(1, parsedLimit), 1000);
-
-    const collegeId =
-      req.user!.role === UserRole.SUPERADMIN
-        ? collegeIdParam
-        : (req.user!.collegeId as string);
-
-    return this.service.getLeaderboard(
-      department,
-      batch_year ? parseInt(batch_year, 10) : undefined,
-      safeLimit,
-      collegeId,
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Get('report')
+  @ApiOperation({
+    summary: 'Download the record to take to your faculty advisor (.docx)',
+  })
+  async downloadReport(@Req() req: Request, @Res() res: Response) {
+    const { buffer, filename } = await this.service.generateReport(
+      req.user!.id,
     );
+    res.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': buffer.length,
+    });
+    res.end(buffer);
   }
 }

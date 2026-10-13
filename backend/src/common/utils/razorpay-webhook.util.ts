@@ -4,8 +4,7 @@ import * as crypto from 'crypto';
  * Verifies a Razorpay webhook HMAC-SHA256 signature.
  *
  * Extracted as a shared utility so both the payments webhook
- * (POST /payments/webhook) and the billing subscription webhook
- * (POST /admin/billing/webhook) use identical, audited verification logic.
+ * (POST /payments/webhook) uses audited verification logic.
  *
  * @param rawBody   The raw request body bytes as a string — must be the
  *                  original bytes, NOT re-serialised JSON.

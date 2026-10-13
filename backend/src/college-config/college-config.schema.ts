@@ -24,8 +24,15 @@ export interface CollegeConfig {
   };
   programmes: Record<string, string>;
   departments: Record<string, string>;
+  event_categories: string[];
   activity_points?: {
     minimums: { institute: number; department: number; total: number };
+    /** Heading of the report students take to their advisor. */
+    report_title: string;
+    /** Rule credited once per event a student is checked in at. */
+    attendance_rule?: string;
+    /** Rules used when a student confirms a semester of club membership. */
+    membership_rules?: { member?: string; office_bearer?: string };
     rules: ActivityPointRuleConfig[];
   };
 }
@@ -40,6 +47,17 @@ const validRegex = (value: string, helpers: Joi.CustomHelpers) => {
     return helpers.error('any.invalid');
   }
 };
+
+/** A string that must name a rule defined under activity_points.rules. */
+const ruleRef = (depth: number) =>
+  Joi.string().custom((value: string, helpers) => {
+    const section = helpers.state.ancestors[depth] as {
+      rules?: { activity_type: string }[];
+    };
+    return (section.rules ?? []).some((r) => r.activity_type === value)
+      ? value
+      : helpers.error('any.invalid');
+  });
 
 const validTimezone = (value: string, helpers: Joi.CustomHelpers) => {
   try {
@@ -68,6 +86,10 @@ export const collegeConfigSchema = Joi.object<CollegeConfig>({
   }).default({}),
   programmes: Joi.object().pattern(code, Joi.string()).default({}),
   departments: Joi.object().pattern(code, Joi.string()).default({}),
+  event_categories: Joi.array()
+    .items(Joi.string().trim().min(1).max(50))
+    .unique((a: string, b: string) => a.toLowerCase() === b.toLowerCase())
+    .default([]),
   activity_points: Joi.object({
     minimums: Joi.object({
       institute: Joi.number().integer().min(0).required(),
@@ -92,5 +114,11 @@ export const collegeConfigSchema = Joi.object<CollegeConfig>({
       )
       .unique('activity_type')
       .default([]),
+    report_title: Joi.string().max(120).default('Activity Points Record'),
+    attendance_rule: ruleRef(0),
+    membership_rules: Joi.object({
+      member: ruleRef(1),
+      office_bearer: ruleRef(1),
+    }),
   }),
 });

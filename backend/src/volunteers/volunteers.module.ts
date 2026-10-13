@@ -1,4 +1,3 @@
-import { BillingModule } from '../billing/billing.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { VolunteersService } from './volunteers.service';
@@ -11,7 +10,6 @@ import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
-    BillingModule,
     TypeOrmModule.forFeature([
       VolunteerStation,
       VolunteerAssignment,

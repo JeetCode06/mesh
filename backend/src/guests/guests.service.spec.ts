@@ -7,7 +7,6 @@ import { Event, EventStatus } from '../events/entities/event.entity';
 import { ClubMembership } from '../clubs/entities/club-membership.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { EmailService } from '../email/email.service';
-import { FeatureFlagService } from '../billing/feature-flag.service';
 import * as crypto from 'crypto';
 
 /**
@@ -57,10 +56,6 @@ describe('GuestsService (security)', () => {
       sendGuestRegistrationConfirmation: jest.fn().mockResolvedValue(true),
     };
 
-    const mockFeatureFlagService = {
-      isEnabled: jest.fn().mockReturnValue(true),
-    };
-
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         GuestsService,
@@ -83,10 +78,6 @@ describe('GuestsService (security)', () => {
         {
           provide: EmailService,
           useValue: mockEmailService,
-        },
-        {
-          provide: FeatureFlagService,
-          useValue: mockFeatureFlagService,
         },
       ],
     }).compile();

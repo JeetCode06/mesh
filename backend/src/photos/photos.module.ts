@@ -1,4 +1,3 @@
-import { BillingModule } from '../billing/billing.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -22,7 +21,6 @@ import { UploadModule } from '../upload/upload.module';
  */
 @Module({
   imports: [
-    BillingModule,
     TypeOrmModule.forFeature([
       EventPhoto,
       Event, // for event existence checks + club_id lookup

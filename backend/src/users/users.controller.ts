@@ -5,7 +5,6 @@ import {
   Patch,
   Param,
   Delete,
-  Query,
   UseGuards,
   Req,
   ParseUUIDPipe,
@@ -19,8 +18,6 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateFcmTokenDto } from './dto/update-fcm-token.dto';
 import { OnboardDto } from './dto/onboard.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { UserRole } from './entities/user.entity';
-import { isAdminOrAbove } from '../common/utils/role-check.util';
 
 @ApiTags('Users')
 @ApiBearerAuth()
@@ -29,48 +26,9 @@ import { isAdminOrAbove } from '../common/utils/role-check.util';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  // scope findAll by college for non-SUPERADMIN admins; FA can filter their cohort
-  // paginated
-  @Get()
-  findAll(
-    @Req() req: Request,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-    @Query('department') department?: string,
-    @Query('batch_year') batchYear?: string,
-    @Query('role') role?: string,
-  ) {
-    const isFa = req.user!.role === UserRole.FACULTY_ADVISOR;
-    if (!isAdminOrAbove(req.user!.role) && !isFa) {
-      throw new ForbiddenException('Admin or Faculty Advisor access required');
-    }
-    // cap user list limit to prevent large database scans
-    const parsedLimit = limit ? parseInt(limit, 10) : 20;
-    const safeLimit = Math.min(Math.max(1, parsedLimit), 500);
-
-    const collegeId =
-      req.user!.role === UserRole.SUPERADMIN
-        ? undefined
-        : (req.user!.collegeId as string);
-
-    // FA can only list students, not other staff
-    const effectiveRole = isFa
-      ? UserRole.STUDENT
-      : (role as UserRole | undefined);
-
-    return this.usersService.findAll(
-      collegeId,
-      Number(page) || 1,
-      safeLimit,
-      department,
-      batchYear ? parseInt(batchYear, 10) : undefined,
-      effectiveRole,
-    );
-  }
-
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
-    if (req.user!.id !== id && !isAdminOrAbove(req.user!.role)) {
+    if (req.user!.id !== id) {
       throw new ForbiddenException('You can only view your own profile');
     }
     return this.usersService.findOne(id);
@@ -104,7 +62,7 @@ export class UsersController {
     @Body() updateUserDto: UpdateUserDto,
     @Req() req: Request,
   ) {
-    if (req.user!.id !== id && !isAdminOrAbove(req.user!.role)) {
+    if (req.user!.id !== id) {
       throw new ForbiddenException('You can only update your own profile');
     }
     return this.usersService.update(id, updateUserDto);
@@ -114,7 +72,7 @@ export class UsersController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Delete(':id')
   remove(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
-    if (req.user!.id !== id && !isAdminOrAbove(req.user!.role)) {
+    if (req.user!.id !== id) {
       throw new ForbiddenException('You can only delete your own account');
     }
     return this.usersService.remove(id);

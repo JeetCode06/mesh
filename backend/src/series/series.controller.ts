@@ -1,6 +1,3 @@
-import { FeatureFlagGuard } from '../common/guards/feature-flag.guard';
-import { RequiresFeature } from '../common/decorators/requires-feature.decorator';
-import { PlanFeature } from '../common/enums/plan-feature.enum';
 import {
   Body,
   Controller,
@@ -20,8 +17,6 @@ import type { Request } from 'express';
 import { SeriesService } from './series.service';
 import { CreateSeriesDto } from './dto/create-series.dto';
 
-@UseGuards(FeatureFlagGuard)
-@RequiresFeature(PlanFeature.EVENT_SERIES)
 @Controller('series')
 export class SeriesController {
   constructor(private readonly seriesService: SeriesService) {}
@@ -31,7 +26,7 @@ export class SeriesController {
   @Post()
   @UseGuards(AuthGuard('jwt'))
   async createSeries(@Body() dto: CreateSeriesDto, @Req() req: Request) {
-    return this.seriesService.createSeries(dto, req.user!.id, req.user!.role);
+    return this.seriesService.createSeries(dto, req.user!.id);
   }
 
   // paginated
@@ -88,10 +83,6 @@ export class SeriesController {
     @Param('id', ParseUUIDPipe) seriesId: string,
     @Req() req: Request,
   ) {
-    return this.seriesService.triggerCertificates(
-      seriesId,
-      req.user!.id,
-      req.user!.role,
-    );
+    return this.seriesService.triggerCertificates(seriesId, req.user!.id);
   }
 }

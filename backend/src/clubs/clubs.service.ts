@@ -14,8 +14,6 @@ import {
 } from './entities/club-membership.entity';
 import { ClubFollow } from './entities/club-follow.entity';
 import { CreateClubDto } from './dto/create-club.dto';
-import { UserRole } from '../users/entities/user.entity';
-import { isAdminOrAbove } from '../common/utils/role-check.util';
 import {
   paginateRepository,
   PaginatedResult,
@@ -24,7 +22,8 @@ import {
   PointDispute,
   DisputeStatus,
 } from '../activity-points/entities/point-dispute.entity';
-import { ActivityCategory } from '../activity-points/entities/activity-point-rule.entity';
+import { ActivityPointRule } from '../activity-points/entities/activity-point-rule.entity';
+import { CollegeConfigService } from '../college-config/college-config.service';
 
 @Injectable()
 export class ClubsService {
@@ -40,19 +39,19 @@ export class ClubsService {
 
     @InjectRepository(PointDispute)
     private disputeRepo: Repository<PointDispute>,
+
+    @InjectRepository(ActivityPointRule)
+    private ruleRepo: Repository<ActivityPointRule>,
+
+    private readonly collegeConfig: CollegeConfigService,
   ) {}
 
-  // accept collegeId from JWT instead of trusting DTO body
-  async create(
-    dto: CreateClubDto,
-    userId: string,
-    collegeId?: string,
-  ): Promise<Club> {
+  /** Anyone can start a club; the founder becomes its first lead. */
+  async create(dto: CreateClubDto, userId: string): Promise<Club> {
     try {
       const club = this.clubRepo.create({
         ...dto,
-        // M21: override college_id from JWT if provided, ignore DTO value
-        ...(collegeId ? { college_id: collegeId } : {}),
+        college_id: this.collegeConfig.collegeId,
       });
       const saved = await this.clubRepo.save(club);
       await this.membershipRepo.save({
@@ -69,18 +68,10 @@ export class ClubsService {
     }
   }
 
-  // accept optional collegeId to scope results
-  // paginated
-  findAll(
-    collegeId?: string,
-    page = 1,
-    limit = 20,
-  ): Promise<PaginatedResult<Club>> {
-    const where: any = {};
-    if (collegeId) where.college_id = collegeId;
+  findAll(page = 1, limit = 20): Promise<PaginatedResult<Club>> {
     return paginateRepository(
       this.clubRepo,
-      { where, relations: ['college'] },
+      { order: { name: 'ASC' } },
       page,
       limit,
     );
@@ -99,13 +90,12 @@ export class ClubsService {
     id: string,
     dto: Partial<CreateClubDto>,
     userId: string,
-    userRole: string,
   ): Promise<Club> {
     const club = await this.findOne(id);
     const membership = await this.membershipRepo.findOne({
       where: { club_id: id, user_id: userId, role: MembershipRole.LEAD },
     });
-    if (!membership && !isAdminOrAbove(userRole as UserRole)) {
+    if (!membership) {
       throw new ForbiddenException('Only club leads can edit this club');
     }
     // strip college_id from DTO to prevent club migration between colleges
@@ -114,15 +104,13 @@ export class ClubsService {
     return this.clubRepo.save(club);
   }
 
-  async remove(id: string, userId: string, userRole: string): Promise<void> {
-    const club = await this.findOne(id);
+  async remove(id: string, userId: string): Promise<void> {
+    await this.findOne(id);
     const membership = await this.membershipRepo.findOne({
       where: { club_id: id, user_id: userId, role: MembershipRole.LEAD },
     });
-    if (!membership && !isAdminOrAbove(userRole as UserRole)) {
-      throw new ForbiddenException(
-        'Only club leads or admins can delete clubs',
-      );
+    if (!membership) {
+      throw new ForbiddenException('Only club leads can delete the club');
     }
     await this.clubRepo.softDelete(id);
   }
@@ -207,9 +195,12 @@ export class ClubsService {
     const dispute = await this.disputeRepo.findOne({
       where: { id: disputeId, club_id: clubId, status: DisputeStatus.PENDING },
     });
-    if (!dispute) throw new NotFoundException('Dispute not found');
+    if (!dispute) throw new NotFoundException('Claim not found');
 
+    // The lead's word is final: there is no reviewer above them.
     dispute.lead_verified = verified;
+    dispute.status = verified ? DisputeStatus.APPROVED : DisputeStatus.REJECTED;
+    dispute.reviewed_by = callerId;
     return this.disputeRepo.save(dispute);
   }
 
@@ -244,11 +235,11 @@ export class ClubsService {
     if (!membership)
       throw new NotFoundException('You are not a member of this club');
     if (
-      membership.role === MembershipRole.LEAD ||
-      membership.role === MembershipRole.ADMIN
+      membership.role === MembershipRole.LEAD &&
+      (await this.countLeads(clubId)) <= 1
     ) {
       throw new BadRequestException(
-        'Leads and admins cannot leave — transfer your role first',
+        'You are the only lead. Make someone else a lead before leaving.',
       );
     }
     await this.membershipRepo.remove(membership);
@@ -286,75 +277,54 @@ export class ClubsService {
     }
   }
 
+  /**
+   * Club roles are managed by the club's own leads; there is no one above
+   * them. A lead can give any role, including making someone a co-lead, and
+   * can step down. Leads cannot demote each other, and a club always keeps
+   * at least one lead.
+   */
   async assignRole(
     clubId: string,
     targetUserId: string,
     newRole: MembershipRole,
     callerId: string,
-    callerUserRole: string,
-    callerCollegeId?: string,
   ): Promise<ClubMembership> {
+    const callerMembership = await this.membershipRepo.findOne({
+      where: { club_id: clubId, user_id: callerId },
+    });
+    if (callerMembership?.role !== MembershipRole.LEAD) {
+      throw new ForbiddenException('Only club leads can assign roles');
+    }
+
     const targetMembership = await this.membershipRepo.findOne({
       where: { club_id: clubId, user_id: targetUserId },
-      relations: ['user'],
     });
     if (!targetMembership) {
       throw new NotFoundException('User is not a member of this club');
     }
 
-    // Verify target user is in same college
-    if (
-      callerCollegeId &&
-      targetMembership.user?.college_id !== callerCollegeId
-    ) {
+    const demotingLead =
+      targetMembership.role === MembershipRole.LEAD &&
+      newRole !== MembershipRole.LEAD;
+    if (demotingLead && targetUserId !== callerId) {
       throw new ForbiddenException(
-        'Cannot assign roles to users from other colleges',
+        'Leads cannot change another lead’s role. They can step down themselves.',
       );
     }
-
-    const callerMembership = await this.membershipRepo.findOne({
-      where: { club_id: clubId, user_id: callerId },
-    });
-    const callerIsLead = callerMembership?.role === MembershipRole.LEAD;
-    const callerIsAdmin = isAdminOrAbove(callerUserRole as UserRole);
-
-    if (!callerIsLead && !callerIsAdmin) {
-      throw new ForbiddenException(
-        'Only club leads or admins can assign roles',
-      );
-    }
-
-    // Prevent LEADs from changing other LEAD roles (only ADMINs can)
-    const targetIsLead = targetMembership.role === MembershipRole.LEAD;
-    if (
-      callerIsLead &&
-      !callerIsAdmin &&
-      targetIsLead &&
-      targetUserId !== callerId
-    ) {
-      throw new ForbiddenException('Only admins can change lead roles');
-    }
-
-    const leadAllowedRoles: MembershipRole[] = [
-      MembershipRole.MEMBER,
-      MembershipRole.VOLUNTEER,
-    ];
-    if (callerIsLead && !callerIsAdmin && !leadAllowedRoles.includes(newRole)) {
+    if (demotingLead && (await this.countLeads(clubId)) <= 1) {
       throw new BadRequestException(
-        'Club leads can only assign member or volunteer roles',
+        'Make someone else a lead before stepping down.',
       );
-    }
-
-    if (
-      targetUserId === callerId &&
-      callerIsLead &&
-      newRole !== MembershipRole.LEAD
-    ) {
-      throw new BadRequestException('You cannot change your own lead role');
     }
 
     targetMembership.role = newRole;
     return this.membershipRepo.save(targetMembership);
+  }
+
+  private countLeads(clubId: string): Promise<number> {
+    return this.membershipRepo.count({
+      where: { club_id: clubId, role: MembershipRole.LEAD },
+    });
   }
 
   async followClub(
@@ -481,8 +451,23 @@ export class ClubsService {
     const isOfficer =
       membership.role === MembershipRole.LEAD ||
       membership.role === MembershipRole.ADMIN;
-    const activityType = isOfficer ? 'club_office_bearer' : 'club_member';
-    const category = ActivityCategory.INSTITUTE;
+    const configured =
+      this.collegeConfig.config.activity_points?.membership_rules;
+    const activityType = isOfficer
+      ? configured?.office_bearer
+      : configured?.member;
+    if (!activityType) {
+      throw new BadRequestException(
+        'This college does not award points for club membership.',
+      );
+    }
+    const rule = await this.ruleRepo.findOne({
+      where: { activity_type: activityType },
+    });
+    if (!rule) {
+      throw new BadRequestException('Membership points are not configured.');
+    }
+    const category = rule.category;
 
     const dispute = this.disputeRepo.create({
       user_id: userId,

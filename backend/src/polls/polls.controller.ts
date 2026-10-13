@@ -1,6 +1,3 @@
-import { FeatureFlagGuard } from '../common/guards/feature-flag.guard';
-import { RequiresFeature } from '../common/decorators/requires-feature.decorator';
-import { PlanFeature } from '../common/enums/plan-feature.enum';
 import {
   Controller,
   Post,
@@ -24,8 +21,7 @@ import type { Request as ExpressRequest } from 'express';
 
 @ApiTags('polls')
 @Controller()
-@UseGuards(JwtAuthGuard, FeatureFlagGuard)
-@RequiresFeature(PlanFeature.LIVE_POLLS)
+@UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class PollsController {
   constructor(private readonly pollsService: PollsService) {}
@@ -36,7 +32,7 @@ export class PollsController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a poll for an event (Club Lead / Admin)' })
   create(@Body() dto: CreatePollDto, @Request() req: ExpressRequest) {
-    return this.pollsService.create(dto, req.user!.id, req.user!.role);
+    return this.pollsService.create(dto, req.user!.id);
   }
 
   // rate limit poll activation to prevent spam
@@ -50,7 +46,7 @@ export class PollsController {
     @Param('id', ParseUUIDPipe) pollId: string,
     @Request() req: ExpressRequest,
   ) {
-    return this.pollsService.activate(pollId, req.user!.id, req.user!.role);
+    return this.pollsService.activate(pollId, req.user!.id);
   }
 
   // rate limit poll deactivation to prevent spam
@@ -63,7 +59,7 @@ export class PollsController {
     @Param('id', ParseUUIDPipe) pollId: string,
     @Request() req: ExpressRequest,
   ) {
-    return this.pollsService.deactivate(pollId, req.user!.id, req.user!.role);
+    return this.pollsService.deactivate(pollId, req.user!.id);
   }
 
   // rate limit poll voting to prevent vote manipulation
@@ -93,10 +89,6 @@ export class PollsController {
     @Param('id', ParseUUIDPipe) eventId: string,
     @Request() req: ExpressRequest,
   ) {
-    return this.pollsService.getPollsForEvent(
-      eventId,
-      req.user!.id,
-      req.user!.role,
-    );
+    return this.pollsService.getPollsForEvent(eventId, req.user!.id);
   }
 }

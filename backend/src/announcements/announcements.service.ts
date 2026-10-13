@@ -1,45 +1,49 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Announcement } from './entities/announcement.entity';
 import { CreateAnnouncementDto } from './dto/create-announcement.dto';
+import { UpdateAnnouncementDto } from './dto/update-announcement.dto';
+import {
+  ClubMembership,
+  MembershipRole,
+} from '../clubs/entities/club-membership.entity';
+import { CollegeConfigService } from '../college-config/college-config.service';
+
+/** Roles that may post to a club's feed. */
+const POSTER_ROLES = [MembershipRole.LEAD, MembershipRole.ADMIN];
 
 @Injectable()
 export class AnnouncementsService {
   constructor(
     @InjectRepository(Announcement)
     private announcementRepo: Repository<Announcement>,
+    @InjectRepository(ClubMembership)
+    private membershipRepo: Repository<ClubMembership>,
+    private readonly collegeConfig: CollegeConfigService,
   ) {}
 
-  // accept collegeId and auto-populate on create
   async create(
     dto: CreateAnnouncementDto,
     userId: string,
-    collegeId?: string,
   ): Promise<Announcement> {
+    await this.assertCanPost(dto.club_id, userId);
     const announcement = this.announcementRepo.create({
       ...dto,
       posted_by: userId,
-      ...(collegeId ? { college_id: collegeId } : {}),
+      college_id: this.collegeConfig.collegeId,
     });
     return this.announcementRepo.save(announcement);
   }
 
-  // accept collegeId to scope results to the caller's college
-  // add pagination support to prevent large result sets
-  async findAll(
-    clubId?: string,
-    collegeId?: string,
-    page: number = 1,
-    limit: number = 20,
-  ) {
-    const where: any = {};
-    if (clubId) where.club_id = clubId;
-    if (collegeId) where.college_id = collegeId;
-
+  async findAll(clubId?: string, page: number = 1, limit: number = 20) {
     const skip = (page - 1) * limit;
     const [data, total] = await this.announcementRepo.findAndCount({
-      where,
+      where: clubId ? { club_id: clubId } : {},
       order: { created_at: 'DESC' },
       relations: ['author', 'club'],
       skip,
@@ -63,17 +67,52 @@ export class AnnouncementsService {
     return a;
   }
 
-  async remove(id: string): Promise<void> {
+  /** The author, or a current lead of the club, may edit. */
+  async update(
+    id: string,
+    dto: UpdateAnnouncementDto,
+    userId: string,
+  ): Promise<Announcement> {
+    const announcement = await this.findOne(id);
+    await this.assertCanManage(announcement, userId);
+    Object.assign(announcement, dto);
+    return this.announcementRepo.save(announcement);
+  }
+
+  /** The author, or a current lead of the club, may delete. */
+  async remove(id: string, userId: string): Promise<void> {
+    const announcement = await this.findOne(id);
+    await this.assertCanManage(announcement, userId);
     await this.announcementRepo.softDelete(id);
   }
 
-  // update method for PATCH endpoint
-  async update(
-    id: string,
-    dto: Partial<CreateAnnouncementDto>,
-  ): Promise<Announcement> {
-    const announcement = await this.findOne(id);
-    Object.assign(announcement, dto);
-    return this.announcementRepo.save(announcement);
+  private async assertCanPost(clubId: string, userId: string): Promise<void> {
+    const membership = await this.membershipRepo.findOne({
+      where: { club_id: clubId, user_id: userId, role: In(POSTER_ROLES) },
+    });
+    if (!membership) {
+      throw new ForbiddenException(
+        'Only club leads and core members can post announcements',
+      );
+    }
+  }
+
+  private async assertCanManage(
+    announcement: Announcement,
+    userId: string,
+  ): Promise<void> {
+    if (announcement.posted_by === userId) return;
+    const lead = await this.membershipRepo.findOne({
+      where: {
+        club_id: announcement.club_id,
+        user_id: userId,
+        role: MembershipRole.LEAD,
+      },
+    });
+    if (!lead) {
+      throw new ForbiddenException(
+        'Only the author or a club lead can change this announcement',
+      );
+    }
   }
 }

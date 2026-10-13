@@ -31,7 +31,7 @@ import { FirebaseModule } from '../firebase/firebase.module';
     // added defaultJobOptions with 3 attempts and
     // exponential backoff (5s, 10s, 20s). Jobs that exhaust all attempts
     // move to BullMQ's built-in failed set, where they can be inspected
-    // and retried via GET/POST /admin/certificates/failed|retry/:jobId.
+    // and can be retried from the queue monitor (operators/queues).
     BullModule.registerQueue({
       name: 'certificates',
       defaultJobOptions: {

@@ -15,8 +15,6 @@ import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { FeedbackService } from './feedback.service';
 import { CreateFeedbackDto } from './dto/create-feedback.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { isAdminOrAbove } from '../common/utils/role-check.util';
-import { UserRole } from '../users/entities/user.entity';
 
 @ApiTags('Feedback')
 @Controller('feedback')
@@ -49,7 +47,6 @@ export class FeedbackController {
     const safeLimit = Math.min(Math.max(1, parsedLimit), 500);
 
     const user = req.user!;
-    const callerRole = user.role;
 
     // pass userId to service for LEAD verification
     const result = await this.feedbackService.findByEvent(
@@ -57,16 +54,9 @@ export class FeedbackController {
       Number(page) || 1,
       safeLimit,
       user.id,
-      callerRole,
-      user.collegeId as string | undefined,
     );
 
-    // Admins/SUPERADMIN see full feedback including user info
-    if (isAdminOrAbove(callerRole)) {
-      return result;
-    }
-
-    // Non-admins: strip user PII (names, emails) from response
+    // Feedback is anonymous: strip names and emails from the response
     const feedbacks = Array.isArray(result)
       ? result
       : ((result as any).feedbacks ?? []);

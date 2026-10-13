@@ -22,18 +22,10 @@ interface SendCertReadyPayload {
   eventTitle: string;
   certUrl: string;
 }
-interface SendTrialReminderPayload {
-  email: string;
-  collegeName: string;
-  daysLeft: number;
-  upgradeUrl: string;
-}
-
 type EmailJobPayload =
   | SendTicketPayload
   | SendWelcomePayload
-  | SendCertReadyPayload
-  | SendTrialReminderPayload;
+  | SendCertReadyPayload;
 
 @Processor('emails')
 export class EmailProcessor extends WorkerHost {
@@ -66,15 +58,6 @@ export class EmailProcessor extends WorkerHost {
           name: d.name,
           eventTitle: d.eventTitle,
           certUrl: d.certUrl,
-        });
-        break;
-      }
-      case 'send-trial-reminder': {
-        const d = job.data as SendTrialReminderPayload;
-        await this.emailService.sendTrialReminder(d.email, {
-          collegeName: d.collegeName,
-          daysLeft: d.daysLeft,
-          upgradeUrl: d.upgradeUrl,
         });
         break;
       }

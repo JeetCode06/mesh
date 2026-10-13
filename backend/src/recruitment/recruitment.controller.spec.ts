@@ -4,14 +4,12 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { RecruitmentController } from './recruitment.controller';
 import { RecruitmentService } from './recruitment.service';
-import { FeatureFlagService } from '../billing/feature-flag.service';
 
 describe('RecruitmentController', () => {
   let controller: RecruitmentController;
   let mockService: any;
   let mockJwtService: any;
   let mockConfigService: any;
-  let mockFeatureFlagService: any;
   let mockReflector: any;
 
   beforeEach(async () => {
@@ -32,10 +30,6 @@ describe('RecruitmentController', () => {
       getOrThrow: jest.fn().mockReturnValue('value'),
     };
 
-    mockFeatureFlagService = {
-      isEnabled: jest.fn().mockReturnValue(true),
-    };
-
     mockReflector = {
       get: jest.fn().mockReturnValue(undefined),
     };
@@ -46,7 +40,6 @@ describe('RecruitmentController', () => {
         { provide: RecruitmentService, useValue: mockService },
         { provide: JwtService, useValue: mockJwtService },
         { provide: ConfigService, useValue: mockConfigService },
-        { provide: FeatureFlagService, useValue: mockFeatureFlagService },
         { provide: Reflector, useValue: mockReflector },
       ],
     }).compile();

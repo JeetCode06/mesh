@@ -1,59 +1,6 @@
-import {
-  IsString,
-  IsInt,
-  IsNumber,
-  IsOptional,
-  Min,
-  Max,
-  IsEnum,
-  MaxLength,
-} from 'class-validator';
+import { IsString, IsOptional, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { ActivityCategory } from '../entities/activity-point-rule.entity';
 import { IsSafeHttpsUrl } from '../../common/utils/validate-url';
-
-export class CreatePointRuleDto {
-  @ApiProperty()
-  @IsString()
-  @MaxLength(100)
-  activityType: string;
-
-  @ApiProperty()
-  @IsString()
-  @MaxLength(300)
-  label: string;
-
-  @ApiProperty({ enum: ActivityCategory })
-  @IsEnum(ActivityCategory)
-  category: ActivityCategory;
-
-  @ApiProperty()
-  @IsInt()
-  @Min(0)
-  @Max(1000000)
-  points: number;
-
-  @ApiProperty({ required: false })
-  @IsInt()
-  @Min(1)
-  @Max(1000000)
-  @IsOptional()
-  maxPoints?: number;
-
-  // categoryWeight is present for backwards compatibility but is NOT mapped
-  // to the entity — the ActivityPointRule schema uses category (enum) instead.
-  // Do not use this field in service logic.
-  @ApiProperty({ required: false, deprecated: true })
-  @IsNumber()
-  @IsOptional()
-  categoryWeight?: number;
-
-  @ApiProperty({ required: false })
-  @IsString()
-  @IsOptional()
-  @MaxLength(1000)
-  description?: string;
-}
 
 export class ClaimPointsDto {
   @ApiProperty()

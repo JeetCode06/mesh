@@ -20,13 +20,7 @@ export class CreateAnnouncementDto {
   @MaxLength(10000)
   body?: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ description: 'The club posting the announcement' })
   @IsUUID()
-  @IsOptional()
-  club_id?: string;
-
-  @ApiProperty({ required: false })
-  @IsUUID()
-  @IsOptional()
-  college_id?: string;
+  club_id: string;
 }

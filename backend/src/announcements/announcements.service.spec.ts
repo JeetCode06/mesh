@@ -1,119 +1,108 @@
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { AnnouncementsService } from './announcements.service';
 import { Announcement } from './entities/announcement.entity';
-import { Club } from '../clubs/entities/club.entity';
-import { ClubMembership } from '../clubs/entities/club-membership.entity';
+import {
+  ClubMembership,
+  MembershipRole,
+} from '../clubs/entities/club-membership.entity';
+import { CollegeConfigService } from '../college-config/college-config.service';
 
 describe('AnnouncementsService', () => {
   let service: AnnouncementsService;
-  let mockAnnouncementRepo: any;
-  let mockClubRepo: any;
-  let mockMembershipRepo: any;
+  let announcements: Record<string, jest.Mock>;
+  let memberships: { findOne: jest.Mock };
+
+  const existing = {
+    id: 'ann-1',
+    club_id: 'club-1',
+    posted_by: 'author-1',
+    title: 'Old title',
+  };
 
   beforeEach(async () => {
-    mockAnnouncementRepo = {
-      find: jest.fn().mockResolvedValue([]),
-      findOne: jest.fn(),
-      findAndCount: jest.fn().mockResolvedValue([[], 0]),
-      save: jest.fn(),
-      create: jest.fn(),
-      remove: jest.fn(),
+    announcements = {
+      findOne: jest.fn().mockResolvedValue({ ...existing }),
+      findAndCount: jest.fn().mockResolvedValue([[existing], 1]),
+      create: jest.fn((v: object) => v),
+      save: jest.fn((v: object) => Promise.resolve({ id: 'ann-2', ...v })),
       softDelete: jest.fn().mockResolvedValue({ affected: 1 }),
     };
-
-    mockClubRepo = {
-      findOne: jest
-        .fn()
-        .mockResolvedValue({ id: 'club-1', college_id: 'college-1' }),
-    };
-
-    mockMembershipRepo = {
-      findOne: jest.fn().mockResolvedValue({ role: 'LEAD' }),
-    };
+    memberships = { findOne: jest.fn().mockResolvedValue(null) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AnnouncementsService,
-        {
-          provide: getRepositoryToken(Announcement),
-          useValue: mockAnnouncementRepo,
-        },
-        { provide: getRepositoryToken(Club), useValue: mockClubRepo },
-        {
-          provide: getRepositoryToken(ClubMembership),
-          useValue: mockMembershipRepo,
-        },
+        { provide: getRepositoryToken(Announcement), useValue: announcements },
+        { provide: getRepositoryToken(ClubMembership), useValue: memberships },
+        { provide: CollegeConfigService, useValue: { collegeId: 'college-1' } },
       ],
     }).compile();
 
-    service = module.get<AnnouncementsService>(AnnouncementsService);
-  });
-
-  describe('findAll', () => {
-    it('should find all announcements', async () => {
-      mockAnnouncementRepo.findAndCount.mockResolvedValue([
-        [{ id: 'ann-1', title: 'Test' }],
-        1,
-      ]);
-
-      const result = await service.findAll('club-1', 'college-1', 1, 20);
-
-      expect(result).toHaveProperty('data');
-      expect(Array.isArray(result.data)).toBe(true);
-    });
-  });
-
-  describe('findOne', () => {
-    it('should find announcement by id', async () => {
-      mockAnnouncementRepo.findOne.mockResolvedValue({
-        id: 'ann-1',
-        title: 'Test',
-      });
-
-      const result = await service.findOne('ann-1');
-
-      expect(result).toHaveProperty('id');
-    });
+    service = module.get(AnnouncementsService);
   });
 
   describe('create', () => {
-    it('should create announcement', async () => {
-      const createDto = { title: 'Test', content: 'Test content' };
-      mockAnnouncementRepo.create.mockReturnValue(createDto);
-      mockAnnouncementRepo.save.mockResolvedValue({
-        id: 'ann-1',
-        ...createDto,
+    const dto = { title: 'Meetup moved', club_id: 'club-1' };
+
+    it('lets a lead or core member post to their club', async () => {
+      memberships.findOne.mockResolvedValue({ role: MembershipRole.LEAD });
+
+      const result = await service.create(dto, 'lead-1');
+
+      expect(result).toMatchObject({
+        posted_by: 'lead-1',
+        club_id: 'club-1',
+        college_id: 'college-1',
       });
+    });
 
-      const result = await service.create(createDto, 'user-1', 'college-1');
-
-      expect(result).toHaveProperty('id');
+    it('refuses members without a posting role', async () => {
+      await expect(service.create(dto, 'member-1')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(announcements.save).not.toHaveBeenCalled();
     });
   });
 
-  describe('update', () => {
-    it('should update announcement', async () => {
-      mockAnnouncementRepo.findOne.mockResolvedValue({ id: 'ann-1' });
-      mockAnnouncementRepo.save.mockResolvedValue({
-        id: 'ann-1',
-        title: 'Updated',
-      });
+  describe('update and remove', () => {
+    it('lets the author edit', async () => {
+      await service.update('ann-1', { title: 'New' }, 'author-1');
+      expect(announcements.save).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'New' }),
+      );
+    });
 
-      const result = await service.update('ann-1', { title: 'Updated' });
+    it('lets a lead of the club delete someone else’s post', async () => {
+      memberships.findOne.mockResolvedValue({ role: MembershipRole.LEAD });
+      await service.remove('ann-1', 'lead-1');
+      expect(announcements.softDelete).toHaveBeenCalledWith('ann-1');
+    });
 
-      expect(result.title).toBe('Updated');
+    it('refuses anyone else', async () => {
+      await expect(service.remove('ann-1', 'stranger')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(announcements.softDelete).not.toHaveBeenCalled();
+    });
+
+    it('reports a missing announcement', async () => {
+      announcements.findOne.mockResolvedValue(null);
+      await expect(service.remove('nope', 'author-1')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
-  describe('remove', () => {
-    it('should remove announcement', async () => {
-      mockAnnouncementRepo.findOne.mockResolvedValue({ id: 'ann-1' });
-      mockAnnouncementRepo.softDelete.mockResolvedValue({ affected: 1 });
-
-      await service.remove('ann-1');
-
-      expect(mockAnnouncementRepo.softDelete).toHaveBeenCalled();
-    });
+  it('lists a club’s announcements newest first', async () => {
+    const result = await service.findAll('club-1', 1, 20);
+    expect(announcements.findAndCount).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { club_id: 'club-1' },
+        order: { created_at: 'DESC' },
+      }),
+    );
+    expect(result.total).toBe(1);
   });
 });

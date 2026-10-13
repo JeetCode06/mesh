@@ -32,11 +32,29 @@ departments:
   MT: Materials Science and Engineering
   HS: Humanities, Arts and Social Sciences
   MG: Management Studies
+event_categories:
+  - Technical
+  - Cultural
+  - Sports
+  - Workshop
+  - Talk
+  - Competition
+  - Social Service
+  - Other
+
 activity_points:
   minimums:
     institute: 20
     department: 20
     total: 80
+  # Heading of the report students print for their faculty advisor.
+  report_title: Annexure III - Activity Credit Report
+  # Credited for every event a student is checked in at.
+  attendance_rule: conference_participation
+  # Credited when a club lead confirms a student's semester of membership.
+  membership_rules:
+    member: club_member
+    office_bearer: club_office_bearer
   rules:
     - activity_type: paper_presentation_external
       label: Paper/Talk at external conference or workshop

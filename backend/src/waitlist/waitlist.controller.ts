@@ -11,14 +11,12 @@ import {
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
-  ForbiddenException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { WaitlistService } from './waitlist.service';
-import { UserRole } from '../users/entities/user.entity';
 
 @ApiTags('Waitlist')
 @ApiBearerAuth()
@@ -72,7 +70,7 @@ export class WaitlistController {
   @ApiOperation({
     summary: 'Get the full waitlist for an event (Admin only)',
     description:
-      'Returns all waitlisted users in queue order. Restricted to admins.',
+      'Returns all waitlisted users in queue order. Restricted to leads of the organising club.',
   })
   getWaitlistForEvent(
     @Param('eventId', ParseUUIDPipe) eventId: string,
@@ -80,21 +78,13 @@ export class WaitlistController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    if (
-      req.user!.role !== UserRole.ADMIN &&
-      req.user!.role !== UserRole.SUPERADMIN
-    ) {
-      throw new ForbiddenException(
-        'Only admins can view the full event waitlist',
-      );
-    }
-
     // Cap limit to prevent timeout attacks
     const parsedLimit = limit ? parseInt(limit, 10) : 50;
     const safeLimit = Math.min(Math.max(1, parsedLimit), 1000);
 
     return this.waitlistService.getWaitlistForEvent(
       eventId,
+      req.user!.id,
       Number(page) || 1,
       safeLimit,
     );

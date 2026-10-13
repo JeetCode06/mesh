@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
-import { getMyPoints, getMyClaims } from "@/lib/api/activity-points";
+import { getMyPoints, getMyClaims, downloadPointsReport } from "@/lib/api/activity-points";
+import { extractErrorMessage } from "@/lib/api/client";
+import { useToast } from "@/components/toast";
 import type { MyPointsResult, PointDispute } from "@/lib/api/types";
 
 function formatSemester(value: string): string {
@@ -20,6 +22,19 @@ export default function ActivityPointsPage() {
   const [points, setPoints] = useState<MyPointsResult | null>(null);
   const [claims, setClaims] = useState<PointDispute[]>([]);
   const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
+  const { toast } = useToast();
+
+  async function handleDownload() {
+    setDownloading(true);
+    try {
+      await downloadPointsReport();
+    } catch (err) {
+      toast(extractErrorMessage(err), "error");
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   useEffect(() => {
     if (state.status === "unauthenticated") router.replace("/login");
@@ -90,10 +105,26 @@ export default function ActivityPointsPage() {
         >
           <div>
             <p className="text-sm font-semibold text-white">Add activity</p>
-            <p className="text-xs text-white/70 mt-0.5">Submit for FA review</p>
+            <p className="text-xs text-white/70 mt-0.5">Declare an activity with proof</p>
           </div>
           <span className="text-white text-lg font-bold">+</span>
         </Link>
+
+        {/* Report for the faculty advisor */}
+        <button
+          type="button"
+          onClick={handleDownload}
+          disabled={downloading}
+          className="w-full flex items-center justify-between rounded-2xl bg-surface-card px-4 py-3.5 shadow-[0px_0px_24px_rgba(0,0,0,0.05)] text-left disabled:opacity-60"
+        >
+          <div>
+            <p className="text-sm font-semibold text-text-primary">Download report</p>
+            <p className="text-xs text-text-secondary mt-0.5">
+              A Word document listing every activity, to print and take to your faculty advisor
+            </p>
+          </div>
+          <span className="text-xs font-semibold text-primary">{downloading ? "Preparing..." : ".docx"}</span>
+        </button>
 
         {/* Breakdown */}
         {claims.length > 0 && (
@@ -180,13 +211,20 @@ function ProgressBar({
   );
 }
 
+function claimStatus(claim: PointDispute): { label: string; color: string } {
+  if (claim.status === "APPROVED") {
+    return { label: "Confirmed by club lead", color: "bg-emerald-100 text-emerald-700" };
+  }
+  if (claim.status === "REJECTED") {
+    return { label: "Not confirmed", color: "bg-red-100 text-red-700" };
+  }
+  return claim.club_id
+    ? { label: "Awaiting club lead", color: "bg-amber-100 text-amber-700" }
+    : { label: "Self-declared", color: "bg-gray-100 text-gray-700" };
+}
+
 function ClaimRow({ claim }: { claim: PointDispute }) {
-  const statusColor =
-    claim.status === "APPROVED"
-      ? "bg-emerald-100 text-emerald-700"
-      : claim.status === "REJECTED"
-        ? "bg-red-100 text-red-700"
-        : "bg-amber-100 text-amber-700";
+  const { label, color } = claimStatus(claim);
 
   return (
     <div className="flex items-start gap-3 px-4 py-3.5">
@@ -199,8 +237,8 @@ function ClaimRow({ claim }: { claim: PointDispute }) {
           <p className="text-xs text-text-secondary mt-0.5">{formatSemester(claim.semester)}</p>
         )}
       </div>
-      <span className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full ${statusColor}`}>
-        {claim.status}
+      <span className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full ${color}`}>
+        {label}
       </span>
     </div>
   );

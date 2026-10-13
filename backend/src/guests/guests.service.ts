@@ -14,8 +14,6 @@ import { RegisterGuestDto } from './dto/register-guest.dto';
 import { Event, EventStatus } from '../events/entities/event.entity';
 import { GuestRegistrationStatus } from '../common/enums/guest-registration-status.enum';
 import { EmailService } from '../email/email.service';
-import { FeatureFlagService } from '../billing/feature-flag.service';
-import { PlanFeature } from '../common/enums/plan-feature.enum';
 import {
   ClubMembership,
   MembershipRole,
@@ -42,7 +40,6 @@ export class GuestsService {
     private readonly registrationRepo: Repository<Registration>,
 
     private readonly emailService: EmailService,
-    private readonly featureFlagService: FeatureFlagService,
   ) {}
 
   async register(
@@ -61,16 +58,6 @@ export class GuestsService {
     if (!event.allow_guest_registration) {
       throw new BadRequestException(
         'This event does not accept external attendees',
-      );
-    }
-
-    const hasFeature = await this.featureFlagService.isEnabled(
-      event.college_id,
-      PlanFeature.GUEST_ATTENDEES,
-    );
-    if (!hasFeature) {
-      throw new ForbiddenException(
-        'Guest registrations require the ENTERPRISE plan. Please upgrade to access this feature.',
       );
     }
 
@@ -220,29 +207,23 @@ export class GuestsService {
   async findByEvent(
     eventId: string,
     requesterId: string,
-    requesterRole: UserRole,
     page: number = 1,
     limit: number = 50,
   ) {
     const event = await this.eventRepo.findOne({ where: { id: eventId } });
     if (!event) throw new NotFoundException('Event not found');
 
-    if (
-      requesterRole !== UserRole.ADMIN &&
-      requesterRole !== UserRole.SUPERADMIN
-    ) {
-      const membership = await this.membershipRepo.findOne({
-        where: {
-          user_id: requesterId,
-          club_id: event.club_id,
-          role: MembershipRole.LEAD,
-        },
-      });
-      if (!membership) {
-        throw new ForbiddenException(
-          'Only the club lead or a college admin can view the guest list',
-        );
-      }
+    const membership = await this.membershipRepo.findOne({
+      where: {
+        user_id: requesterId,
+        club_id: event.club_id,
+        role: MembershipRole.LEAD,
+      },
+    });
+    if (!membership) {
+      throw new ForbiddenException(
+        'Only the club lead can view the guest list',
+      );
     }
 
     const skip = (page - 1) * limit;

@@ -1,98 +1,89 @@
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken, getDataSourceToken } from '@nestjs/typeorm';
-import {
-  ConflictException,
-  NotFoundException,
-  BadRequestException,
-} from '@nestjs/common';
-
+import { getRepositoryToken } from '@nestjs/typeorm';
 import { ActivityPointsService } from './activity-points.service';
 import {
-  ActivityPointRule,
   ActivityCategory,
+  ActivityPointRule,
 } from './entities/activity-point-rule.entity';
-import { PointDispute, DisputeStatus } from './entities/point-dispute.entity';
-import { RegistrationStatus } from '../common/enums/registration-status.enum';
+import { DisputeStatus, PointDispute } from './entities/point-dispute.entity';
+import { Registration } from '../registrations/entities/registration.entity';
+import { User } from '../users/entities/user.entity';
+import { CollegeConfigService } from '../college-config/college-config.service';
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+const I = ActivityCategory.INSTITUTE;
+const D = ActivityCategory.DEPARTMENT;
 
-function makeRule(
-  overrides: Partial<ActivityPointRule> = {},
-): ActivityPointRule {
-  return {
-    id: 'rule-1',
-    activity_type: 'event_volunteer',
-    label: 'Volunteer',
-    category: ActivityCategory.INSTITUTE,
-    points: 2,
-    max_points: null,
-    description: '',
-    ...overrides,
-  } as ActivityPointRule;
-}
+const rule = (
+  activity_type: string,
+  points: number,
+  category = I,
+  max_points: number | null = null,
+) => ({ activity_type, label: activity_type, points, category, max_points });
 
-function makeDispute(overrides: Partial<PointDispute> = {}): PointDispute {
-  return {
-    id: 'dispute-1',
-    user_id: 'user-1',
-    claimed_activity_type: 'event_volunteer',
-    category: ActivityCategory.INSTITUTE,
-    activity_details: 'Volunteered at TechFest',
-    proof_url: 'https://example.com/proof.pdf',
-    status: DisputeStatus.APPROVED,
-    override_points: null,
-    created_at: new Date(),
-    ...overrides,
-  } as PointDispute;
-}
-
-// ── Test suite ────────────────────────────────────────────────────────────────
+const claim = (
+  type: string,
+  status: DisputeStatus,
+  category = I,
+  extra: Partial<PointDispute> = {},
+) => ({
+  id: `${type}-${status}`,
+  claimed_activity_type: type,
+  status,
+  category,
+  activity_details: `${type} details`,
+  proof_url: 'https://example.edu/proof.pdf',
+  club_id: null,
+  semester: null,
+  ...extra,
+});
 
 describe('ActivityPointsService', () => {
   let service: ActivityPointsService;
-  let ruleRepo: jest.Mocked<any>;
-  let disputeRepo: jest.Mocked<any>;
-  let dataSource: jest.Mocked<any>;
+  let rules: Record<string, jest.Mock>;
+  let claims: Record<string, jest.Mock>;
+  let registrations: { count: jest.Mock };
+  let users: { findOne: jest.Mock };
 
   beforeEach(async () => {
-    ruleRepo = {
-      findOne: jest.fn(),
-      find: jest.fn().mockResolvedValue([]),
-      create: jest.fn().mockImplementation((dto: any) => dto),
-      save: jest
+    rules = {
+      find: jest
         .fn()
-        .mockImplementation((r: any) =>
-          Promise.resolve({ id: 'rule-new', ...r }),
-        ),
-      delete: jest.fn().mockResolvedValue({}),
-    };
-
-    disputeRepo = {
+        .mockResolvedValue([
+          rule('attendance', 2),
+          rule('volunteer', 3),
+          rule('mooc', 10, D, 15),
+          rule('club_member', 4),
+        ]),
       findOne: jest.fn(),
-      find: jest.fn().mockResolvedValue([]),
-      create: jest.fn().mockImplementation((dto: any) => dto),
-      save: jest
-        .fn()
-        .mockImplementation((r: any) =>
-          Promise.resolve({ id: 'dispute-new', ...r }),
-        ),
     };
-
-    dataSource = { query: jest.fn() };
+    claims = {
+      find: jest.fn().mockResolvedValue([]),
+      findOne: jest.fn().mockResolvedValue(null),
+      create: jest.fn((v: object) => v),
+      save: jest.fn((v: object) => Promise.resolve(v)),
+    };
+    registrations = { count: jest.fn().mockResolvedValue(0) };
+    users = { findOne: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ActivityPointsService,
-        { provide: getRepositoryToken(ActivityPointRule), useValue: ruleRepo },
-        { provide: getRepositoryToken(PointDispute), useValue: disputeRepo },
-        { provide: getDataSourceToken(), useValue: dataSource },
+        { provide: getRepositoryToken(ActivityPointRule), useValue: rules },
+        { provide: getRepositoryToken(PointDispute), useValue: claims },
+        { provide: getRepositoryToken(Registration), useValue: registrations },
+        { provide: getRepositoryToken(User), useValue: users },
         {
           provide: CollegeConfigService,
           useValue: {
             config: {
+              name: 'Test College',
+              programmes: {},
+              departments: { CS: 'Computer Science' },
               activity_points: {
-                minimums: { institute: 20, department: 20, total: 80 },
+                minimums: { institute: 5, department: 10, total: 20 },
+                attendance_rule: 'attendance',
+                report_title: 'Activity Points Record',
               },
             },
           },
@@ -100,241 +91,126 @@ describe('ActivityPointsService', () => {
       ],
     }).compile();
 
-    service = module.get<ActivityPointsService>(ActivityPointsService);
+    service = module.get(ActivityPointsService);
   });
 
-  // ── createRule() ───────────────────────────────────────────────────────────
-
-  describe('createRule()', () => {
-    it('creates and returns a new rule', async () => {
-      ruleRepo.findOne = jest.fn().mockResolvedValue(null);
-
-      const result = await service.createRule({
-        activityType: 'paper_presentation_external',
-        label: 'External Paper',
-        category: ActivityCategory.INSTITUTE,
-        points: 10,
-      });
-
-      expect(ruleRepo.save).toHaveBeenCalled();
-      expect(result).toMatchObject({
-        activity_type: 'paper_presentation_external',
-        points: 10,
-      });
-    });
-
-    it('throws ConflictException when activity_type already has a rule', async () => {
-      ruleRepo.findOne = jest.fn().mockResolvedValue(makeRule());
-
+  describe('submitClaim', () => {
+    it('rejects unknown activity types', async () => {
+      rules.findOne.mockResolvedValue(null);
       await expect(
-        service.createRule({
-          activityType: 'event_volunteer',
-          label: 'X',
-          category: ActivityCategory.INSTITUTE,
-          points: 2,
-        }),
-      ).rejects.toThrow(ConflictException);
-    });
-  });
-
-  // ── updateRule() / deleteRule() ────────────────────────────────────────────
-
-  describe('updateRule()', () => {
-    it('throws NotFoundException when rule does not exist', async () => {
-      ruleRepo.findOne = jest.fn().mockResolvedValue(null);
-      await expect(
-        service.updateRule('ghost-id', { points: 5 }),
-      ).rejects.toThrow(NotFoundException);
-    });
-
-    it('patches only the supplied fields', async () => {
-      const rule = makeRule();
-      ruleRepo.findOne = jest.fn().mockResolvedValue(rule);
-
-      await service.updateRule('rule-1', { points: 99 });
-
-      expect(rule.points).toBe(99);
-      expect(rule.label).toBe('Volunteer'); // unchanged
-    });
-  });
-
-  // ── submitClaim() ─────────────────────────────────────────────────────────
-
-  describe('submitClaim()', () => {
-    it('throws BadRequestException for unknown activity_type', async () => {
-      ruleRepo.findOne = jest.fn().mockResolvedValue(null);
-
-      await expect(
-        service.submitClaim('user-1', {
-          claimedActivityType: 'made_up_type',
-          activityDetails: 'details',
-          proofUrl: '',
+        service.submitClaim('u1', {
+          claimedActivityType: 'nope',
+          activityDetails: 'x',
         }),
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('creates PENDING dispute with category pulled from rule', async () => {
-      const rule = makeRule({
-        activity_type: 'event_volunteer',
-        category: ActivityCategory.INSTITUTE,
+    it('opens a pending claim with the rule’s category', async () => {
+      rules.findOne.mockResolvedValue(rule('mooc', 10, D));
+      const result = await service.submitClaim('u1', {
+        claimedActivityType: 'mooc',
+        activityDetails: 'Finished a course',
+        proofUrl: 'https://example.edu/cert.pdf',
       });
-      ruleRepo.findOne = jest.fn().mockResolvedValue(rule);
-
-      const result = await service.submitClaim('user-1', {
-        claimedActivityType: 'event_volunteer',
-        activityDetails: 'Volunteered at TechFest',
-        proofUrl: 'https://example.com/proof.pdf',
-      });
-
       expect(result).toMatchObject({
         status: DisputeStatus.PENDING,
-        category: ActivityCategory.INSTITUTE,
+        category: D,
+        user_id: 'u1',
       });
+    });
+
+    it('refuses a second open claim for the same type', async () => {
+      rules.findOne.mockResolvedValue(rule('mooc', 10, D));
+      claims.findOne.mockResolvedValue({ id: 'open' });
+      await expect(
+        service.submitClaim('u1', {
+          claimedActivityType: 'mooc',
+          activityDetails: 'Again',
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('requires proof to be a web link', async () => {
+      rules.findOne.mockResolvedValue(rule('mooc', 10, D));
+      await expect(
+        service.submitClaim('u1', {
+          claimedActivityType: 'mooc',
+          activityDetails: 'x',
+          proofUrl: 'javascript:alert(1)',
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
-  // ── getMyPoints() ─────────────────────────────────────────────────────────
-
-  describe('getMyPoints()', () => {
-    it('aggregates institute and department points correctly', async () => {
-      const rules = [
-        makeRule({
-          activity_type: 'event_volunteer',
-          category: ActivityCategory.INSTITUTE,
-          points: 2,
+  describe('getMyPoints', () => {
+    it('credits the attendance rule once per checked-in event', async () => {
+      registrations.count.mockResolvedValue(3);
+      const result = await service.getMyPoints('u1');
+      expect(result.breakdown).toContainEqual(
+        expect.objectContaining({
+          source: 'attendance',
+          points: 6,
+          confirmed: true,
         }),
-        makeRule({
-          activity_type: 'conference_participation',
-          category: ActivityCategory.INSTITUTE,
-          points: 3,
-        }),
-        makeRule({
-          activity_type: 'dept_assoc_participation',
-          category: ActivityCategory.DEPARTMENT,
-          points: 2,
-        }),
-      ];
-      ruleRepo.find = jest.fn().mockResolvedValue(rules);
-
-      // No memberships, 2 attended events, 1 approved DEPARTMENT claim
-      dataSource.query = jest
-        .fn()
-        .mockResolvedValueOnce([]) // memberships query
-        .mockResolvedValueOnce([{ count: '2' }]); // attended events count
-
-      // first find = APPROVED disputes, second find = PENDING disputes
-      disputeRepo.find = jest
-        .fn()
-        .mockResolvedValueOnce([
-          makeDispute({
-            claimed_activity_type: 'dept_assoc_participation',
-            category: ActivityCategory.DEPARTMENT,
-            override_points: null,
-          }),
-        ])
-        .mockResolvedValueOnce([]);
-
-      const result = await service.getMyPoints('user-1');
-
-      // 2 attended x 3 pts = 6 institute + 2 dept
+      );
       expect(result.confirmed.institute).toBe(6);
-      expect(result.confirmed.department).toBe(2);
-      expect(result.confirmed.total).toBe(8);
-      // no pending, so estimated equals confirmed
-      expect(result.estimated.total).toBe(8);
     });
 
-    it('evaluates minimums_met flags correctly', async () => {
-      ruleRepo.find = jest.fn().mockResolvedValue([]);
-      dataSource.query = jest
-        .fn()
-        .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ count: '0' }]);
-      disputeRepo.find = jest.fn().mockResolvedValue([]);
-
-      const result = await service.getMyPoints('user-1');
-
-      expect(result.confirmed.minimums_met.institute).toBe(false);
-      expect(result.confirmed.minimums_met.department).toBe(false);
-      expect(result.confirmed.minimums_met.total).toBe(false);
+    it('confirms lead-approved claims and estimates open ones', async () => {
+      claims.find.mockResolvedValue([
+        claim('volunteer', DisputeStatus.APPROVED),
+        claim('club_member', DisputeStatus.PENDING, I, { club_id: 'c1' }),
+      ]);
+      const result = await service.getMyPoints('u1');
+      expect(result.confirmed.institute).toBe(3);
+      expect(result.estimated.institute).toBe(7);
     });
 
-    it('respects max_points cap on MOOC claims', async () => {
-      const moocRule = makeRule({
-        activity_type: 'mooc_course',
-        category: ActivityCategory.DEPARTMENT,
-        points: 5,
-        max_points: 20,
+    it('applies max_points across claims, confirmed ones first', async () => {
+      claims.find.mockResolvedValue([
+        claim('mooc', DisputeStatus.PENDING, D),
+        claim('mooc', DisputeStatus.APPROVED, D),
+      ]);
+      const result = await service.getMyPoints('u1');
+      // Approved 10 counts first; the pending one is capped to the remaining 5.
+      expect(result.confirmed.department).toBe(10);
+      expect(result.estimated.department).toBe(15);
+    });
+
+    it('evaluates minimums from the college config', async () => {
+      registrations.count.mockResolvedValue(3);
+      claims.find.mockResolvedValue([claim('mooc', DisputeStatus.APPROVED, D)]);
+      const result = await service.getMyPoints('u1');
+      expect(result.confirmed.minimums_met).toEqual({
+        institute: true,
+        department: true,
+        total: false,
       });
-      ruleRepo.find = jest.fn().mockResolvedValue([moocRule]);
-      dataSource.query = jest
-        .fn()
-        .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ count: '0' }]);
-
-      // 5 approved MOOC claims x 5 pts each = 25 total, but capped at 20
-      const approvedClaims = Array.from({ length: 5 }, (_, i) =>
-        makeDispute({
-          id: `d-${i}`,
-          claimed_activity_type: 'mooc_course',
-          category: ActivityCategory.DEPARTMENT,
-        }),
-      );
-      // first find = APPROVED, second find = PENDING (empty)
-      disputeRepo.find = jest
-        .fn()
-        .mockResolvedValueOnce(approvedClaims)
-        .mockResolvedValueOnce([]);
-
-      const result = await service.getMyPoints('user-1');
-
-      expect(result.confirmed.department).toBe(20);
+      expect(result.total_required).toBe(20);
     });
   });
 
-  // ── seedDefaultRules() ────────────────────────────────────────────────────
-
-  describe('seedDefaultRules()', () => {
-    it('returns correct created/skipped counts', async () => {
-      // First call returns existing (skip), subsequent calls return null (create)
-      let callCount = 0;
-      ruleRepo.findOne = jest.fn().mockImplementation(() => {
-        callCount++;
-        return callCount === 1 ? makeRule() : null;
+  describe('generateReport', () => {
+    it('produces a Word document named after the student', async () => {
+      users.findOne.mockResolvedValue({
+        id: 'u1',
+        name: 'Asha K',
+        roll_number: 'B22001CS',
+        programme: null,
+        department: 'CS',
+        batch_year: 2022,
       });
+      registrations.count.mockResolvedValue(1);
+      claims.find.mockResolvedValue([
+        claim('mooc', DisputeStatus.PENDING, D),
+        claim('volunteer', DisputeStatus.REJECTED),
+      ]);
 
-      const result = await service.seedDefaultRules();
+      const { buffer, filename } = await service.generateReport('u1');
 
-      expect(result.skipped).toBe(1);
-      expect(result.created).toBeGreaterThan(0);
-      expect(result.created + result.skipped).toBeGreaterThan(30); // there are 40+ default rules
-    });
-  });
-
-  // ── getLeaderboard() ──────────────────────────────────────────────────────
-
-  describe('getLeaderboard()', () => {
-    it('clamps limit to 100 and returns query result', async () => {
-      dataSource.query = jest
-        .fn()
-        .mockResolvedValue([{ id: 'u-1', name: 'Alice', total_points: 55 }]);
-
-      const result = await service.getLeaderboard(undefined, undefined, 9999);
-
-      // The SQL uses template literal — just check the service returned the rows
-      expect(result).toHaveLength(1);
-      expect(result[0].name).toBe('Alice');
-    });
-
-    it('passes department and batch_year as query params when provided', async () => {
-      dataSource.query = jest.fn().mockResolvedValue([]);
-
-      await service.getLeaderboard('CSE', 2022, 10);
-
-      expect(dataSource.query).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.arrayContaining(['CSE', 2022]),
-      );
+      expect(filename).toBe('Activity_Points_Asha_K_B22001CS.docx');
+      // .docx files are zip archives.
+      expect(buffer.subarray(0, 2).toString()).toBe('PK');
     });
   });
 });

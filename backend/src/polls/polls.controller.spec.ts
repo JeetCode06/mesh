@@ -1,12 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PollsController } from './polls.controller';
 import { PollsService } from './polls.service';
-import { FeatureFlagService } from '../billing/feature-flag.service';
 
 describe('PollsController', () => {
   let controller: PollsController;
   let mockService: any;
-  let mockFeatureFlagService: any;
 
   beforeEach(async () => {
     mockService = {
@@ -18,16 +16,9 @@ describe('PollsController', () => {
       getResults: jest.fn().mockResolvedValue({ results: [] }),
     };
 
-    mockFeatureFlagService = {
-      isEnabled: jest.fn().mockResolvedValue(true),
-    };
-
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PollsController],
-      providers: [
-        { provide: PollsService, useValue: mockService },
-        { provide: FeatureFlagService, useValue: mockFeatureFlagService },
-      ],
+      providers: [{ provide: PollsService, useValue: mockService }],
     }).compile();
 
     controller = module.get<PollsController>(PollsController);

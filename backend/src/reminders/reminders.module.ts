@@ -1,4 +1,3 @@
-import { BillingModule } from '../billing/billing.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
@@ -14,7 +13,6 @@ import { PushSubscription } from '../notifications/entities/push-subscription.en
 
 @Module({
   imports: [
-    BillingModule,
     ConfigModule,
     TypeOrmModule.forFeature([EventReminder, PushSubscription]),
     BullModule.registerQueue({ name: 'reminders' }),

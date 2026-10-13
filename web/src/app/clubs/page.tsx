@@ -123,8 +123,18 @@ export default function ClubsPage() {
     <main className="flex-1">
       <div className="bg-navy px-5 pt-7 pb-5">
         <div className="mx-auto max-w-2xl">
-          <h1 className="text-[26px] font-bold text-white leading-tight tracking-tight">Clubs</h1>
-          <p className="mt-1 text-sm text-white/50">Find and follow clubs on campus</p>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 className="text-[26px] font-bold text-white leading-tight tracking-tight">Clubs</h1>
+              <p className="mt-1 text-sm text-white/50">Find and follow clubs on campus</p>
+            </div>
+            <Link
+              href="/clubs/new"
+              className="shrink-0 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90 transition"
+            >
+              Start a club
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -138,7 +148,7 @@ export default function ClubsPage() {
         ) : clubs.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <p className="text-lg font-semibold text-text-primary">No clubs yet</p>
-            <p className="mt-1 text-sm text-text-secondary">Clubs will appear here once they&apos;re added to the platform.</p>
+            <p className="mt-1 text-sm text-text-secondary">Be the first: start a club and invite your members.</p>
           </div>
         ) : (
           <div className="flex flex-col gap-3">

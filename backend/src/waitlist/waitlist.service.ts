@@ -11,6 +11,10 @@ import { Waitlist } from '../registrations/entities/waitlist.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { Event } from '../events/entities/event.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
+import {
+  ClubMembership,
+  MembershipRole,
+} from '../clubs/entities/club-membership.entity';
 
 @Injectable()
 export class WaitlistService {
@@ -145,9 +149,23 @@ export class WaitlistService {
 
   async getWaitlistForEvent(
     eventId: string,
+    requesterId: string,
     page: number = 1,
     limit: number = 50,
   ) {
+    const event = await this.eventRepo.findOne({ where: { id: eventId } });
+    if (!event) throw new NotFoundException('Event not found');
+    const lead = await this.dataSource.getRepository(ClubMembership).findOne({
+      where: {
+        club_id: event.club_id,
+        user_id: requesterId,
+        role: MembershipRole.LEAD,
+      },
+    });
+    if (!lead) {
+      throw new ForbiddenException('Only the club lead can view the waitlist');
+    }
+
     const skip = (page - 1) * limit;
     const [data, total] = await this.waitlistRepo.findAndCount({
       where: { event_id: eventId },

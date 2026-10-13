@@ -22,7 +22,7 @@ import {
   MembershipRole,
 } from '../clubs/entities/club-membership.entity';
 import { Event } from '../events/entities/event.entity';
-import { User, UserRole } from '../users/entities/user.entity';
+import { User } from '../users/entities/user.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
 import { UploadService } from '../upload/upload.service';
 import {
@@ -265,14 +265,7 @@ export class CertificatesService
     });
     if (!event) throw new NotFoundException('Event not found');
 
-    const user = await this.userRepo.findOne({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
-
-    const isAdmin =
-      user.role === UserRole.ADMIN || user.role === UserRole.SUPERADMIN;
-    if (!isAdmin) {
-      await this.assertClubLead(event.club.id, userId);
-    }
+    await this.assertClubLead(event.club.id, userId);
 
     const attendedRegistrations = await this.registrationRepo.find({
       where: { event: { id: eventId }, status: RegistrationStatus.ATTENDED },
@@ -391,16 +384,7 @@ export class CertificatesService
   // Private helpers
   // ---------------------------------------------------------------------------
 
-  // ADMIN and SUPERADMIN users must be able to upload certificate
-  // templates and preview certs. createTemplate() and generatePreview() both
-  // call this method directly, so the bypass lives here rather than at each
-  // call site. userRepo is already injected so no new dependency is needed.
   private async assertClubLead(clubId: string, userId: string): Promise<void> {
-    const user = await this.userRepo.findOne({ where: { id: userId } });
-    if (user?.role === UserRole.ADMIN || user?.role === UserRole.SUPERADMIN) {
-      return;
-    }
-
     const membership = await this.membershipRepo.findOne({
       where: { club_id: clubId, user_id: userId },
     });

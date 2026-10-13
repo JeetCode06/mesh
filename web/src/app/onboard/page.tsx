@@ -8,11 +8,7 @@ import { getClubs } from "@/lib/api/clubs";
 import { onboard } from "@/lib/api/users";
 import { extractErrorMessage } from "@/lib/api/client";
 import type { Category, Club } from "@/lib/api/types";
-
-const DEPARTMENTS = [
-  "CS", "EC", "EE", "ME", "CE", "CH", "MT", "PH", "MA", "IT",
-  "BT", "PI", "IC", "Architecture", "Other",
-];
+import { useMeta } from "@/lib/meta/meta-context";
 
 type Step = "name" | "dept" | "categories" | "clubs" | "done";
 
@@ -30,7 +26,9 @@ export default function OnboardPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isStudent = state.status === "authenticated" && !!state.user.programme;
+  const meta = useMeta();
+  // The department is read from the roll number when possible.
+  const needsDept = state.status === "authenticated" && !state.user.department;
   const name = nameDraft ?? (state.status === "authenticated" ? state.user.name ?? "" : "");
 
   useEffect(() => {
@@ -84,12 +82,9 @@ export default function OnboardPage() {
     try {
       await onboard({
         name: name.trim(),
-        ...(isStudent
-          ? {
-              interest_category_ids: [...selectedCategories],
-              club_ids_to_follow: [...selectedClubs],
-            }
-          : { department: dept }),
+        interest_category_ids: [...selectedCategories],
+        club_ids_to_follow: [...selectedClubs],
+        ...(needsDept ? { department: dept } : {}),
       });
       await refreshUser();
       router.replace("/events");
@@ -100,9 +95,9 @@ export default function OnboardPage() {
   }
 
   // step flow
-  const studentSteps: Step[] = ["name", "categories", "clubs"];
-  const staffSteps: Step[] = ["name", "dept"];
-  const steps = isStudent ? studentSteps : staffSteps;
+  const steps: Step[] = needsDept
+    ? ["name", "dept", "categories", "clubs"]
+    : ["name", "categories", "clubs"];
   const stepIndex = steps.indexOf(step);
   const progress = ((stepIndex + 1) / steps.length) * 100;
 
@@ -161,17 +156,17 @@ export default function OnboardPage() {
           </div>
         )}
 
-        {/* Step: Department (non-student) */}
+        {/* Step: Department, when it could not be read from the roll number */}
         {step === "dept" && (
           <div className="flex flex-col gap-4">
             <div>
               <h2 className="text-lg font-semibold text-text-primary">Your department</h2>
               <p className="mt-1 text-sm text-text-secondary">
-                This lets students in your dept find you and allows you to review their activity claims.
+                Shown on your profile and on your activity points report.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {DEPARTMENTS.map((d) => (
+              {Object.entries(meta?.departments ?? {}).map(([d, label]) => (
                 <button
                   key={d}
                   onClick={() => setDept(d)}
@@ -181,7 +176,7 @@ export default function OnboardPage() {
                       : "bg-surface-card text-text-primary border-divider hover:border-primary"
                   }`}
                 >
-                  {d}
+                  {label}
                 </button>
               ))}
             </div>

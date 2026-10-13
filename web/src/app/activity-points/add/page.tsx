@@ -90,7 +90,7 @@ export default function AddClaimPage() {
         proofUrl: form.proofUrl || undefined,
         semester: form.semester || undefined,
       });
-      toast("Claim submitted. Your FA will review it at year end.", "success");
+      toast("Activity added. It appears on your report for your faculty advisor.", "success");
       router.push("/activity-points");
     } catch (err) {
       toast(extractErrorMessage(err), "error");
@@ -109,7 +109,7 @@ export default function AddClaimPage() {
             &larr; Back
           </button>
           <h1 className="text-[22px] font-bold text-white">Add Activity</h1>
-          <p className="mt-1 text-sm text-white/50">Submit for FA review</p>
+          <p className="mt-1 text-sm text-white/50">Declare an activity with proof</p>
         </div>
       </div>
 
@@ -209,7 +209,7 @@ export default function AddClaimPage() {
 
           <div className="rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] p-4">
             <p className="text-xs text-text-secondary">
-              Claims are reviewed by your Faculty Advisor at year end. Approved claims are added to your confirmed total.
+              Self-declared activities count towards your estimate and are listed on your report, where your faculty advisor checks them against the proof you give.
             </p>
           </div>
 

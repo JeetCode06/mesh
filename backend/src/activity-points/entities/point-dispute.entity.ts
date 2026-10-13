@@ -11,6 +11,11 @@ import { User } from '../../users/entities/user.entity';
 import { Club } from '../../clubs/entities/club.entity';
 import { ActivityCategory } from './activity-point-rule.entity';
 
+/**
+ * PENDING: self-declared, or a club claim awaiting its lead. Counts towards
+ * the estimate and is listed on the student's report for their advisor.
+ * APPROVED: a club lead confirmed it. REJECTED: a club lead turned it down.
+ */
 export enum DisputeStatus {
   PENDING = 'PENDING',
   APPROVED = 'APPROVED',
@@ -29,12 +34,13 @@ export class PointDispute {
   @JoinColumn({ name: 'user_id' })
   student: User;
 
-  @Column({ nullable: true, type: 'varchar' })
-  faculty_advisor_id: string | null;
+  // The club lead who approved or rejected the claim. Null while pending.
+  @Column({ nullable: true, type: 'uuid' })
+  reviewed_by: string | null;
 
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
-  @JoinColumn({ name: 'faculty_advisor_id' })
-  faculty_advisor: User | null;
+  @JoinColumn({ name: 'reviewed_by' })
+  reviewer: User | null;
 
   @Column({ type: 'text' })
   activity_details: string;
@@ -53,10 +59,6 @@ export class PointDispute {
 
   @Column({ type: 'enum', enum: DisputeStatus, default: DisputeStatus.PENDING })
   status: DisputeStatus;
-
-  // FA can override the rule-based point value
-  @Column({ type: 'int', nullable: true })
-  override_points: number | null;
 
   @Column({ nullable: true, type: 'text' })
   reviewer_note: string | null;

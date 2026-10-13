@@ -14,13 +14,13 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { SuperAdminGuard } from '../common/guards/super-admin.guard';
+import { OperatorGuard } from '../operators/operator.guard';
 import { QueueMonitorService } from './queue-monitor.service';
 
 @ApiTags('Queue Monitor')
 @ApiBearerAuth()
-@Controller('admin/queues')
-@UseGuards(JwtAuthGuard, SuperAdminGuard)
+@Controller('operators/queues')
+@UseGuards(JwtAuthGuard, OperatorGuard)
 export class QueueMonitorController {
   constructor(private readonly queueMonitor: QueueMonitorService) {}
 

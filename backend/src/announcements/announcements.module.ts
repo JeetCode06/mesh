@@ -3,17 +3,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AnnouncementsService } from './announcements.service';
 import { AnnouncementsController } from './announcements.controller';
 import { Announcement } from './entities/announcement.entity';
-import { FacultyAdvisorModule } from '../faculty-advisor/faculty-advisor.module';
-import { UsersModule } from '../users/users.module';
-import { FirebaseModule } from '../firebase/firebase.module';
+import { ClubMembership } from '../clubs/entities/club-membership.entity';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Announcement]),
-    FacultyAdvisorModule,
-    UsersModule,
-    FirebaseModule,
-  ],
+  imports: [TypeOrmModule.forFeature([Announcement, ClubMembership])],
   controllers: [AnnouncementsController],
   providers: [AnnouncementsService],
 })

@@ -1,6 +1,3 @@
-import { FeatureFlagGuard } from '../common/guards/feature-flag.guard';
-import { RequiresFeature } from '../common/decorators/requires-feature.decorator';
-import { PlanFeature } from '../common/enums/plan-feature.enum';
 import {
   Body,
   Controller,
@@ -14,7 +11,6 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
-  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
@@ -40,8 +36,6 @@ import { UploadPhotoDto } from './dto/upload-photo.dto';
  * fileSize limit is enforced here at the interceptor level (10MB) as the
  * first line of defence; UploadService.uploadPhoto() also validates.
  */
-@UseGuards(FeatureFlagGuard)
-@RequiresFeature(PlanFeature.PHOTO_GALLERY)
 @Controller()
 export class PhotosController {
   constructor(
@@ -75,13 +69,7 @@ export class PhotosController {
     @Body() dto: UploadPhotoDto,
     @Req() req: Request,
   ) {
-    return this.photosService.uploadPhoto(
-      eventId,
-      file,
-      dto,
-      req.user!.id,
-      req.user!.role,
-    );
+    return this.photosService.uploadPhoto(eventId, file, dto, req.user!.id);
   }
 
   /**
@@ -104,18 +92,8 @@ export class PhotosController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    // add college-scope check to prevent cross-college gallery access
     const event = await this.eventRepo.findOne({ where: { id: eventId } });
     if (!event) throw new NotFoundException('Event not found');
-
-    const user = req.user as any;
-    if (
-      user.collegeId &&
-      event.college_id !== user.collegeId &&
-      user.role !== 'SUPERADMIN'
-    ) {
-      throw new ForbiddenException('Cannot access photos from other colleges');
-    }
 
     // Cap limit to prevent timeout attacks
     const parsedLimit = limit ? parseInt(limit, 10) : 50;
@@ -138,12 +116,7 @@ export class PhotosController {
     @Param('photoId', ParseUUIDPipe) photoId: string,
     @Req() req: Request,
   ) {
-    await this.photosService.deletePhoto(
-      eventId,
-      photoId,
-      req.user!.id,
-      req.user!.role,
-    );
+    await this.photosService.deletePhoto(eventId, photoId, req.user!.id);
     return { message: 'Photo deleted successfully' };
   }
 }

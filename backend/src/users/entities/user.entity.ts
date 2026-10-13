@@ -13,12 +13,13 @@ import { Registration } from '../../registrations/entities/registration.entity';
 import { ClubMembership } from '../../clubs/entities/club-membership.entity';
 import { College } from '../../colleges/entities/college.entity';
 
+/**
+ * Account type. Mesh has no administrator roles: authority comes from club
+ * membership roles, and instance operators are configured separately.
+ */
 export enum UserRole {
   STUDENT = 'STUDENT',
   GUEST = 'GUEST',
-  ADMIN = 'ADMIN',
-  FACULTY_ADVISOR = 'FACULTY_ADVISOR',
-  SUPERADMIN = 'SUPERADMIN', // cross-college platform operations
 }
 
 @Entity('users')

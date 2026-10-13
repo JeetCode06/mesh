@@ -6,7 +6,6 @@ import { Application } from './entities/application.entity';
 import { ClubMembership } from '../clubs/entities/club-membership.entity';
 import { UsersService } from '../users/users.service';
 import { FirebaseService } from '../firebase/firebase.service';
-import { PinoLogger } from 'nestjs-pino';
 
 describe('RecruitmentService', () => {
   let service: RecruitmentService;

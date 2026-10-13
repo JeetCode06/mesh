@@ -24,7 +24,6 @@ import { EventsModule } from './events/events.module';
 import { ClubsModule } from './clubs/clubs.module';
 import { RegistrationsModule } from './registrations/registrations.module';
 import { PaymentsModule } from './payments/payments.module';
-import { CollegesModule } from './colleges/colleges.module';
 import { CategoriesModule } from './categories/categories.module';
 import { TransactionsModule } from './transactions/transactions.module';
 import { ScanModule } from './scan/scan.module';
@@ -35,7 +34,6 @@ import { FeedbackModule } from './feedback/feedback.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { TeamsModule } from './teams/teams.module';
 import { CertificatesModule } from './certificates/certificates.module';
-import { AdminModule } from './admin/admin.module';
 import { SeedModule } from './seed/seed.module';
 import { WaitlistModule } from './waitlist/waitlist.module';
 import { HealthModule } from './health/health.module';
@@ -43,11 +41,8 @@ import { FirebaseModule } from './firebase/firebase.module';
 import { RawBodyMiddleware } from './common/middleware/raw-body.middleware';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { AppVersionMiddleware } from './common/middleware/app-version.middleware';
-import { FacultyAdvisorModule } from './faculty-advisor/faculty-advisor.module';
 import { ActivityPointsModule } from './activity-points/activity-points.module';
 import { AuditModule } from './audit/audit.module';
-import { PlatformModule } from './platform/platform.module';
-import { BillingModule } from './billing/billing.module';
 import { SystemConfigModule } from './system-config/system-config.module';
 import { RemindersModule } from './reminders/reminders.module';
 import { RecruitmentModule } from './recruitment/recruitment.module';
@@ -60,6 +55,7 @@ import { PollsModule } from './polls/polls.module';
 import { QueueMonitorModule } from './queue/queue-monitor.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
 import { CollegeConfigModule } from './college-config/college-config.module';
+import { OperatorsModule } from './operators/operators.module';
 
 const appModules: any[] = [
   ConfigModule.forRoot({ isGlobal: true }),
@@ -152,6 +148,7 @@ const appModules: any[] = [
     }),
   }),
   CollegeConfigModule,
+  OperatorsModule,
   FirebaseModule,
   UsersModule,
   AuthModule,
@@ -159,7 +156,6 @@ const appModules: any[] = [
   ClubsModule,
   RegistrationsModule,
   PaymentsModule,
-  CollegesModule,
   CategoriesModule,
   TransactionsModule,
   ScanModule,
@@ -170,15 +166,11 @@ const appModules: any[] = [
   AnnouncementsModule,
   TeamsModule,
   CertificatesModule,
-  AdminModule,
   WaitlistModule,
   HealthModule,
   RedisModule,
-  FacultyAdvisorModule,
   ActivityPointsModule,
   AuditModule,
-  PlatformModule,
-  BillingModule,
   SystemConfigModule,
   RemindersModule,
   RecruitmentModule,
@@ -206,22 +198,18 @@ export class AppModule implements NestModule {
       .apply(CorrelationIdMiddleware)
       .forRoutes({ path: '*path', method: RequestMethod.ALL });
 
-    // 0.3: app version enforcement — skip webhooks and admin routes
+    // App version enforcement — skip webhooks and operator routes
     consumer
       .apply(AppVersionMiddleware)
       .exclude(
         { path: 'payments/webhook', method: RequestMethod.POST },
-        { path: 'admin/billing/webhook', method: RequestMethod.POST },
-        { path: 'admin/(.*)', method: RequestMethod.ALL },
+        { path: 'operators/(.*)', method: RequestMethod.ALL },
       )
       .forRoutes({ path: '*path', method: RequestMethod.ALL });
 
     consumer
       .apply(RawBodyMiddleware)
-      .forRoutes(
-        { path: 'payments/webhook', method: RequestMethod.POST },
-        { path: 'admin/billing/webhook', method: RequestMethod.POST },
-      );
+      .forRoutes({ path: 'payments/webhook', method: RequestMethod.POST });
 
     consumer
       .apply(
@@ -231,10 +219,7 @@ export class AppModule implements NestModule {
           },
         }),
       )
-      .exclude(
-        { path: 'payments/webhook', method: RequestMethod.POST },
-        { path: 'admin/billing/webhook', method: RequestMethod.POST },
-      )
+      .exclude({ path: 'payments/webhook', method: RequestMethod.POST })
       .forRoutes({ path: '*path', method: RequestMethod.ALL });
   }
 }

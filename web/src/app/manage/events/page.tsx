@@ -40,7 +40,6 @@ export default function ManageEventsPage() {
 
   useEffect(() => {
     if (state.status !== "authenticated") return;
-    const isAdminLevel = state.user.role === "SUPERADMIN" || state.user.role === "ADMIN";
     Promise.all([
       getEvents({ limit: 50 }),
       getMyMemberships(),
@@ -48,7 +47,7 @@ export default function ManageEventsPage() {
       const leadMemberships = memberships.filter((m) => m.role === "lead" || m.role === "admin");
       const leadClubIds = new Set(leadMemberships.map((m) => m.club.id));
       setClubs(leadMemberships.map((m) => m.club));
-      setEvents(isAdminLevel ? evRes.data : evRes.data.filter((e) => leadClubIds.has(e.club_id)));
+      setEvents(evRes.data.filter((e) => leadClubIds.has(e.club_id)));
     }).catch(() => {})
       .finally(() => setLoading(false));
   }, [state]);

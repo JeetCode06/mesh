@@ -39,3 +39,16 @@ export async function confirmSemesterMembership(clubId: string, semester: string
   );
   return res.data.data;
 }
+
+/** Downloads the record to take to a faculty advisor (.docx). */
+export async function downloadPointsReport(): Promise<void> {
+  const res = await apiClient.get<Blob>("/activity-points/report", { responseType: "blob" });
+  const disposition = String(res.headers["content-disposition"] ?? "");
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? "activity-points.docx";
+  const url = URL.createObjectURL(res.data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}

@@ -23,7 +23,6 @@ import { CreateClubDto } from './dto/create-club.dto';
 import { AssignRoleDto } from './dto/assign-role.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
-import { UserRole } from '../users/entities/user.entity';
 
 @ApiTags('Clubs')
 @Controller('clubs')
@@ -34,24 +33,12 @@ export class ClubsController {
   // paginated
   @Get()
   @UseGuards(OptionalJwtAuthGuard)
-  findAll(
-    @Req() req: Request,
-    @Query('college_id') collegeIdParam?: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-  ) {
-    const user = req.user;
-    // non-SUPERADMIN users can only view their own college's clubs
-    const collegeId =
-      user?.role === UserRole.SUPERADMIN && collegeIdParam
-        ? collegeIdParam
-        : (user?.collegeId ?? undefined);
-
+  findAll(@Query('page') page?: string, @Query('limit') limit?: string) {
     // cap clubs list limit to prevent timeout attacks
     const parsedLimit = limit ? parseInt(limit, 10) : 20;
     const safeLimit = Math.min(Math.max(1, parsedLimit), 100);
 
-    return this.clubsService.findAll(collegeId, Number(page) || 1, safeLimit);
+    return this.clubsService.findAll(Number(page) || 1, safeLimit);
   }
 
   // ⚠️ MUST appear before @Get(':clubId')
@@ -77,22 +64,8 @@ export class ClubsController {
   // use :clubId instead of :id to prevent collision with event/:id routes
   @Get(':clubId')
   @UseGuards(OptionalJwtAuthGuard)
-  async findOne(
-    @Param('clubId', ParseUUIDPipe) clubId: string,
-    @Req() req: Request,
-  ) {
-    // scope by college to prevent cross-college data leakage
-    const club = await this.clubsService.findOne(clubId);
-    const user = req.user;
-    if (
-      club &&
-      user?.collegeId &&
-      club.college_id !== user.collegeId &&
-      user.role !== UserRole.SUPERADMIN
-    ) {
-      throw new ForbiddenException('Access denied');
-    }
-    return club;
+  async findOne(@Param('clubId', ParseUUIDPipe) clubId: string) {
+    return this.clubsService.findOne(clubId);
   }
 
   @Get(':clubId/members')
@@ -104,24 +77,9 @@ export class ClubsController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    // scope by college for member roster access
-    const club = await this.clubsService.findOne(clubId);
+    // Rosters are visible to members only.
     const user = req.user;
-    if (
-      club &&
-      user?.collegeId &&
-      club.college_id !== user.collegeId &&
-      user.role !== UserRole.SUPERADMIN
-    ) {
-      throw new ForbiddenException('Access denied');
-    }
-
-    // Require user to be club member or leader to view members list (no public roster)
-    if (
-      user &&
-      user.role !== UserRole.ADMIN &&
-      user.role !== UserRole.SUPERADMIN
-    ) {
+    if (user) {
       const membership = await this.clubsService.getMembershipForUser(
         clubId,
         user.id,
@@ -166,11 +124,7 @@ export class ClubsController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   create(@Body() dto: CreateClubDto, @Req() req: Request) {
-    return this.clubsService.create(
-      dto,
-      req.user!.id,
-      req.user!.collegeId as string,
-    );
+    return this.clubsService.create(dto, req.user!.id);
   }
 
   @Get(':clubId/member-confirmations')
@@ -292,7 +246,7 @@ export class ClubsController {
     @Body() dto: Partial<CreateClubDto>,
     @Req() req: Request,
   ) {
-    return this.clubsService.update(clubId, dto, req.user!.id, req.user!.role);
+    return this.clubsService.update(clubId, dto, req.user!.id);
   }
 
   // rate limit role assignments to prevent member takeover attacks
@@ -303,8 +257,8 @@ export class ClubsController {
   @ApiOperation({
     summary: 'Assign a role to a club member',
     description:
-      'Leads can assign member or volunteer. Only admins can assign lead or admin roles. ' +
-      'Leads cannot demote themselves.',
+      'Only leads can assign roles. A lead can make someone a co-lead and can ' +
+      'step down, but cannot demote another lead; a club always keeps one lead.',
   })
   assignRole(
     @Param('clubId', ParseUUIDPipe) clubId: string,
@@ -312,15 +266,7 @@ export class ClubsController {
     @Body() dto: AssignRoleDto,
     @Req() req: Request,
   ) {
-    // Pass collegeId for college-scoped role changes
-    return this.clubsService.assignRole(
-      clubId,
-      userId,
-      dto.role,
-      req.user!.id,
-      req.user!.role,
-      req.user!.collegeId as string | undefined,
-    );
+    return this.clubsService.assignRole(clubId, userId, dto.role, req.user!.id);
   }
 
   // rate limit unfollow operations to prevent spam
@@ -342,7 +288,7 @@ export class ClubsController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   remove(@Param('clubId', ParseUUIDPipe) clubId: string, @Req() req: Request) {
-    return this.clubsService.remove(clubId, req.user!.id, req.user!.role);
+    return this.clubsService.remove(clubId, req.user!.id);
   }
 
   // ── Semester membership confirmations ─────────────────────────────────────
@@ -377,7 +323,7 @@ export class ClubsController {
     summary: 'Confirm semester club membership',
     description:
       'Creates a PENDING point dispute for club_member or club_office_bearer ' +
-      'tagged with the given semester. FA bulk-approves these at year end.',
+      'tagged with the given semester. A club lead confirms or rejects it.',
   })
   confirmSemesterMembership(
     @Param('clubId', ParseUUIDPipe) clubId: string,

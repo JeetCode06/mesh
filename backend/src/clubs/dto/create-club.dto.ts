@@ -2,14 +2,13 @@ import {
   IsString,
   IsNotEmpty,
   IsOptional,
-  IsUUID,
   MaxLength,
   IsUrl,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateClubDto {
-  @ApiProperty({ example: 'μLearn NITC' })
+  @ApiProperty({ example: 'Robotics Club' })
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)
@@ -30,8 +29,4 @@ export class CreateClubDto {
   )
   @MaxLength(2000)
   logo_url?: string;
-
-  @ApiProperty({ example: 'uuid-of-college' })
-  @IsUUID()
-  college_id!: string;
 }

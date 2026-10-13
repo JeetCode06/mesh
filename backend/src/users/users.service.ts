@@ -5,17 +5,14 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User, UserRole } from './entities/user.entity';
+import { User } from './entities/user.entity';
 import { UserInterestCategory } from './entities/user-interest-category.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { Team } from '../teams/entities/team.entity';
 import { ClubFollow } from '../clubs/entities/club-follow.entity';
 import { OnboardDto } from './dto/onboard.dto';
+import { CollegeConfigService } from '../college-config/college-config.service';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
-import {
-  paginateRepository,
-  PaginatedResult,
-} from '../common/utils/pagination.util';
 
 @Injectable()
 export class UsersService {
@@ -34,47 +31,13 @@ export class UsersService {
 
     @InjectRepository(ClubFollow)
     private readonly clubFollowRepo: Repository<ClubFollow>,
+
+    private readonly collegeConfig: CollegeConfigService,
   ) {}
 
   async create(data: Partial<User>): Promise<User> {
     const user = this.userRepo.create(data);
     return this.userRepo.save(user);
-  }
-
-  // accept optional collegeId to scope results; department/batchYear/role for FA cohort filtering
-  // paginated
-  async findAll(
-    collegeId?: string,
-    page = 1,
-    limit = 20,
-    department?: string,
-    batchYear?: number,
-    role?: string,
-  ): Promise<PaginatedResult<User>> {
-    const where: any = {};
-    if (collegeId) where.college_id = collegeId;
-    if (department) where.department = department;
-    if (batchYear) where.batch_year = batchYear;
-    if (role) where.role = role;
-    return paginateRepository(
-      this.userRepo,
-      {
-        where,
-        select: [
-          'id',
-          'name',
-          'email',
-          'role',
-          'department',
-          'batch_year',
-          'roll_number',
-          'is_verified',
-          'created_at',
-        ] as any,
-      },
-      page,
-      limit,
-    );
   }
 
   // exclude sensitive metadata from user profile response
@@ -105,46 +68,46 @@ export class UsersService {
     const user = await this.userRepo.findOne({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
 
-    const isStudent = !!user.programme;
-
     const updates: Partial<User> = {
       name: dto.name.trim(),
       onboarding_completed: true,
     };
 
-    if (isStudent) {
-      // store interest categories
-      if (dto.interest_category_ids?.length) {
-        await this.interestRepo.delete({ user_id: userId });
-        const interests = dto.interest_category_ids.map((categoryId) =>
-          this.interestRepo.create({
-            user_id: userId,
-            category_id: categoryId,
-          }),
-        );
-        await this.interestRepo.save(interests);
+    // The department is read from the roll number when the college's
+    // pattern matches; otherwise the user picks one of the configured ones.
+    if (!user.department && dto.department) {
+      const code = dto.department.toUpperCase();
+      if (!(code in this.collegeConfig.config.departments)) {
+        throw new BadRequestException('Unknown department');
       }
-
-      // follow selected clubs
-      if (dto.club_ids_to_follow?.length) {
-        for (const clubId of dto.club_ids_to_follow) {
-          const exists = await this.clubFollowRepo.findOne({
-            where: { club_id: clubId, user_id: userId },
-          });
-          if (!exists) {
-            await this.clubFollowRepo.save(
-              this.clubFollowRepo.create({ club_id: clubId, user_id: userId }),
-            );
-          }
-        }
-      }
-    } else {
-      // non-student: set dept and promote to FA
-      if (dto.department) updates.department = dto.department;
-      updates.role = UserRole.FACULTY_ADVISOR;
+      updates.department = code;
     }
 
-    await this.userRepo.update(userId, updates as any);
+    if (dto.interest_category_ids?.length) {
+      await this.interestRepo.delete({ user_id: userId });
+      const interests = dto.interest_category_ids.map((categoryId) =>
+        this.interestRepo.create({
+          user_id: userId,
+          category_id: categoryId,
+        }),
+      );
+      await this.interestRepo.save(interests);
+    }
+
+    if (dto.club_ids_to_follow?.length) {
+      for (const clubId of dto.club_ids_to_follow) {
+        const exists = await this.clubFollowRepo.findOne({
+          where: { club_id: clubId, user_id: userId },
+        });
+        if (!exists) {
+          await this.clubFollowRepo.save(
+            this.clubFollowRepo.create({ club_id: clubId, user_id: userId }),
+          );
+        }
+      }
+    }
+
+    await this.userRepo.update(userId, updates);
     return { message: 'Onboarding complete' };
   }
 
@@ -190,6 +153,15 @@ export class UsersService {
     ALLOWED_FIELDS.forEach((field) => {
       if (field in data) sanitized[field] = data[field as keyof typeof data];
     });
+
+    // Departments come from the college config.
+    if (typeof sanitized.department === 'string') {
+      const code = sanitized.department.toUpperCase();
+      if (!(code in this.collegeConfig.config.departments)) {
+        throw new BadRequestException('Unknown department');
+      }
+      sanitized.department = code;
+    }
 
     // validate name length
     if (sanitized.name && typeof sanitized.name === 'string') {
@@ -292,39 +264,4 @@ export class UsersService {
   }
 
   // accept optional collegeId to scope cohort tokens
-  async findTokensByCohort(
-    department: string,
-    batchYear: number,
-    collegeId?: string,
-  ): Promise<string[]> {
-    const qb = this.userRepo
-      .createQueryBuilder('user')
-      .addSelect('user.fcm_token')
-      .where('user.department = :department', { department })
-      .andWhere('user.batch_year = :batchYear', { batchYear })
-      .andWhere('user.fcm_token IS NOT NULL');
-
-    if (collegeId) {
-      qb.andWhere('user.college_id = :collegeId', { collegeId });
-    }
-
-    const users = await qb.getMany();
-    return users.map((u) => u.fcm_token).filter((t): t is string => t !== null);
-  }
-
-  async findFaTokensForCohort(
-    department: string,
-    batchYear: number,
-  ): Promise<string[]> {
-    const users = await this.userRepo
-      .createQueryBuilder('user')
-      .addSelect('user.fcm_token')
-      .innerJoin('faculty_advisors', 'fa', 'fa.user_id = user.id')
-      .where('fa.department = :department', { department })
-      .andWhere('fa.batch_year = :batchYear', { batchYear })
-      .andWhere('user.fcm_token IS NOT NULL')
-      .getMany();
-
-    return users.map((u) => u.fcm_token).filter((t): t is string => t !== null);
-  }
 }

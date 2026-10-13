@@ -1,8 +1,3 @@
-// src/events/events.service.ts
-// v63 fixes: H18 (admin bypass create/update/remove), M27 (batch FCM followers),
-// M28 (falsy field mapping), M29 (getSavedEvents collegeId filter),
-// SUPERADMIN in getAttendees
-
 import {
   Injectable,
   NotFoundException,
@@ -28,7 +23,6 @@ import { ClubsService } from '../clubs/clubs.service';
 import { PaymentsService } from '../payments/payments.service';
 import { FirebaseService } from '../firebase/firebase.service';
 import { UsersService } from '../users/users.service';
-import { isAdminOrAbove } from '../common/utils/role-check.util';
 
 @Injectable()
 export class EventsService {
@@ -52,13 +46,7 @@ export class EventsService {
     private firebaseService: FirebaseService,
     private usersService: UsersService,
   ) {}
-
-  // added userRole param; admins/SUPERADMINs bypass LEAD check
-  async create(
-    dto: CreateEventDto,
-    userId: string,
-    userRole?: UserRole,
-  ): Promise<Event> {
+  async create(dto: CreateEventDto, userId: string): Promise<Event> {
     const startTime = new Date(dto.startTime);
     const endTime = new Date(dto.endTime);
     const now = new Date();
@@ -142,16 +130,7 @@ export class EventsService {
         }
       | undefined;
 
-    if (userRole && isAdminOrAbove(userRole)) {
-      // Admin/SUPERADMIN bypass — look up club directly
-      const club = await this.clubsService.findOne(dto.clubId);
-      clubCollege = {
-        id: club.id,
-        college_id: club.college_id,
-        name: club.name,
-        college: club.college,
-      };
-    } else {
+    {
       const membership = await this.membershipRepo.findOne({
         where: {
           user: { id: userId },
@@ -211,7 +190,7 @@ export class EventsService {
     return saved;
   }
 
-  async findAll(query: QueryEventsDto, scopeCollegeId?: string) {
+  async findAll(query: QueryEventsDto) {
     const { page = 1, limit = 20, category, club_id } = query;
 
     const qb = this.eventsRepo
@@ -220,11 +199,6 @@ export class EventsService {
       .leftJoinAndSelect('event.club', 'club')
       .where('event.status = :status', { status: EventStatus.PUBLISHED });
 
-    if (scopeCollegeId) {
-      qb.andWhere('event.college_id = :collegeId', {
-        collegeId: scopeCollegeId,
-      });
-    }
     if (club_id) qb.andWhere('club.id = :club_id', { club_id });
     if (category)
       qb.andWhere('category.name ILIKE :category', {
@@ -281,11 +255,7 @@ export class EventsService {
     };
   }
 
-  async findOne(
-    id: string,
-    userId?: string,
-    userRole?: UserRole,
-  ): Promise<Event> {
+  async findOne(id: string, userId?: string): Promise<Event> {
     const event = await this.eventsRepo.findOne({
       where: { id },
       relations: ['category', 'club'],
@@ -294,9 +264,7 @@ export class EventsService {
 
     // prevent non-authors from viewing DRAFT events
     if (event.status === EventStatus.DRAFT) {
-      const canViewDraft = userRole && isAdminOrAbove(userRole);
-
-      if (!canViewDraft && userId) {
+      if (userId) {
         // Check if user is a LEAD of the club (author)
         const membership = await this.membershipRepo.findOne({
           where: {
@@ -437,17 +405,14 @@ export class EventsService {
     });
     return count > 0;
   }
-
-  // added userRole param; admins/SUPERADMINs bypass LEAD check
   async update(
     id: string,
     dto: UpdateEventDto,
     userId: string,
-    userRole?: UserRole,
   ): Promise<Event> {
     const event = await this.findOne(id);
 
-    if (!userRole || !isAdminOrAbove(userRole)) {
+    {
       const membership = await this.membershipRepo.findOne({
         where: {
           user: { id: userId },
@@ -469,14 +434,10 @@ export class EventsService {
       }
     }
 
-    // prevent editing published events (except SUPERADMIN)
-    if (
-      event.status === EventStatus.PUBLISHED &&
-      (!userRole || !isAdminOrAbove(userRole))
-    ) {
-      throw new ForbiddenException(
-        'Published events cannot be edited. Create a new event or contact admin.',
-      );
+    // Editing a live event is handled by a dedicated flow that notifies
+    // registrants; plain updates apply to drafts only.
+    if (event.status === EventStatus.PUBLISHED) {
+      throw new ForbiddenException('Published events cannot be edited.');
     }
 
     // prevent invalid status transitions
@@ -592,16 +553,13 @@ export class EventsService {
 
     return saved;
   }
-
-  // added userRole param; admins/SUPERADMINs bypass LEAD check
   async remove(
     id: string,
     userId: string,
-    userRole?: UserRole,
   ): Promise<{ message: string; refunded: number }> {
     const event = await this.findOne(id);
 
-    if (!userRole || !isAdminOrAbove(userRole)) {
+    {
       const membership = await this.membershipRepo.findOne({
         where: {
           user: { id: userId },
@@ -648,53 +606,22 @@ export class EventsService {
   }
 
   // SUPERADMIN is permitted to fetch attendees
-  async getAttendees(
-    eventId: string,
-    requesterId: string,
-    requesterRole?: UserRole,
-  ) {
+  async getAttendees(eventId: string, requesterId: string) {
     const event = await this.eventsRepo.findOne({
       where: { id: eventId },
       relations: ['club', 'registrations', 'registrations.user'],
     });
     if (!event) throw new NotFoundException('Event not found');
 
-    const isAdmin = requesterRole ? isAdminOrAbove(requesterRole) : false;
-
-    if (!isAdmin) {
-      // Fallback: check from DB if role not passed
-      if (!requesterRole) {
-        const requester = await this.usersService.findOne(requesterId);
-        if (requester && isAdminOrAbove(requester.role)) {
-          // allow
-        } else {
-          const membership = await this.membershipRepo.findOne({
-            where: {
-              user: { id: requesterId },
-              club: { id: event.club.id },
-              role: MembershipRole.LEAD,
-            },
-          });
-          if (!membership) {
-            throw new ForbiddenException(
-              'Only the club lead or a college admin can view attendees',
-            );
-          }
-        }
-      } else {
-        const membership = await this.membershipRepo.findOne({
-          where: {
-            user: { id: requesterId },
-            club: { id: event.club.id },
-            role: MembershipRole.LEAD,
-          },
-        });
-        if (!membership) {
-          throw new ForbiddenException(
-            'Only the club lead or a college admin can view attendees',
-          );
-        }
-      }
+    const membership = await this.membershipRepo.findOne({
+      where: {
+        user: { id: requesterId },
+        club: { id: event.club.id },
+        role: MembershipRole.LEAD,
+      },
+    });
+    if (!membership) {
+      throw new ForbiddenException('Only the club lead can view attendees');
     }
 
     const attendees = event.registrations.filter(

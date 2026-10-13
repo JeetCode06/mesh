@@ -155,26 +155,6 @@ export class EmailService {
     );
   }
 
-  async sendTrialReminder(
-    to: string,
-    context: {
-      collegeName: string;
-      daysLeft: number;
-      upgradeUrl: string;
-    },
-  ): Promise<void> {
-    this.validateEmailAddress(to);
-    const subject =
-      context.daysLeft === 0
-        ? `⚠️ Your Mesh trial has expired — upgrade to keep access`
-        : `⏳ Your Mesh trial ends in ${context.daysLeft} day${context.daysLeft === 1 ? '' : 's'}`;
-
-    await this.send(to, subject, 'trial-reminder', {
-      ...context,
-      collegeName: this.escapeHtml(context.collegeName),
-    });
-  }
-
   async sendEventReminder(
     to: string,
     context: {

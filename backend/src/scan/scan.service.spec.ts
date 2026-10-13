@@ -8,10 +8,7 @@ import {
 
 import { ScanService } from './scan.service';
 import { Registration } from '../registrations/entities/registration.entity';
-import {
-  ClubMembership,
-  SCANNER_ROLES,
-} from '../clubs/entities/club-membership.entity';
+import { ClubMembership } from '../clubs/entities/club-membership.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
 import { RedisService } from '../redis/redis.service';
 import { GuestsService } from '../guests/guests.service';

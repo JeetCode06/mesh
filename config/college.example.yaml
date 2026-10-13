@@ -37,6 +37,17 @@ departments:
   EE: Electrical Engineering
   ME: Mechanical Engineering
 
+# Kinds of event students can browse by.
+event_categories:
+  - Technical
+  - Cultural
+  - Sports
+  - Workshop
+  - Talk
+  - Competition
+  - Social Service
+  - Other
+
 # Activity points. Remove this whole section if your college has none.
 activity_points:
   # Points a student needs to meet the requirement.
@@ -44,9 +55,23 @@ activity_points:
     institute: 20
     department: 20
     total: 80
+  # Optional. Heading of the report students print for their faculty advisor.
+  report_title: Activity Points Record
+  # Optional. The rule credited for every event a student is checked in at.
+  attendance_rule: event_attendance
+  # Optional. Credited when a club lead confirms a student's semester of
+  # membership, for ordinary members and for office bearers.
+  membership_rules:
+    member: club_member
+    office_bearer: club_office_bearer
   # What students can claim points for. activity_type is a stable identifier;
   # change labels freely, but do not rename activity types once in use.
   rules:
+    - activity_type: event_attendance
+      label: Attended a club event
+      category: INSTITUTE
+      points: 1
+      description: Checked in at an event organised through Mesh
     - activity_type: event_volunteer
       label: Student volunteer at event
       category: INSTITUTE        # INSTITUTE or DEPARTMENT
@@ -58,3 +83,8 @@ activity_points:
       points: 2
       max_points: 10             # optional cap across all claims of this type
       description: Active member of a recognised club
+    - activity_type: club_office_bearer
+      label: Club office bearer (per semester)
+      category: INSTITUTE
+      points: 3
+      description: Lead or core member of a recognised club

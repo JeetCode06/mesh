@@ -13,6 +13,12 @@ export async function getClubs(
   return res.data.data;
 }
 
+/** Starts a club. The caller becomes its first lead. */
+export async function createClub(data: { name: string; description?: string }): Promise<Club> {
+  const res = await apiClient.post<ApiEnvelope<Club>>("/clubs", data);
+  return res.data.data;
+}
+
 export async function getClub(clubId: string): Promise<ClubDetail> {
   const res = await apiClient.get<ApiEnvelope<ClubDetail>>(`/clubs/${clubId}`);
   return res.data.data;

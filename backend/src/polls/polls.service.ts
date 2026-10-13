@@ -46,15 +46,11 @@ export class PollsService {
     private readonly logger: PinoLogger,
   ) {}
 
-  async create(
-    dto: CreatePollDto,
-    userId: string,
-    userRole: UserRole,
-  ): Promise<Poll> {
+  async create(dto: CreatePollDto, userId: string): Promise<Poll> {
     const event = await this.eventRepo.findOne({ where: { id: dto.eventId } });
     if (!event) throw new NotFoundException('Event not found');
 
-    await this.assertClubLead(event.club_id, userId, userRole);
+    await this.assertClubLead(event.club_id, userId);
 
     const poll = this.pollRepo.create({
       event_id: dto.eventId,
@@ -67,18 +63,14 @@ export class PollsService {
     return this.pollRepo.save(poll);
   }
 
-  async activate(
-    pollId: string,
-    userId: string,
-    userRole: UserRole,
-  ): Promise<Poll> {
+  async activate(pollId: string, userId: string): Promise<Poll> {
     const poll = await this.findPollOrFail(pollId);
     const event = await this.eventRepo.findOne({
       where: { id: poll.event_id },
     });
     if (!event) throw new NotFoundException('Event not found');
 
-    await this.assertClubLead(event.club_id, userId, userRole);
+    await this.assertClubLead(event.club_id, userId);
 
     await this.pollRepo.update(
       { event_id: poll.event_id, is_active: true, id: Not(pollId) },
@@ -97,18 +89,14 @@ export class PollsService {
     return saved;
   }
 
-  async deactivate(
-    pollId: string,
-    userId: string,
-    userRole: UserRole,
-  ): Promise<Poll> {
+  async deactivate(pollId: string, userId: string): Promise<Poll> {
     const poll = await this.findPollOrFail(pollId);
     const event = await this.eventRepo.findOne({
       where: { id: poll.event_id },
     });
     if (!event) throw new NotFoundException('Event not found');
 
-    await this.assertClubLead(event.club_id, userId, userRole);
+    await this.assertClubLead(event.club_id, userId);
 
     poll.is_active = false;
     const saved = await this.pollRepo.save(poll);
@@ -190,15 +178,11 @@ export class PollsService {
     return this.buildResults(poll);
   }
 
-  async getPollsForEvent(
-    eventId: string,
-    userId: string,
-    userRole: UserRole,
-  ): Promise<Poll[]> {
+  async getPollsForEvent(eventId: string, userId: string): Promise<Poll[]> {
     const event = await this.eventRepo.findOne({ where: { id: eventId } });
     if (!event) throw new NotFoundException('Event not found');
 
-    await this.assertClubLead(event.club_id, userId, userRole);
+    await this.assertClubLead(event.club_id, userId);
 
     return this.pollRepo.find({
       where: { event_id: eventId },
@@ -253,13 +237,7 @@ export class PollsService {
     };
   }
 
-  private async assertClubLead(
-    clubId: string,
-    userId: string,
-    userRole: UserRole,
-  ): Promise<void> {
-    if (userRole === UserRole.ADMIN || userRole === UserRole.SUPERADMIN) return;
-
+  private async assertClubLead(clubId: string, userId: string): Promise<void> {
     const membership = await this.membershipRepo.findOne({
       where: { club_id: clubId, user_id: userId, role: MembershipRole.LEAD },
     });

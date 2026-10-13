@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -104,12 +105,41 @@ describe('WaitlistService', () => {
   });
 
   describe('getWaitlistForEvent', () => {
-    it('should get event waitlist', async () => {
-      mockWaitlistRepo.find.mockResolvedValue([{ id: 'wl-1' }]);
+    const leadLookup = (lead: unknown) => {
+      mockDataSource.getRepository = jest
+        .fn()
+        .mockReturnValue({ findOne: jest.fn().mockResolvedValue(lead) });
+    };
 
-      const result = await service.getWaitlistForEvent('event-1', 1, 50);
+    beforeEach(() => {
+      mockEventRepo.findOne.mockResolvedValue({
+        id: 'event-1',
+        club_id: 'club-1',
+      });
+    });
 
-      expect(Array.isArray(result) || result).toBeTruthy();
+    it('returns the waitlist to a lead of the organising club', async () => {
+      leadLookup({ id: 'm-1', role: 'lead' });
+      mockWaitlistRepo.findAndCount = jest
+        .fn()
+        .mockResolvedValue([[{ id: 'wl-1' }], 1]);
+
+      const result = await service.getWaitlistForEvent(
+        'event-1',
+        'lead-1',
+        1,
+        50,
+      );
+
+      expect(result).toBeTruthy();
+    });
+
+    it('refuses anyone who is not a lead of that club', async () => {
+      leadLookup(null);
+
+      await expect(
+        service.getWaitlistForEvent('event-1', 'someone', 1, 50),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 

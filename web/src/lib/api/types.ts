@@ -141,7 +141,6 @@ export interface PointDispute {
   claimed_activity_type: string;
   category: ActivityCategory;
   status: DisputeStatus;
-  override_points: number | null;
   reviewer_note: string | null;
   semester: string | null;
   club_id: string | null;
@@ -191,26 +190,4 @@ export interface MyPointsResult {
 export interface MembershipConfirmation {
   club: Club;
   role: string;
-}
-
-export interface FacultyAdvisor {
-  id: string;
-  user_id: string;
-  department: string;
-  batch_year: number;
-  user?: {
-    id: string;
-    name: string;
-    email: string;
-  };
-}
-
-export interface StudentWithPoints {
-  id: string;
-  name: string;
-  email: string;
-  department: string | null;
-  batch_year: number | null;
-  roll_number: string | null;
-  programme: string | null;
 }

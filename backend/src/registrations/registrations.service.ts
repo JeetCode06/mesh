@@ -5,7 +5,6 @@ import {
   ConflictException,
   ForbiddenException,
   Logger,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
@@ -23,14 +22,9 @@ import { EmailService } from '../email/email.service';
 import { RedisService } from '../redis/redis.service';
 import { RemindersService } from '../reminders/reminders.service';
 import {
-  paginateQueryBuilder,
   paginateRepository,
   PaginatedResult,
 } from '../common/utils/pagination.util';
-import {
-  ClubMembership,
-  MembershipRole,
-} from '../clubs/entities/club-membership.entity';
 
 const qrCacheKey = (hash: string): string => `qr:${hash}`;
 const qrCacheTtl = (eventEndTime: Date): number =>

@@ -7,6 +7,7 @@ import { Registration } from '../registrations/entities/registration.entity';
 import { Team } from '../teams/entities/team.entity';
 import { UserInterestCategory } from './entities/user-interest-category.entity';
 import { ClubFollow } from '../clubs/entities/club-follow.entity';
+import { CollegeConfigService } from '../college-config/college-config.service';
 
 /**
  * UsersService requires 5 repository tokens: User, Registration, Team,
@@ -38,6 +39,10 @@ describe('UsersController', () => {
           useValue: mockRepo(),
         },
         { provide: getRepositoryToken(ClubFollow), useValue: mockRepo() },
+        {
+          provide: CollegeConfigService,
+          useValue: { config: { departments: { CS: 'Computer Science' } } },
+        },
       ],
     }).compile();
 

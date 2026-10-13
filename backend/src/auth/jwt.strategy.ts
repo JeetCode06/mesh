@@ -11,7 +11,6 @@ interface JwtPayload {
   email: string;
   role: UserRole;
   college_id: string | null;
-  plan: string | null;
   tv?: number;
   twofa_pending?: boolean;
   twofa_verified?: boolean;
@@ -49,15 +48,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       );
     }
 
-    // validate token_version so POST /admin/revoke-all-tokens
-    // actually invalidates existing JWTs. Previously tv was in the payload
-    // interface but never checked, making revocation completely non-functional.
+    // A bumped token_version (password reset, operator revocation) signs the
+    // user out of every session.
     if (payload.tv !== undefined && payload.tv !== user.token_version) {
       throw new UnauthorizedException('Token has been revoked.');
     }
 
-    // enforce 2FA for ADMIN and SUPERADMIN roles once enrolled
-    if (user.role === UserRole.ADMIN || user.role === UserRole.SUPERADMIN) {
+    // Anyone enrolled in 2FA must have completed it for this session.
+    {
       const enrolled = await this.totpService.isTotpEnabled(user.id);
       if (enrolled && payload.twofa_verified !== true) {
         throw new UnauthorizedException(
@@ -71,7 +69,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       email: user.email,
       role: user.role,
       collegeId: payload.college_id ?? null,
-      plan: payload.plan ?? null,
       twofaVerified: payload.twofa_verified ?? false,
     };
   }

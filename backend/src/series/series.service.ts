@@ -84,24 +84,10 @@ export class SeriesService {
   async createSeries(
     dto: CreateSeriesDto,
     userId: string,
-    userRole?: UserRole,
   ): Promise<EventSeries> {
-    // 1. Assert lead membership (admins bypass the membership check)
+    // 1. Assert lead membership
     let membership: ClubMembership | null = null;
-    const isAdmin =
-      userRole === UserRole.ADMIN || userRole === UserRole.SUPERADMIN;
-
-    if (isAdmin) {
-      // Admins can create a series for any club — load membership for college_id only
-      membership = await this.membershipRepo.findOne({
-        where: { club: { id: dto.clubId } },
-        relations: ['club', 'club.college'],
-      });
-      if (!membership) {
-        // No members yet — load club directly for college_id
-        throw new BadRequestException('Club not found or has no members');
-      }
-    } else {
+    {
       membership = await this.membershipRepo.findOne({
         where: {
           user: { id: userId },
@@ -428,7 +414,6 @@ export class SeriesService {
   async triggerCertificates(
     seriesId: string,
     userId: string,
-    userRole: string,
   ): Promise<{
     series_id: string;
     total_sessions: number;
@@ -441,7 +426,7 @@ export class SeriesService {
     });
     if (!series) throw new NotFoundException('Series not found');
 
-    await this.assertSeriesLead(series.club_id, userId, userRole);
+    await this.assertSeriesLead(series.club_id, userId);
 
     if (!series.certificate_at_end) {
       throw new BadRequestException(
@@ -556,10 +541,7 @@ export class SeriesService {
   private async assertSeriesLead(
     clubId: string,
     userId: string,
-    userRole: string,
   ): Promise<void> {
-    if (userRole === UserRole.ADMIN || userRole === UserRole.SUPERADMIN) return;
-
     const membership = await this.membershipRepo.findOne({
       where: { club_id: clubId, user_id: userId, role: MembershipRole.LEAD },
     });

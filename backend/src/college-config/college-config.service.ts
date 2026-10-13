@@ -7,6 +7,7 @@ import { Repository } from 'typeorm';
 import { parse } from 'yaml';
 import { College } from '../colleges/entities/college.entity';
 import { ActivityPointRule } from '../activity-points/entities/activity-point-rule.entity';
+import { Category } from '../categories/entities/category.entity';
 import { CollegeConfig, collegeConfigSchema } from './college-config.schema';
 
 /** Thrown at boot when the college config file is missing or invalid. */
@@ -55,6 +56,8 @@ export class CollegeConfigService implements OnApplicationBootstrap {
     private readonly collegeRepo: Repository<College>,
     @InjectRepository(ActivityPointRule)
     private readonly ruleRepo: Repository<ActivityPointRule>,
+    @InjectRepository(Category)
+    private readonly categoryRepo: Repository<Category>,
   ) {
     const path = configService.get<string>('COLLEGE_CONFIG');
     if (!path) {
@@ -91,6 +94,7 @@ export class CollegeConfigService implements OnApplicationBootstrap {
   async onApplicationBootstrap(): Promise<void> {
     await this.syncCollege();
     await this.syncActivityPointRules();
+    await this.syncEventCategories();
   }
 
   private async syncCollege(): Promise<void> {
@@ -118,6 +122,36 @@ export class CollegeConfigService implements OnApplicationBootstrap {
       );
       this._collegeId = created.id;
       this.logger.log(`Created college "${c.name}"`);
+    }
+  }
+
+  /**
+   * Adds categories that are new and restores ones that were removed and
+   * listed again. Categories dropped from the file are soft-deleted; events
+   * that use them keep the reference.
+   */
+  private async syncEventCategories(): Promise<void> {
+    const wanted = this.config.event_categories;
+    const existing = await this.categoryRepo.find({ withDeleted: true });
+    const byName = new Map(existing.map((c) => [c.name.toLowerCase(), c]));
+
+    for (const name of wanted) {
+      const row = byName.get(name.toLowerCase());
+      if (!row) {
+        await this.categoryRepo.save(
+          this.categoryRepo.create({ name, college_id: this.collegeId }),
+        );
+      } else if (row.deleted_at || row.name !== name) {
+        await this.categoryRepo.update(row.id, { name, deleted_at: null });
+      }
+    }
+
+    const keep = new Set(wanted.map((n) => n.toLowerCase()));
+    const stale = existing.filter(
+      (c) => !keep.has(c.name.toLowerCase()) && !c.deleted_at,
+    );
+    if (stale.length) {
+      await this.categoryRepo.softDelete(stale.map((c) => c.id));
     }
   }
 

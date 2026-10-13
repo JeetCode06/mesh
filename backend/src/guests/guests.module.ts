@@ -7,7 +7,6 @@ import { Event } from '../events/entities/event.entity';
 import { ClubMembership } from '../clubs/entities/club-membership.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { EmailModule } from '../email/email.module';
-import { BillingModule } from '../billing/billing.module';
 
 @Module({
   imports: [
@@ -18,7 +17,6 @@ import { BillingModule } from '../billing/billing.module';
       Registration,
     ]),
     EmailModule,
-    BillingModule,
   ],
   controllers: [GuestsController],
   providers: [GuestsService],

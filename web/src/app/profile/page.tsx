@@ -10,17 +10,10 @@ import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
+import { SelectField } from "@/components/select-field";
 import type { MyPointsResult } from "@/lib/api/types";
 import type { Meta } from "@/lib/api/meta";
 import { departmentLabel, programmeLabel, useMeta } from "@/lib/meta/meta-context";
-
-const ROLE_LABELS: Record<string, string> = {
-  STUDENT: "Student",
-  FACULTY_ADVISOR: "Faculty Advisor",
-  ADMIN: "Admin",
-  SUPERADMIN: "Super Admin",
-  GUEST: "Guest",
-};
 
 function studentDeptLabel(meta: Meta | null, programme: string | null | undefined, department: string | null | undefined) {
   if (!department) return "-";
@@ -47,20 +40,13 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (state.status !== "authenticated") return;
-    const u = state.user;
-    if (u.role === "STUDENT") {
-      getMyPoints().then(setPoints).catch(() => null);
-    }
+    getMyPoints().then(setPoints).catch(() => null);
   }, [state]);
 
   if (state.status !== "authenticated") return null;
   const user = state.user;
-  const isStudent = user.role === "STUDENT";
-  const isFA = user.role === "FACULTY_ADVISOR";
-  const isAdmin = user.role === "ADMIN" || user.role === "SUPERADMIN";
 
   const initials = user.name.split(" ").map((w: string) => w[0]).slice(0, 2).join("").toUpperCase();
-  const roleLabel = ROLE_LABELS[user.role] ?? user.role;
 
   async function handleSave() {
     if (state.status !== "authenticated") return;
@@ -68,10 +54,8 @@ export default function ProfilePage() {
     try {
       await updateProfile(state.user.id, {
         name: form.name.trim() || undefined,
-        ...(isStudent ? {
-          department: form.department.trim() || undefined,
-          batch_year: form.batch_year ? Number(form.batch_year) : undefined,
-        } : {}),
+        department: form.department || undefined,
+        batch_year: form.batch_year ? Number(form.batch_year) : undefined,
       });
       await refreshUser();
       toast("Profile updated.", "success");
@@ -101,9 +85,6 @@ export default function ProfilePage() {
           )}
           <h1 className="mt-4 text-[22px] font-bold text-white">{user.name}</h1>
           <p className="mt-1 text-sm text-white/50">{user.email}</p>
-          <span className="mt-2 inline-block px-2.5 py-0.5 rounded-full bg-white/10 text-xs font-medium text-white/70">
-            {roleLabel}
-          </span>
         </div>
       </div>
 
@@ -124,12 +105,17 @@ export default function ProfilePage() {
           {editing ? (
             <div className="p-4 space-y-3">
               <TextField label="Full name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Your name" />
-              {isStudent && (
-                <>
-                  <TextField label="Department code" value={form.department} onChange={(e) => setForm((f) => ({ ...f, department: e.target.value }))} placeholder="e.g. CS, EC, ME" />
-                  <TextField label="Batch year" type="number" value={form.batch_year} onChange={(e) => setForm((f) => ({ ...f, batch_year: e.target.value }))} placeholder="e.g. 2022" />
-                </>
-              )}
+              <SelectField
+                label="Department"
+                value={form.department}
+                onChange={(e) => setForm((f) => ({ ...f, department: e.target.value }))}
+              >
+                <option value="">Select department</option>
+                {Object.entries(meta?.departments ?? {}).map(([code, name]) => (
+                  <option key={code} value={code}>{name}</option>
+                ))}
+              </SelectField>
+              <TextField label="Batch year" type="number" value={form.batch_year} onChange={(e) => setForm((f) => ({ ...f, batch_year: e.target.value }))} placeholder="e.g. 2022" />
               <div className="flex gap-3 pt-1">
                 <Button variant="outline" onClick={handleCancel} className="flex-1">Cancel</Button>
                 <Button loading={saving} onClick={handleSave} className="flex-1">Save</Button>
@@ -139,25 +125,17 @@ export default function ProfilePage() {
             <div className="divide-y divide-divider">
               <InfoRow label="Name" value={user.name} />
 
-              {isStudent && (
-                <>
-                  <InfoRow label="Roll no" value={user.roll_number ?? "-"} />
-                  <InfoRow label="Department" value={studentDeptLabel(meta, user.programme, user.department)} />
-                  <InfoRow label="Batch year" value={user.batch_year ? String(user.batch_year) : "-"} />
-                </>
-              )}
-
-              {isFA && (
-                <InfoRow label="Advises" value={departmentLabel(meta, user.department)} />
-              )}
+              <InfoRow label="Roll no" value={user.roll_number ?? "-"} />
+              <InfoRow label="Department" value={studentDeptLabel(meta, user.programme, user.department)} />
+              <InfoRow label="Batch year" value={user.batch_year ? String(user.batch_year) : "-"} />
 
               <InfoRow label="Verified" value={user.is_verified ? "Yes" : "No"} />
             </div>
           )}
         </div>
 
-        {/* Points card — students only */}
-        {isStudent && points && (
+        {/* Points card, for colleges that use activity points */}
+        {meta?.activity_points && points && (
           <Link href="/activity-points" className="block rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] overflow-hidden hover:opacity-90 transition">
             <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-divider">
               <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Activity Points</p>

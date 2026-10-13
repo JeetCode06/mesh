@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { SystemConfigController } from './system-config.controller';
 import { SystemConfigService } from './system-config.service';
+import { OperatorsService } from '../operators/operators.service';
 
 describe('SystemConfigController', () => {
   let controller: SystemConfigController;
@@ -15,7 +16,10 @@ describe('SystemConfigController', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [SystemConfigController],
-      providers: [{ provide: SystemConfigService, useValue: mockService }],
+      providers: [
+        { provide: SystemConfigService, useValue: mockService },
+        { provide: OperatorsService, useValue: { isOperator: () => true } },
+      ],
     }).compile();
 
     controller = module.get<SystemConfigController>(SystemConfigController);

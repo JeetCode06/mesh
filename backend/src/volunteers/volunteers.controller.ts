@@ -1,6 +1,3 @@
-import { FeatureFlagGuard } from '../common/guards/feature-flag.guard';
-import { RequiresFeature } from '../common/decorators/requires-feature.decorator';
-import { PlanFeature } from '../common/enums/plan-feature.enum';
 import {
   Controller,
   Post,
@@ -25,8 +22,7 @@ import type { Request as ExpressRequest } from 'express';
 
 @ApiTags('volunteers')
 @Controller()
-@UseGuards(JwtAuthGuard, FeatureFlagGuard)
-@RequiresFeature(PlanFeature.VOLUNTEER_SCHEDULING)
+@UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class VolunteersController {
   constructor(private readonly volunteersService: VolunteersService) {}
@@ -43,12 +39,7 @@ export class VolunteersController {
     @Body() dto: CreateStationDto,
     @Request() req: ExpressRequest,
   ) {
-    return this.volunteersService.createStation(
-      eventId,
-      dto,
-      req.user!.id,
-      req.user!.role,
-    );
+    return this.volunteersService.createStation(eventId, dto, req.user!.id);
   }
 
   @Get('events/:id/stations')
@@ -69,7 +60,6 @@ export class VolunteersController {
     return this.volunteersService.getStations(
       eventId,
       req.user!.id,
-      req.user!.role,
       Number(page) || 1,
       safeLimit,
     );
@@ -87,12 +77,7 @@ export class VolunteersController {
     @Body() dto: AssignVolunteerDto,
     @Request() req: ExpressRequest,
   ) {
-    return this.volunteersService.assignVolunteer(
-      stationId,
-      dto,
-      req.user!.id,
-      req.user!.role,
-    );
+    return this.volunteersService.assignVolunteer(stationId, dto, req.user!.id);
   }
 
   // rate limit assignment confirmation to prevent spam

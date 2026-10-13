@@ -91,7 +91,6 @@ export class GuestsController {
     return this.guestsService.findByEvent(
       eventId,
       req.user!.id,
-      req.user!.role,
       Number(page) || 1,
       safeLimit,
     );

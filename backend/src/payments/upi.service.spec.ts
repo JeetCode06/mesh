@@ -3,10 +3,7 @@ import { getRepositoryToken, getDataSourceToken } from '@nestjs/typeorm';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { UPIService } from './upi.service';
-import {
-  UPITransaction,
-  UPIPaymentStatus,
-} from './entities/upi-transaction.entity';
+import { UPITransaction } from './entities/upi-transaction.entity';
 import { RegistrationsService } from '../registrations/registrations.service';
 import { TransactionsService } from '../transactions/transactions.service';
 import { AuditService } from '../audit/audit.service';

@@ -59,10 +59,9 @@ export class VolunteersService {
     eventId: string,
     dto: CreateStationDto,
     userId: string,
-    userRole: UserRole,
   ): Promise<VolunteerStation> {
     const event = await this.findEventOrFail(eventId);
-    await this.assertClubLead(event.club_id, userId, userRole);
+    await this.assertClubLead(event.club_id, userId);
 
     const startTime = new Date(dto.startTime);
     const endTime = new Date(dto.endTime);
@@ -104,12 +103,11 @@ export class VolunteersService {
   async getStations(
     eventId: string,
     userId: string,
-    userRole: UserRole,
     page: number = 1,
     limit: number = 50,
   ) {
     const event = await this.findEventOrFail(eventId);
-    await this.assertClubLead(event.club_id, userId, userRole);
+    await this.assertClubLead(event.club_id, userId);
 
     const skip = (page - 1) * limit;
     const [stations, total] = await this.stationRepo.findAndCount({
@@ -156,12 +154,11 @@ export class VolunteersService {
     stationId: string,
     dto: AssignVolunteerDto,
     callerId: string,
-    callerRole: UserRole,
   ): Promise<VolunteerAssignment> {
     const station = await this.findStationOrFail(stationId);
     const event = await this.findEventOrFail(station.event_id);
 
-    await this.assertClubLead(event.club_id, callerId, callerRole);
+    await this.assertClubLead(event.club_id, callerId);
 
     // Validate target user has an eligible membership role in the club
     const targetMembership = await this.membershipRepo.findOne({
@@ -271,16 +268,10 @@ export class VolunteersService {
   }
 
   /**
-   * Asserts that userId is a LEAD of clubId, or that userRole is ADMIN/SUPERADMIN.
+   * Asserts that userId is a LEAD of clubId.
    * Mirrors the assertClubLead pattern from RecruitmentService.
    */
-  private async assertClubLead(
-    clubId: string,
-    userId: string,
-    userRole: UserRole,
-  ): Promise<void> {
-    if (userRole === UserRole.ADMIN || userRole === UserRole.SUPERADMIN) return;
-
+  private async assertClubLead(clubId: string, userId: string): Promise<void> {
     const membership = await this.membershipRepo.findOne({
       where: { club_id: clubId, user_id: userId, role: MembershipRole.LEAD },
     });

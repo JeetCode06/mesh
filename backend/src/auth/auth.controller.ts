@@ -1,5 +1,3 @@
-import { UserRole } from '../users/entities/user.entity';
-import { ForbiddenException } from '@nestjs/common';
 import {
   Body,
   Controller,
@@ -143,7 +141,7 @@ export class AuthController {
   }
 
   // ---------------------------------------------------------------------------
-  // S.9 — Admin TOTP 2FA
+  // Optional two-factor sign-in (TOTP), available to every account
   // ---------------------------------------------------------------------------
 
   /** Step 1 of enrollment: returns otpauth:// URI to scan + backup codes (shown once). */
@@ -153,7 +151,7 @@ export class AuthController {
   @Post('2fa/setup')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Generate TOTP secret and QR URI (Admin only — run once)',
+    summary: 'Generate a TOTP secret and QR URI to start enrolling in 2FA',
   })
   setup2fa(@Request() req: ExpressRequest): Promise<unknown> {
     return this.totpService.setupTotp(req.user!.id, req.user!.email);
@@ -190,7 +188,7 @@ export class AuthController {
   }
 
   /**
-   * Second leg of admin login — exchange the 5-min temp_token + TOTP code
+   * Second step of a 2FA sign-in — exchange the 5-min temp_token + TOTP code
    * for a full JWT pair with twofa_verified: true in the payload.
    */
   @UseGuards(TempTokenGuard)
@@ -198,7 +196,7 @@ export class AuthController {
   @Post('2fa/verify')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Complete admin login by submitting TOTP or backup code',
+    summary: 'Complete a 2FA sign-in with a TOTP or backup code',
   })
   verify2fa(
     @Request() req: ExpressRequest & { tempUser: TempTokenPayload },

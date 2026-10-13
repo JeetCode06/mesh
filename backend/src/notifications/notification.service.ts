@@ -41,7 +41,6 @@ export enum NotificationTemplate {
   CERTIFICATE_READY = 'certificate_ready',
 
   // Billing
-  TRIAL_REMINDER = 'trial_reminder',
   PAYMENT_FAILED = 'payment_failed',
 }
 
@@ -211,14 +210,6 @@ export class NotificationService {
             eventTitle: data.eventTitle as string,
             startTime: data.startTime as string,
             label: data.label as string,
-          });
-          break;
-
-        case NotificationTemplate.TRIAL_REMINDER:
-          await this.emailService.sendTrialReminder(data.email as string, {
-            collegeName: data.collegeName as string,
-            daysLeft: data.daysLeft as number,
-            upgradeUrl: data.upgradeUrl as string,
           });
           break;
 

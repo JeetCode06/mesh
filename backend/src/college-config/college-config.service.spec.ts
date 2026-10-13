@@ -56,6 +56,30 @@ describe('parseCollegeConfig', () => {
 `,
     ],
     [
+      'attendance rule that is not a rule',
+      minimal +
+        `activity_points:
+  minimums: { institute: 1, department: 1, total: 2 }
+  attendance_rule: missing
+  rules:
+    - { activity_type: a, label: A, category: INSTITUTE, points: 1 }
+`,
+    ],
+    [
+      'membership rule that is not a rule',
+      minimal +
+        `activity_points:
+  minimums: { institute: 1, department: 1, total: 2 }
+  membership_rules: { member: missing }
+  rules:
+    - { activity_type: a, label: A, category: INSTITUTE, points: 1 }
+`,
+    ],
+    [
+      'duplicate event categories',
+      minimal + 'event_categories: [Sports, sports]\n',
+    ],
+    [
       'unknown rule category',
       minimal +
         `activity_points:
