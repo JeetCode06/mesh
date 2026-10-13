@@ -1,0 +1,107 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  OneToMany,
+  ManyToOne,
+  JoinColumn,
+  CreateDateColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+import { Exclude } from 'class-transformer';
+import { Registration } from '../../registrations/entities/registration.entity';
+import { ClubMembership } from '../../clubs/entities/club-membership.entity';
+import { College } from '../../colleges/entities/college.entity';
+
+export enum UserRole {
+  STUDENT = 'STUDENT',
+  GUEST = 'GUEST',
+  ADMIN = 'ADMIN',
+  FACULTY_ADVISOR = 'FACULTY_ADVISOR',
+  SUPERADMIN = 'SUPERADMIN', // cross-college platform operations
+}
+
+@Entity('users')
+export class User {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column()
+  name: string;
+
+  @Column({ unique: true })
+  email: string;
+
+  @Column({ select: false })
+  @Exclude()
+  password: string;
+
+  @Column({ type: 'varchar', nullable: true, select: false })
+  refreshTokenHash: string | null;
+
+  @Column({ nullable: true })
+  college_id: string;
+
+  @Column({ nullable: true })
+  avatar_url: string;
+
+  // Device token stored by the Flutter app on login — used for push notifications
+  // select: false — never returned in API responses
+  @Column({ type: 'varchar', nullable: true, select: false })
+  fcm_token: string | null;
+
+  // 4.1 — cohort fields for Faculty Advisor routing and cohort broadcasts
+  @Column({ nullable: true, type: 'varchar' })
+  department: string | null;
+
+  @Column({ nullable: true, type: 'int' })
+  batch_year: number | null;
+
+  @Column({ nullable: true, type: 'varchar' })
+  roll_number: string | null;
+
+  // Programme code parsed from institutional email (e.g. B=BTech, M=MTech, P=PhD).
+  // Null for colleges that don't embed programme in email / for non-students.
+  @Column({ nullable: true, type: 'char', length: 1 })
+  programme: string | null;
+
+  @ManyToOne(() => College, (college) => college.students, { nullable: true })
+  @JoinColumn({ name: 'college_id' })
+  college: College;
+
+  @Column({ type: 'enum', enum: UserRole, default: UserRole.GUEST })
+  role: UserRole;
+
+  @Column({ default: false })
+  is_verified: boolean;
+
+  @Column({ default: false })
+  onboarding_completed: boolean;
+
+  // account lockout after repeated failed login attempts
+  @Column({ type: 'int', default: 0 })
+  failed_login_attempts: number;
+
+  @Column({ type: 'timestamp', nullable: true })
+  locked_until: Date | null;
+
+  // token version for immediate session revocation.
+  // Incremented by POST /admin/revoke-all-tokens/:userId.
+  // Embedded in every JWT payload — JwtStrategy rejects tokens whose
+  // tokenVersion < the current DB value, invalidating all previously
+  // issued tokens without changing JWT_SECRET.
+  @Column({ type: 'int', default: 0 })
+  token_version: number;
+
+  @OneToMany(() => Registration, (registration) => registration.user)
+  registrations: Registration[];
+
+  @OneToMany(() => ClubMembership, (membership) => membership.user)
+  memberships: ClubMembership[];
+
+  @CreateDateColumn()
+  created_at: Date;
+
+  @UpdateDateColumn()
+  updated_at: Date;
+}

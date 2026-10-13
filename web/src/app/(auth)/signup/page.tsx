@@ -1,0 +1,100 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/auth/auth-context";
+import { TextField } from "@/components/text-field";
+import { Button } from "@/components/button";
+
+export default function SignUpPage() {
+  const { state, signUp } = useAuth();
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [rollNumber, setRollNumber] = useState("");
+
+  useEffect(() => {
+    if (state.status === "authenticated") router.replace("/dashboard");
+  }, [state.status, router]);
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    void signUp({ name, email, password, rollNumber: rollNumber || undefined });
+  }
+
+  const loading = state.status === "loading";
+
+  return (
+    <main className="flex flex-1 items-center justify-center px-5 py-12">
+      <div className="w-full max-w-sm">
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-text-primary">
+          Create your account
+        </h1>
+        <p className="mt-1.5 text-sm text-text-secondary">
+          Use your college email to sign up.
+        </p>
+
+        <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-4">
+          <TextField
+            id="name"
+            label="Full name"
+            autoComplete="name"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <TextField
+            id="email"
+            label="College email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <div>
+            <TextField
+              id="password"
+              label="Password"
+              type="password"
+              autoComplete="new-password"
+              minLength={12}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <p className="mt-1.5 text-xs text-text-secondary">
+              At least 12 characters, with 2 of: uppercase, lowercase, digit, special character.
+            </p>
+          </div>
+          <TextField
+            id="rollNumber"
+            label="Roll number (optional)"
+            autoComplete="off"
+            value={rollNumber}
+            onChange={(e) => setRollNumber(e.target.value)}
+          />
+
+          {state.status === "error" && (
+            <p className="text-sm text-red-600" role="alert">
+              {state.message}
+            </p>
+          )}
+
+          <Button type="submit" loading={loading} className="mt-2">
+            Sign up
+          </Button>
+        </form>
+
+        <p className="mt-6 text-center text-sm text-text-secondary">
+          Already have an account?{" "}
+          <Link href="/login" className="font-medium text-primary">
+            Log in
+          </Link>
+        </p>
+      </div>
+    </main>
+  );
+}

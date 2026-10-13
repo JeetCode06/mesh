@@ -1,0 +1,37 @@
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsString,
+  MinLength,
+  MaxLength,
+  IsOptional,
+} from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+
+export class SignUpDto {
+  @ApiProperty({ example: 'Riya Sharma' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  name: string;
+
+  // No hardcoded single-domain regex here: the platform is multi-tenant, so the
+  // email domain is validated at runtime in auth.service.ts against the
+  // colleges.domain_suffix table (students from any registered college can sign up).
+  @ApiProperty({ example: 'student@yourcollege.edu' })
+  @IsEmail()
+  @MaxLength(254) // limit email length per RFC 5321
+  email: string;
+
+  @ApiProperty({ example: 'secret123', minLength: 8 })
+  @IsString()
+  @MinLength(8)
+  @MaxLength(72) // bcrypt silently truncates at 72 bytes
+  password: string;
+
+  @ApiProperty({ example: 'B210123CS', required: false })
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  roll_number?: string;
+}

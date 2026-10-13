@@ -1,0 +1,64 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  CreateDateColumn,
+  Unique,
+  JoinColumn,
+} from 'typeorm';
+import { User } from '../../users/entities/user.entity';
+import { Event } from '../../events/entities/event.entity';
+import { RegistrationStatus } from '../../common/enums/registration-status.enum';
+
+@Entity('registrations')
+@Unique(['user', 'event'])
+export class Registration {
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  @ManyToOne(() => User, (user) => user.registrations, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'user_id' })
+  user!: User;
+
+  @Column()
+  user_id!: string;
+
+  @ManyToOne(() => Event, (event) => event.registrations, {
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'event_id' })
+  event!: Event;
+
+  @Column()
+  event_id!: string;
+
+  // typed as RegistrationStatus enum instead of plain string
+  @Column({ type: 'varchar', default: RegistrationStatus.PENDING })
+  status!: RegistrationStatus;
+
+  @Column({ nullable: true })
+  qr_code_hash!: string;
+
+  // random salt to make QR hash non-deterministic
+  @Column({ nullable: true, unique: true })
+  qr_salt?: string;
+
+  @Column({ nullable: true })
+  razorpay_order_id!: string;
+
+  @Column({ type: 'uuid', nullable: true })
+  team_id!: string | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  checked_in_at!: Date;
+
+  @Column({ default: 'FREE' })
+  payment_method!: string; // values: FREE, RAZORPAY
+
+  @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true })
+  price_at_registration?: number; // Price locked at registration time
+
+  @CreateDateColumn()
+  registered_at!: Date;
+}

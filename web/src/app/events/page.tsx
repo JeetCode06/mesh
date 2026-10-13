@@ -1,0 +1,157 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/auth/auth-context";
+import { getEvents, type EventsQuery } from "@/lib/api/events";
+import { getFollowedClubs } from "@/lib/api/clubs";
+import { EventCard } from "@/components/event-card";
+import type { Event } from "@/lib/api/types";
+
+const TIMEFRAMES = [
+  { label: "All", value: undefined },
+  { label: "Today", value: "today" },
+  { label: "This week", value: "this_week" },
+  { label: "This month", value: "this_month" },
+  { label: "Upcoming", value: "upcoming" },
+] as const;
+
+type Timeframe = EventsQuery["timeframe"];
+
+export default function EventsPage() {
+  const { state } = useAuth();
+  const router = useRouter();
+  const [events, setEvents] = useState<Event[]>([]);
+  const [followedClubIds, setFollowedClubIds] = useState<Set<string>>(new Set());
+  const [loading, setLoading] = useState(true);
+  const [timeframe, setTimeframe] = useState<Timeframe>(undefined);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    if (state.status === "unauthenticated") router.replace("/login");
+  }, [state.status, router]);
+
+  useEffect(() => {
+    if (state.status !== "authenticated") return;
+    getFollowedClubs()
+      .then((clubs) => setFollowedClubIds(new Set(clubs.map((c) => c.id))))
+      .catch(() => {});
+  }, [state.status]);
+
+  useEffect(() => {
+    if (state.status !== "authenticated") return;
+    setLoading(true);
+    setSearch("");
+    getEvents({ timeframe, limit: 50 })
+      .then((result) => setEvents(result.data))
+      .catch(() => setEvents([]))
+      .finally(() => setLoading(false));
+  }, [state.status, timeframe]);
+
+  const filtered = useMemo(() => {
+    if (!search.trim()) return events;
+    const q = search.toLowerCase();
+    return events.filter(
+      (e) =>
+        e.title.toLowerCase().includes(q) ||
+        e.club.name.toLowerCase().includes(q) ||
+        e.venue?.toLowerCase().includes(q),
+    );
+  }, [events, search]);
+
+  const forYou = useMemo(
+    () => filtered.filter((e) => followedClubIds.has(e.club_id)),
+    [filtered, followedClubIds],
+  );
+
+  const allOthers = filtered;
+
+  return (
+    <main className="flex-1">
+      {/* Page header */}
+      <div className="bg-navy px-5 pt-7 pb-5">
+        <div className="mx-auto max-w-2xl">
+          <h1 className="text-[26px] font-bold text-white leading-tight tracking-tight">Events</h1>
+          <p className="mt-1 text-sm text-white/50">What&apos;s happening on campus</p>
+
+          {/* Timeframe filter */}
+          <div className="mt-5 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+            {TIMEFRAMES.map(({ label, value }) => (
+              <button
+                key={label}
+                onClick={() => setTimeframe(value)}
+                className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition ${
+                  timeframe === value
+                    ? "bg-primary text-white"
+                    : "bg-white/10 text-white/70 hover:bg-white/20"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Search bar */}
+      <div className="bg-surface-card border-b border-divider px-5 py-3">
+        <div className="mx-auto max-w-2xl">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search events, clubs, venues..."
+            className="w-full h-10 rounded-xl bg-surface-base border border-divider px-4 text-sm text-text-primary placeholder:text-text-secondary outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition"
+          />
+        </div>
+      </div>
+
+      {/* Event list */}
+      <div className="mx-auto max-w-2xl px-5 py-6">
+        {loading ? (
+          <div className="flex flex-col gap-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="rounded-2xl bg-surface-card h-64 animate-pulse" />
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-center">
+            <p className="text-lg font-semibold text-text-primary">
+              {search ? "No results" : "No events found"}
+            </p>
+            <p className="mt-1 text-sm text-text-secondary">
+              {search ? `Nothing matches "${search}".` : "Try a different timeframe filter."}
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-6">
+            {forYou.length > 0 && (
+              <section>
+                <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-3">
+                  For you
+                </p>
+                <div className="flex flex-col gap-4">
+                  {forYou.map((event) => (
+                    <EventCard key={event.id} event={event} />
+                  ))}
+                </div>
+              </section>
+            )}
+            <section>
+              {forYou.length > 0 && (
+                <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-3">
+                  All events
+                </p>
+              )}
+              <div className="flex flex-col gap-4">
+                {allOthers.map((event) => (
+                  <EventCard key={event.id} event={event} />
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

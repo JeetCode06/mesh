@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Ticket Confirmed</title>
+</head>
+<body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+  <div style="background: linear-gradient(135deg, #11998e, #38ef7d); padding: 30px; border-radius: 12px; text-align: center;">
+    <h1 style="color: white; margin: 0;">Ticket Confirmed ✅</h1>
+  </div>
+  <div style="padding: 30px 0;">
+    <h2>Hey {{name}}!</h2>
+    <p>Your ticket for <strong>{{eventTitle}}</strong> is confirmed.</p>
+    {{#if eventDate}}
+    <p>📅 <strong>Date:</strong> {{eventDate}}</p>
+    {{/if}}
+    {{#if eventVenue}}
+    <p>📍 <strong>Venue:</strong> {{eventVenue}}</p>
+    {{/if}}
+    {{#if qrCodeUrl}}
+    <div style="text-align: center; margin: 30px 0;">
+      <p>Show this QR code at the venue entrance:</p>
+      <img src="{{qrCodeUrl}}" alt="QR Code" style="width: 200px; height: 200px; border: 4px solid #11998e; border-radius: 12px;"/>
+    </div>
+    {{/if}}
+    <p style="color: #888;">You can also find your ticket in the app under <strong>My Tickets</strong>.</p>
+  </div>
+</body>
+</html>

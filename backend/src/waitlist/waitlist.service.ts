@@ -1,0 +1,167 @@
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
+import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
+import { Repository, DataSource } from 'typeorm';
+import { Waitlist } from '../registrations/entities/waitlist.entity';
+import { Registration } from '../registrations/entities/registration.entity';
+import { Event } from '../events/entities/event.entity';
+import { RegistrationStatus } from '../common/enums/registration-status.enum';
+
+@Injectable()
+export class WaitlistService {
+  constructor(
+    @InjectRepository(Waitlist)
+    private waitlistRepo: Repository<Waitlist>,
+
+    @InjectRepository(Registration)
+    private registrationRepo: Repository<Registration>,
+
+    @InjectRepository(Event)
+    private eventRepo: Repository<Event>,
+
+    // inject DataSource for transactions
+    @InjectDataSource()
+    private dataSource: DataSource,
+  ) {}
+
+  async join(eventId: string, userId: string): Promise<Waitlist> {
+    const event = await this.eventRepo.findOne({ where: { id: eventId } });
+    if (!event) throw new NotFoundException('Event not found');
+
+    if (event.capacity === 0) {
+      throw new BadRequestException(
+        'This event has no capacity limit — register directly',
+      );
+    }
+
+    const existingReg = await this.registrationRepo.findOne({
+      where: { event_id: eventId, user_id: userId },
+    });
+    if (existingReg) {
+      throw new ConflictException('You are already registered for this event');
+    }
+
+    const existingEntry = await this.waitlistRepo.findOne({
+      where: { event_id: eventId, user_id: userId },
+    });
+    if (existingEntry) {
+      throw new ConflictException(
+        'You are already on the waitlist for this event',
+      );
+    }
+
+    const confirmedCount = await this.registrationRepo.count({
+      where: { event_id: eventId, status: RegistrationStatus.CONFIRMED },
+    });
+    if (confirmedCount < event.capacity) {
+      throw new BadRequestException(
+        'Event still has available spots — register directly instead',
+      );
+    }
+
+    const lastInLine = await this.waitlistRepo.findOne({
+      where: { event_id: eventId },
+      order: { position: 'DESC' },
+    });
+    const position = lastInLine ? lastInLine.position + 1 : 1;
+
+    const entry = this.waitlistRepo.create({
+      event_id: eventId,
+      user_id: userId,
+      position,
+    });
+
+    return this.waitlistRepo.save(entry);
+  }
+
+  // wrap remove + position re-sequencing in a transaction
+  async leave(id: string, userId: string): Promise<{ message: string }> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const waitlistRepo = queryRunner.manager.getRepository(Waitlist);
+
+      const entry = await waitlistRepo.findOne({ where: { id } });
+      if (!entry) throw new NotFoundException('Waitlist entry not found');
+      if (entry.user_id !== userId) {
+        throw new ForbiddenException(
+          'You cannot remove someone else from the waitlist',
+        );
+      }
+
+      const removedPosition = entry.position;
+      const eventId = entry.event_id;
+
+      await waitlistRepo.remove(entry);
+
+      // Shift everyone behind the removed entry up by one position
+      await waitlistRepo
+        .createQueryBuilder()
+        .update(Waitlist)
+        .set({ position: () => 'position - 1' })
+        .where('event_id = :eventId AND position > :removedPosition', {
+          eventId,
+          removedPosition,
+        })
+        .execute();
+
+      await queryRunner.commitTransaction();
+      return { message: 'You have been removed from the waitlist' };
+    } catch (err: unknown) {
+      await queryRunner.rollbackTransaction();
+      throw err;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  async getMyPosition(
+    eventId: string,
+    userId: string,
+  ): Promise<{ position: number; total_ahead: number; event_title: string }> {
+    const event = await this.eventRepo.findOne({ where: { id: eventId } });
+    if (!event) throw new NotFoundException('Event not found');
+
+    const entry = await this.waitlistRepo.findOne({
+      where: { event_id: eventId, user_id: userId },
+    });
+    if (!entry) {
+      throw new NotFoundException('You are not on the waitlist for this event');
+    }
+
+    return {
+      position: entry.position,
+      total_ahead: entry.position - 1,
+      event_title: event.title,
+    };
+  }
+
+  async getWaitlistForEvent(
+    eventId: string,
+    page: number = 1,
+    limit: number = 50,
+  ) {
+    const skip = (page - 1) * limit;
+    const [data, total] = await this.waitlistRepo.findAndCount({
+      where: { event_id: eventId },
+      relations: ['user'],
+      order: { position: 'ASC' },
+      skip,
+      take: limit,
+    });
+
+    return {
+      data,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+}

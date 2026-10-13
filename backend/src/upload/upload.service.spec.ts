@@ -1,0 +1,83 @@
+jest.mock('file-type', () => ({
+  fileTypeFromBuffer: jest
+    .fn()
+    .mockResolvedValue({ mime: 'image/jpeg', ext: 'jpg' }),
+}));
+
+jest.mock('@aws-sdk/client-s3', () => ({
+  S3Client: jest.fn().mockImplementation(() => ({
+    send: jest.fn().mockResolvedValue({
+      Location: 'https://bucket.s3.amazonaws.com/test.jpg',
+    }),
+  })),
+  PutObjectCommand: jest.fn(),
+  DeleteObjectCommand: jest.fn(),
+  GetObjectCommand: jest.fn(),
+}));
+
+jest.mock('@aws-sdk/s3-request-presigner', () => ({
+  getSignedUrl: jest.fn().mockResolvedValue('https://signed-url.example.com'),
+}));
+
+import { Test, TestingModule } from '@nestjs/testing';
+import { UploadService } from './upload.service';
+import { ConfigService } from '@nestjs/config';
+
+describe('UploadService', () => {
+  let service: UploadService;
+  let mockConfigService: any;
+
+  beforeEach(async () => {
+    mockConfigService = {
+      get: jest.fn().mockReturnValue('bucket-name'),
+      getOrThrow: jest.fn().mockReturnValue('bucket-name'),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        UploadService,
+        {
+          provide: ConfigService,
+          useValue: mockConfigService,
+        },
+      ],
+    }).compile();
+
+    service = module.get<UploadService>(UploadService);
+  });
+
+  describe('uploadFile', () => {
+    it('should upload file', async () => {
+      const buffer = Buffer.from('test');
+      const originalName = 'test.jpg';
+      const mimeType = 'image/jpeg';
+
+      const result = await service.uploadFile(buffer, originalName, mimeType);
+
+      expect(result).toBeDefined();
+    });
+  });
+
+  describe('uploadPhoto', () => {
+    it('should upload photo', async () => {
+      const buffer = Buffer.from('test');
+      const originalName = 'photo.jpg';
+      const mimeType = 'image/jpeg';
+
+      const result = await service.uploadPhoto(buffer, originalName, mimeType);
+
+      expect(result).toBeDefined();
+    });
+  });
+
+  describe('uploadPdf', () => {
+    it('should upload PDF', async () => {
+      const buffer = Buffer.from('test');
+      const fileName = 'document.pdf';
+
+      const result = await service.uploadPdf(buffer, fileName);
+
+      expect(result).toBeDefined();
+    });
+  });
+});

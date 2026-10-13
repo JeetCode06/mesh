@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+:root {
+  --color-primary: #FFA600;
+  --color-surface-base: #F8F9FF;
+  --color-surface-card: #FFFFFF;
+  --color-text-primary: #0B1C30;
+  --color-text-secondary: rgba(11, 28, 48, 0.6);
+  --color-text-on-primary: #FFFFFF;
+  --color-divider: rgba(11, 28, 48, 0.06);
+  --color-navy: #0B1C30;
+}
+
+@theme inline {
+  --color-primary: var(--color-primary);
+  --color-surface-base: var(--color-surface-base);
+  --color-surface-card: var(--color-surface-card);
+  --color-text-primary: var(--color-text-primary);
+  --color-text-secondary: var(--color-text-secondary);
+  --color-text-on-primary: var(--color-text-on-primary);
+  --color-divider: var(--color-divider);
+  --color-navy: var(--color-navy);
+  --font-sans: var(--font-inter);
+}
+
+body {
+  background: var(--color-surface-base);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}

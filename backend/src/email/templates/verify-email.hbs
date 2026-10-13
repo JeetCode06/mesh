@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verify your Mesh email</title>
+  <style>
+    body { margin: 0; padding: 0; background: #f1f5f9; font-family: Arial, sans-serif; }
+    .wrapper { max-width: 480px; margin: 40px auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .header { background: #0f172a; padding: 32px 40px; text-align: center; }
+    .header h1 { margin: 0; color: #a5b4fc; font-size: 22px; letter-spacing: 1px; }
+    .body { padding: 40px; }
+    .body p { color: #475569; font-size: 15px; line-height: 1.6; margin: 0 0 16px; }
+    .otp-box { background: #f8fafc; border: 2px dashed #6366f1; border-radius: 10px; text-align: center; padding: 24px; margin: 28px 0; }
+    .otp-box span { font-size: 42px; font-weight: bold; letter-spacing: 10px; color: #1e1b4b; font-family: monospace; }
+    .expiry { font-size: 13px; color: #94a3b8; margin-top: 8px; }
+    .footer { background: #f8fafc; padding: 20px 40px; text-align: center; }
+    .footer p { color: #94a3b8; font-size: 12px; margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <h1>MESH</h1>
+    </div>
+    <div class="body">
+      <p>Hi <strong>{{name}}</strong>,</p>
+      <p>Enter this OTP in the app to verify your email address and activate your account:</p>
+      <div class="otp-box">
+        <span>{{otp}}</span>
+        <p class="expiry">Expires in 15 minutes</p>
+      </div>
+      <p>If you didn't create a Mesh account, you can safely ignore this email.</p>
+    </div>
+    <div class="footer">
+      <p>© Mesh · This is an automated message, please do not reply.</p>
+    </div>
+  </div>
+</body>
+</html>
