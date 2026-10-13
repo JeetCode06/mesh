@@ -9,9 +9,12 @@ import { checkInRegistration, scanTicket } from "@/lib/api/scan";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { QrScanner } from "@/components/qr-scanner";
+import { PollsTab } from "@/components/console/polls-tab";
+import { VolunteersTab } from "@/components/console/volunteers-tab";
+import { FeedbackTab } from "@/components/console/feedback-tab";
 import type { Event, FormQuestion, OrganiserRegistration, RegistrationStatus } from "@/lib/api/types";
 
-type Tab = "overview" | "registrants" | "check-in";
+type Tab = "overview" | "registrants" | "check-in" | "volunteers" | "polls" | "feedback";
 
 const STATUS: Partial<Record<RegistrationStatus, { label: string; className: string }>> = {
   AWAITING_APPROVAL: { label: "Awaiting approval", className: "bg-amber-100 text-amber-700" },
@@ -182,6 +185,16 @@ export default function OrganiserConsolePage() {
   const confirmed = (counts.CONFIRMED ?? 0) + (counts.ATTENDED ?? 0);
   const card = "rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)]";
 
+  const modules = event.club?.settings?.modules ?? {};
+  const tabs: Tab[] = [
+    "overview",
+    "registrants",
+    "check-in",
+    ...((modules.volunteers ?? true) ? (["volunteers"] as Tab[]) : []),
+    ...((modules.polls ?? true) ? (["polls"] as Tab[]) : []),
+    "feedback",
+  ];
+
   return (
     <main className="flex-1">
       <div className="bg-navy px-5 pt-7 pb-0">
@@ -189,13 +202,13 @@ export default function OrganiserConsolePage() {
           <Link href={`/events/${event.id}`} className="text-xs text-white/50 hover:text-white/80">&larr; Event page</Link>
           <h1 className="mt-3 text-[22px] font-bold text-white">{event.title}</h1>
           <p className="mt-1 text-sm text-white/50 capitalize">{event.status}</p>
-          <nav className="mt-5 flex gap-6">
-            {(["overview", "registrants", "check-in"] as Tab[]).map((t) => (
+          <nav className="mt-5 flex gap-6 overflow-x-auto">
+            {tabs.map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setTab(t)}
-                className={`pb-3 text-sm font-medium capitalize border-b-2 transition ${tab === t ? "border-primary text-white" : "border-transparent text-white/60 hover:text-white"}`}
+                className={`shrink-0 pb-3 text-sm font-medium capitalize border-b-2 transition ${tab === t ? "border-primary text-white" : "border-transparent text-white/60 hover:text-white"}`}
               >
                 {t.replace("-", " ")}
                 {t === "registrants" && counts.AWAITING_APPROVAL ? ` (${counts.AWAITING_APPROVAL})` : ""}
@@ -298,6 +311,10 @@ export default function OrganiserConsolePage() {
             )}
           </>
         )}
+
+        {tab === "volunteers" && <VolunteersTab event={event} />}
+        {tab === "polls" && <PollsTab eventId={event.id} />}
+        {tab === "feedback" && <FeedbackTab eventId={event.id} />}
 
         {tab === "check-in" && (
           <div className="max-w-sm mx-auto space-y-3">

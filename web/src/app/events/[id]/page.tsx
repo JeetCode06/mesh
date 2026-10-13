@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { getEvent } from "@/lib/api/events";
 import { RegisterModal } from "@/components/register-modal";
 import { ReportEventButton } from "@/components/report-event-button";
+import { EventAttendeePanels } from "@/components/event-attendee-panels";
 import type { Event } from "@/lib/api/types";
 
 function formatDateTime(iso: string) {
@@ -131,6 +132,8 @@ export default function EventDetailPage() {
               {event.requires_approval && "Organisers approve each registration."}
             </p>
           )}
+
+          {state.status === "authenticated" && <EventAttendeePanels event={event} />}
 
           {event.is_online && (
             <div className="mt-4 rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] p-4">

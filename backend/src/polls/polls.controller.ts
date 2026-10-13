@@ -3,6 +3,7 @@ import {
   Post,
   Get,
   Patch,
+  Delete,
   Param,
   Body,
   ParseUUIDPipe,
@@ -30,7 +31,7 @@ export class PollsController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('polls')
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Create a poll for an event (Club Lead / Admin)' })
+  @ApiOperation({ summary: 'Create a poll for an event (organisers)' })
   create(@Body() dto: CreatePollDto, @Request() req: ExpressRequest) {
     return this.pollsService.create(dto, req.user!.id);
   }
@@ -40,7 +41,7 @@ export class PollsController {
   @Patch('polls/:id/activate')
   @ApiOperation({
     summary:
-      'Make a poll live — deactivates other active polls for the event (Club Lead / Admin)',
+      'Make a poll live — deactivates other active polls for the event (organisers)',
   })
   activate(
     @Param('id', ParseUUIDPipe) pollId: string,
@@ -53,7 +54,7 @@ export class PollsController {
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Patch('polls/:id/deactivate')
   @ApiOperation({
-    summary: 'Close a poll and broadcast final results (Club Lead / Admin)',
+    summary: 'Close a poll and broadcast final results (organisers)',
   })
   deactivate(
     @Param('id', ParseUUIDPipe) pollId: string,
@@ -83,8 +84,27 @@ export class PollsController {
     return this.pollsService.getResults(pollId);
   }
 
+  @Get('events/:id/polls/active')
+  @ApiOperation({ summary: 'The running poll, for people at the event' })
+  getActive(
+    @Param('id', ParseUUIDPipe) eventId: string,
+    @Request() req: ExpressRequest,
+  ) {
+    return this.pollsService.getActiveForAttendee(eventId, req.user!.id);
+  }
+
+  @Delete('polls/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a poll (organisers)' })
+  remove(
+    @Param('id', ParseUUIDPipe) pollId: string,
+    @Request() req: ExpressRequest,
+  ) {
+    return this.pollsService.remove(pollId, req.user!.id);
+  }
+
   @Get('events/:id/polls')
-  @ApiOperation({ summary: 'List all polls for an event (Club Lead / Admin)' })
+  @ApiOperation({ summary: 'List all polls for an event (organisers)' })
   getPollsForEvent(
     @Param('id', ParseUUIDPipe) eventId: string,
     @Request() req: ExpressRequest,

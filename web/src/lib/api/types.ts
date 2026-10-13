@@ -38,6 +38,7 @@ export interface EventClub {
   id: string;
   name: string;
   logo_url: string | null;
+  settings?: ClubSettings;
 }
 
 export interface EventCategory {
@@ -361,4 +362,67 @@ export interface Application {
     programme: string | null;
   };
   period?: RecruitmentPeriod & { club?: Club };
+}
+
+export interface PollResults {
+  pollId: string;
+  question: string;
+  options: Array<{ text: string; votes: number; percentage: number }>;
+  total_votes: number;
+  is_active: boolean;
+}
+
+export interface Poll {
+  id: string;
+  event_id: string;
+  question: string;
+  options: string[];
+  is_active: boolean;
+  created_at: string;
+  results: PollResults;
+}
+
+export interface ActivePoll {
+  id: string;
+  question: string;
+  options: string[];
+  my_vote: number | null;
+  results: PollResults | null;
+}
+
+export interface VolunteerAssignment {
+  id: string;
+  station_id: string;
+  user_id: string;
+  notes: string | null;
+  confirmed: boolean;
+  user: { id: string; name: string; avatar_url: string | null } | null;
+}
+
+export interface VolunteerStation {
+  id: string;
+  event_id: string;
+  name: string;
+  capacity: number;
+  start_time: string;
+  end_time: string;
+  assignments: VolunteerAssignment[];
+}
+
+export interface MyShift extends VolunteerAssignment {
+  station: { id: string; name: string; start_time: string; end_time: string };
+}
+
+export interface EventFeedbackSummary {
+  count: number;
+  avg_rating: number | null;
+  distribution: number[];
+  feedbacks: Array<{ id: string; rating: number; comment: string | null; created_at: string }>;
+}
+
+export interface MyFeedback {
+  id: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
 }

@@ -6,7 +6,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Not } from 'typeorm';
+import { In, Repository, Not } from 'typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Poll } from './entities/poll.entity';
 import { PollVote } from './entities/poll-vote.entity';
@@ -16,10 +16,10 @@ import { Event } from '../events/entities/event.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import {
   ClubMembership,
-  MembershipRole,
+  CORE_ROLES,
 } from '../clubs/entities/club-membership.entity';
+import { assertModuleEnabled, ClubModule } from '../clubs/club-settings';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
-import { UserRole } from '../users/entities/user.entity';
 import { PollsGateway, PollResults } from './polls.gateway';
 
 @Injectable()
@@ -47,10 +47,14 @@ export class PollsService {
   ) {}
 
   async create(dto: CreatePollDto, userId: string): Promise<Poll> {
-    const event = await this.eventRepo.findOne({ where: { id: dto.eventId } });
+    const event = await this.eventRepo.findOne({
+      where: { id: dto.eventId },
+      relations: ['club'],
+    });
     if (!event) throw new NotFoundException('Event not found');
 
     await this.assertClubLead(event.club_id, userId);
+    assertModuleEnabled(event.club?.settings, ClubModule.POLLS);
 
     const poll = this.pollRepo.create({
       event_id: dto.eventId,
@@ -184,10 +188,64 @@ export class PollsService {
 
     await this.assertClubLead(event.club_id, userId);
 
-    return this.pollRepo.find({
+    const polls = await this.pollRepo.find({
       where: { event_id: eventId },
       order: { created_at: 'ASC' },
     });
+    return Promise.all(
+      polls.map(async (p) => ({ ...p, results: await this.buildResults(p) })),
+    );
+  }
+
+  /**
+   * The poll running right now, for someone at the event. Results are shown
+   * once they have voted, so early votes don't sway the rest.
+   */
+  async getActiveForAttendee(eventId: string, userId: string) {
+    const event = await this.eventRepo.findOne({ where: { id: eventId } });
+    if (!event) throw new NotFoundException('Event not found');
+
+    const attending = await this.registrationRepo.exists({
+      where: {
+        event_id: eventId,
+        user_id: userId,
+        status: In([RegistrationStatus.CONFIRMED, RegistrationStatus.ATTENDED]),
+      },
+    });
+    if (!attending) return null;
+
+    const poll = await this.pollRepo.findOne({
+      where: { event_id: eventId, is_active: true },
+    });
+    if (!poll) return null;
+
+    const vote = await this.voteRepo.findOne({
+      where: { poll_id: poll.id, user_id: userId },
+    });
+    return {
+      id: poll.id,
+      question: poll.question,
+      options: poll.options,
+      my_vote: vote?.option_index ?? null,
+      results: vote ? await this.buildResults(poll) : null,
+    };
+  }
+
+  async remove(pollId: string, userId: string): Promise<void> {
+    const poll = await this.findPollOrFail(pollId);
+    const event = await this.eventRepo.findOne({
+      where: { id: poll.event_id },
+    });
+    if (!event) throw new NotFoundException('Event not found');
+    await this.assertClubLead(event.club_id, userId);
+    await this.pollRepo.delete({ id: pollId });
+    if (poll.is_active) {
+      this.pollsGateway.broadcastPollClosed(
+        poll.event_id,
+        pollId,
+        await this.buildResults(poll),
+      );
+    }
   }
 
   // ── Private helpers ───────────────────────────────────────────────────────
@@ -239,11 +297,11 @@ export class PollsService {
 
   private async assertClubLead(clubId: string, userId: string): Promise<void> {
     const membership = await this.membershipRepo.findOne({
-      where: { club_id: clubId, user_id: userId, role: MembershipRole.LEAD },
+      where: { club_id: clubId, user_id: userId, role: In(CORE_ROLES) },
     });
     if (!membership) {
       throw new ForbiddenException(
-        'Only club leads or admins can perform this action.',
+        'Only the club leads and core team can do this.',
       );
     }
   }

@@ -31,7 +31,7 @@ import {
 } from '../clubs/entities/club-membership.entity';
 
 import { Club } from '../clubs/entities/club.entity';
-import { ClubModule, isModuleEnabled } from '../clubs/club-settings';
+import { assertModuleEnabled, ClubModule } from '../clubs/club-settings';
 import { CreateApplicationPeriodDto } from './dto/create-application-period.dto';
 import { SubmitApplicationDto } from './dto/submit-application.dto';
 import { UpdateApplicationStatusDto } from './dto/update-application-status.dto';
@@ -358,9 +358,7 @@ export class RecruitmentService {
       select: { id: true, settings: true },
     });
     if (!club) throw new NotFoundException('Club not found');
-    if (!isModuleEnabled(club.settings, ClubModule.RECRUITMENT)) {
-      throw new BadRequestException('This club has recruitment turned off.');
-    }
+    assertModuleEnabled(club.settings, ClubModule.RECRUITMENT);
   }
 
   private async assertClubLead(clubId: string, userId: string): Promise<void> {

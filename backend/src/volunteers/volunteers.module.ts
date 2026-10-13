@@ -6,7 +6,6 @@ import { VolunteerStation } from './entities/volunteer-station.entity';
 import { VolunteerAssignment } from './entities/volunteer-assignment.entity';
 import { Event } from '../events/entities/event.entity';
 import { ClubMembership } from '../clubs/entities/club-membership.entity';
-import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
@@ -16,8 +15,6 @@ import { UsersModule } from '../users/users.module';
       Event,
       ClubMembership,
     ]),
-    UsersModule, // provides UsersService (getFcmToken)
-    // FirebaseModule is @Global() — no explicit import needed
   ],
   controllers: [VolunteersController],
   providers: [VolunteersService],

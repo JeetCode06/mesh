@@ -3,6 +3,7 @@ import {
   Post,
   Get,
   Patch,
+  Delete,
   Param,
   Body,
   Query,
@@ -32,7 +33,7 @@ export class VolunteersController {
   @Post('events/:id/stations')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Create a volunteer station for an event (Club Lead / Admin)',
+    summary: 'Create a volunteer station for an event (organisers)',
   })
   createStation(
     @Param('id', ParseUUIDPipe) eventId: string,
@@ -44,8 +45,7 @@ export class VolunteersController {
 
   @Get('events/:id/stations')
   @ApiOperation({
-    summary:
-      'List all stations with assignments for an event (Club Lead / Admin)',
+    summary: 'List all stations with assignments for an event (organisers)',
   })
   getStations(
     @Param('id', ParseUUIDPipe) eventId: string,
@@ -70,7 +70,7 @@ export class VolunteersController {
   @Post('stations/:id/assign')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Assign a volunteer to a station (Club Lead / Admin)',
+    summary: 'Assign a volunteer to a station (organisers)',
   })
   assignVolunteer(
     @Param('id', ParseUUIDPipe) stationId: string,
@@ -78,6 +78,26 @@ export class VolunteersController {
     @Request() req: ExpressRequest,
   ) {
     return this.volunteersService.assignVolunteer(stationId, dto, req.user!.id);
+  }
+
+  @Delete('stations/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a station and its assignments' })
+  deleteStation(
+    @Param('id', ParseUUIDPipe) stationId: string,
+    @Request() req: ExpressRequest,
+  ) {
+    return this.volunteersService.deleteStation(stationId, req.user!.id);
+  }
+
+  @Delete('assignments/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Take someone off a station' })
+  removeAssignment(
+    @Param('id', ParseUUIDPipe) assignmentId: string,
+    @Request() req: ExpressRequest,
+  ) {
+    return this.volunteersService.removeAssignment(assignmentId, req.user!.id);
   }
 
   // rate limit assignment confirmation to prevent spam

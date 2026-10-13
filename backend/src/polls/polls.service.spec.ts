@@ -109,15 +109,14 @@ describe('PollsService', () => {
 
   describe('getPollsForEvent', () => {
     it('should get event polls', async () => {
-      mockPollRepo.find.mockResolvedValue([{ id: 'poll-1' }]);
+      mockPollRepo.find.mockResolvedValue([
+        { id: 'poll-1', question: 'Q?', options: ['A', 'B'], is_active: true },
+      ]);
 
-      const result = await service.getPollsForEvent(
-        'event-1',
-        'user-1',
-        'STUDENT',
-      );
+      const result = await service.getPollsForEvent('event-1', 'user-1');
 
-      expect(Array.isArray(result)).toBe(true);
+      expect(result).toHaveLength(1);
+      expect(result[0].results.options).toHaveLength(2);
     });
   });
 

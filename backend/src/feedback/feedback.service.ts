@@ -5,16 +5,16 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Feedback } from './entities/feedback.entity';
 import { CreateFeedbackDto } from './dto/create-feedback.dto';
-import { User, UserRole } from '../users/entities/user.entity';
+import { User } from '../users/entities/user.entity';
 import { Event } from '../events/entities/event.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
 import {
   ClubMembership,
-  MembershipRole,
+  CORE_ROLES,
 } from '../clubs/entities/club-membership.entity';
 
 @Injectable()
@@ -28,7 +28,7 @@ export class FeedbackService {
     private membershipRepo: Repository<ClubMembership>,
   ) {}
 
-  async create(dto: CreateFeedbackDto, user: User): Promise<Feedback> {
+  async create(dto: CreateFeedbackDto, user: User) {
     const { eventId, rating, comment } = dto;
 
     // verify event belongs to user's college
@@ -65,14 +65,46 @@ export class FeedbackService {
     const feedback = this.feedbackRepo.create({
       rating,
       comment,
-      user,
+      user: { id: user.id } as User,
       event: { id: eventId } as Event,
     });
-    return this.feedbackRepo.save(feedback);
+    const saved = await this.feedbackRepo.save(feedback);
+    return {
+      id: saved.id,
+      rating: saved.rating,
+      comment: saved.comment ?? null,
+      created_at: saved.created_at,
+    };
   }
 
-  // paginated
-  // only LEADs of event's club can view feedback
+  /** Whether the caller can rate an event, and their rating if they left one. */
+  async findMine(eventId: string, userId: string) {
+    const [attended, mine] = await Promise.all([
+      this.registrationRepo.exists({
+        where: {
+          event_id: eventId,
+          user_id: userId,
+          status: RegistrationStatus.ATTENDED,
+        },
+      }),
+      this.feedbackRepo.findOne({
+        where: { event_id: eventId, user_id: userId },
+      }),
+    ]);
+    return {
+      attended,
+      feedback: mine
+        ? {
+            id: mine.id,
+            rating: mine.rating,
+            comment: mine.comment ?? null,
+            created_at: mine.created_at,
+          }
+        : null,
+    };
+  }
+
+  // paginated; the organising club's core team only
   async findByEvent(eventId: string, page = 1, limit = 20, userId?: string) {
     const safePage = Math.max(1, page);
     const safeLimit = Math.max(1, Math.min(100, limit));
@@ -99,14 +131,18 @@ export class FeedbackService {
         where: {
           user_id: userId,
           club_id: event.club_id,
-          role: MembershipRole.LEAD,
+          role: In(CORE_ROLES),
         },
       });
       if (!membership) {
-        throw new ForbiddenException('Only event leads can view feedback');
+        throw new ForbiddenException(
+          'Only the organising club’s core team can see feedback.',
+        );
       }
     } else {
-      throw new ForbiddenException('Only event leads can view feedback');
+      throw new ForbiddenException(
+        'Only the organising club’s core team can see feedback.',
+      );
     }
 
     const [feedbacks, total] = await this.feedbackRepo.findAndCount({
@@ -123,6 +159,18 @@ export class FeedbackService {
       .where('f.event_id = :eventId', { eventId })
       .getRawOne();
 
+    const breakdown: Array<{ rating: string; count: string }> =
+      await this.feedbackRepo
+        .createQueryBuilder('f')
+        .select('f.rating', 'rating')
+        .addSelect('COUNT(*)', 'count')
+        .where('f.event_id = :eventId', { eventId })
+        .groupBy('f.rating')
+        .getRawMany();
+    const distribution = [1, 2, 3, 4, 5].map((r) =>
+      Number(breakdown.find((b) => Number(b.rating) === r)?.count ?? 0),
+    );
+
     const avgRating = avgResult?.avg
       ? Math.round(parseFloat(avgResult.avg) * 10) / 10
       : null;
@@ -131,6 +179,7 @@ export class FeedbackService {
       event_id: eventId,
       count: total,
       avg_rating: avgRating,
+      distribution,
       page: safePage,
       limit: safeLimit,
       totalPages: Math.ceil(total / safeLimit),

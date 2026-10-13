@@ -30,6 +30,16 @@ export class FeedbackController {
     return this.feedbackService.create(dto, req.user as any);
   }
 
+  @Get('event/:eventId/mine')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  getMine(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Req() req: Request,
+  ) {
+    return this.feedbackService.findMine(eventId, req.user!.id);
+  }
+
   // require auth and strip PII for non-admin users
   // paginated
   // cap feedback list limit to prevent timeout attacks

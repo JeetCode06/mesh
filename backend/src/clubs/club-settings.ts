@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 /** Optional parts of Mesh a club can switch on or off for itself. */
 export enum ClubModule {
   RECRUITMENT = 'recruitment',
@@ -43,4 +45,26 @@ export function isModuleEnabled(
   module: ClubModule,
 ): boolean {
   return settings?.modules?.[module] ?? DEFAULT_MODULES[module];
+}
+
+const MODULE_NAMES: Record<ClubModule, string> = {
+  [ClubModule.RECRUITMENT]: 'recruitment',
+  [ClubModule.POLLS]: 'polls',
+  [ClubModule.VOLUNTEERS]: 'volunteer stations',
+  [ClubModule.CERTIFICATES]: 'certificates',
+  [ClubModule.PHOTOS]: 'photos',
+  [ClubModule.FUNDS]: 'club funds',
+  [ClubModule.PAPERWORK]: 'paperwork',
+};
+
+/** Refuses the request when the club has switched the module off. */
+export function assertModuleEnabled(
+  settings: ClubSettings | null | undefined,
+  module: ClubModule,
+): void {
+  if (!isModuleEnabled(settings, module)) {
+    throw new BadRequestException(
+      `This club has ${MODULE_NAMES[module]} turned off.`,
+    );
+  }
 }
