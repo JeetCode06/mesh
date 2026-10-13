@@ -12,6 +12,7 @@ import { QrScanner } from "@/components/qr-scanner";
 import { PollsTab } from "@/components/console/polls-tab";
 import { VolunteersTab } from "@/components/console/volunteers-tab";
 import { FeedbackTab } from "@/components/console/feedback-tab";
+import { WaitlistList } from "@/components/console/waitlist-list";
 import type { Event, FormQuestion, OrganiserRegistration, RegistrationStatus } from "@/lib/api/types";
 
 type Tab = "overview" | "registrants" | "check-in" | "volunteers" | "polls" | "feedback";
@@ -309,6 +310,7 @@ export default function OrganiserConsolePage() {
                 ))}
               </div>
             )}
+            {(event.capacity ?? 0) > 0 && <WaitlistList eventId={event.id} />}
           </>
         )}
 

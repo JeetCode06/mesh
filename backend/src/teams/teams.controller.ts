@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   Patch,
+  Delete,
   Body,
   Get,
   Param,
@@ -22,7 +23,6 @@ import {
 import { TeamsService } from './teams.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
-// proper DTO with validation for team creation
 export class CreateTeamDto {
   @IsUUID()
   eventId!: string;
@@ -33,7 +33,6 @@ export class CreateTeamDto {
   name!: string;
 }
 
-// proper DTO with @IsEmail for invites
 export class InviteTeamMemberDto {
   @IsEmail()
   email!: string;
@@ -67,6 +66,23 @@ export class TeamsController {
   @Get('my-teams')
   getMyTeams(@Req() req: Request) {
     return this.teamsService.getMyTeams(req.user!.id);
+  }
+
+  @Get('event/:eventId/mine')
+  getMyTeamForEvent(
+    @Req() req: Request,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+  ) {
+    return this.teamsService.getMyTeamForEvent(req.user!.id, eventId);
+  }
+
+  /** Leave a team, or (as captain) remove someone. */
+  @Delete('members/:memberId')
+  removeMember(
+    @Req() req: Request,
+    @Param('memberId', ParseUUIDPipe) memberId: string,
+  ) {
+    return this.teamsService.removeMember(memberId, req.user!.id);
   }
 
   @Get('invites/pending')

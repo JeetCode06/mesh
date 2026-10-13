@@ -426,3 +426,37 @@ export interface MyFeedback {
   comment: string | null;
   created_at: string;
 }
+
+export interface TeamView {
+  id: string;
+  name: string;
+  event_id: string;
+  is_captain: boolean;
+  members: Array<{
+    id: string;
+    user_id: string;
+    status: "PENDING" | "ACCEPTED";
+    is_captain: boolean;
+    name: string | null;
+    avatar_url: string | null;
+  }>;
+}
+
+export interface TeamInvite {
+  invite_id: string;
+  team: { id: string; name: string; event_id: string; event_title: string | null };
+  invited_by: string;
+}
+
+export interface WaitlistPosition {
+  id: string;
+  position: number;
+  total_ahead: number;
+}
+
+export interface WaitlistEntry {
+  id: string;
+  position: number;
+  joined_at: string;
+  user: { id: string; name: string; email: string; roll_number: string | null } | null;
+}

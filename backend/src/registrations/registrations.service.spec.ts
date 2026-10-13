@@ -21,7 +21,6 @@ import {
 import { ClubMembership } from '../clubs/entities/club-membership.entity';
 import { QuestionType } from '../common/forms/form';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
-import { FirebaseService } from '../firebase/firebase.service';
 import { UsersService } from '../users/users.service';
 import { EmailService } from '../email/email.service';
 import { RedisService } from '../redis/redis.service';
@@ -214,7 +213,6 @@ describe('RegistrationsService', () => {
           provide: ConfigService,
           useValue: { getOrThrow: jest.fn().mockReturnValue(QR_SECRET) },
         },
-        { provide: FirebaseService, useValue: { sendToDevice: jest.fn() } },
         { provide: UsersService, useValue: usersService },
         { provide: EmailService, useValue: emailService },
         { provide: RedisService, useValue: redisService },
@@ -644,9 +642,16 @@ describe('RegistrationsService', () => {
           .fn()
           .mockImplementation((dto: any) => ({ id: 'promoted-reg-1', ...dto })),
       };
+      const shiftUp = {
+        update: jest.fn().mockReturnThis(),
+        set: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        execute: jest.fn().mockResolvedValue({}),
+      };
       const waitlistRepo = {
         findOne: jest.fn().mockResolvedValue(nextInLine),
         remove: jest.fn().mockResolvedValue({}),
+        createQueryBuilder: jest.fn(() => shiftUp),
       };
       const eventRepo = {
         findOne: jest.fn().mockResolvedValue(promotedEvent),
@@ -671,6 +676,7 @@ describe('RegistrationsService', () => {
       dataSource.createQueryRunner.mockReturnValue(qr);
 
       const result = await service.remove('reg-1', 'user-1');
+      expect(shiftUp.execute).toHaveBeenCalled();
 
       expect(result.message).toContain('cancelled');
       expect(redisService.del).toHaveBeenCalledWith('qr:some-hash');

@@ -60,17 +60,11 @@ export class WaitlistController {
     return this.waitlistService.getMyPosition(eventId, req.user!.id);
   }
 
-  // restricted to ADMIN only to prevent student PII exposure.
-  // Previously any authenticated user could view the full waitlist with user details.
-  // Full club-lead support (allowing event club leads to view their event waitlist)
-  // requires injecting EventsService + ClubMembership repo into this controller/module —
-  // that is a follow-up refactor. ADMIN access covers the immediate security gap.
-  // add pagination to prevent loading entire waitlist at once
   @Get('event/:eventId')
   @ApiOperation({
-    summary: 'Get the full waitlist for an event (Admin only)',
+    summary: 'The waitlist for an event, in order (organisers)',
     description:
-      'Returns all waitlisted users in queue order. Restricted to leads of the organising club.',
+      'In queue order. Restricted to the organising club’s leads and core team.',
   })
   getWaitlistForEvent(
     @Param('eventId', ParseUUIDPipe) eventId: string,

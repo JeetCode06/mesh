@@ -4,10 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { getActivePoll, votePoll } from "@/lib/api/polls";
 import { confirmShift, getMyShifts } from "@/lib/api/volunteers";
 import { getMyFeedback, sendFeedback } from "@/lib/api/feedback";
+import { getMyWaitlistPosition, leaveWaitlist } from "@/lib/api/waitlist";
+import { TeamPanel } from "@/components/team-panel";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { PollBars } from "@/components/poll-bars";
-import type { ActivePoll, Event, MyFeedback, MyShift } from "@/lib/api/types";
+import type { ActivePoll, Event, MyFeedback, MyShift, WaitlistPosition } from "@/lib/api/types";
 
 const card = "mt-4 rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] p-4";
 const heading = "text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2";
@@ -24,10 +26,48 @@ const time = (d: string) =>
 export function EventAttendeePanels({ event }: { event: Event }) {
   return (
     <>
+      <WaitlistSpot eventId={event.id} />
+      {event.allow_teams && event.status === "published" && <TeamPanel event={event} />}
       <MyShifts eventId={event.id} />
       {event.status === "published" && <LivePoll eventId={event.id} />}
       <RateEvent eventId={event.id} />
     </>
+  );
+}
+
+function WaitlistSpot({ eventId }: { eventId: string }) {
+  const { toast } = useToast();
+  const [spot, setSpot] = useState<WaitlistPosition | null>(null);
+
+  useEffect(() => {
+    getMyWaitlistPosition(eventId).then(setSpot).catch(() => {});
+  }, [eventId]);
+
+  async function leave() {
+    if (!spot || !confirm("Leave the waitlist? You'll lose your place.")) return;
+    try {
+      await leaveWaitlist(spot.id);
+      setSpot(null);
+      toast("You left the waitlist.", "success");
+    } catch (err) {
+      toast(extractErrorMessage(err), "error");
+    }
+  }
+
+  if (!spot) return null;
+  return (
+    <div className={card}>
+      <p className={heading}>Waitlist</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-text-primary">
+          You&apos;re number <span className="font-semibold">{spot.position}</span> in line. If a seat opens up, you get it
+          automatically and we&apos;ll let you know.
+        </p>
+        <button type="button" onClick={() => void leave()} className="shrink-0 text-xs text-text-secondary hover:text-red-600">
+          Leave
+        </button>
+      </div>
+    </div>
   );
 }
 

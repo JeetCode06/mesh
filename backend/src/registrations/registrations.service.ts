@@ -26,8 +26,11 @@ import {
 import { validateAnswers } from '../common/forms/form';
 import { InboxService } from '../inbox/inbox.service';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
-import { FirebaseService } from '../firebase/firebase.service';
 import { UsersService } from '../users/users.service';
+import {
+  TeamMember,
+  TeamMemberStatus,
+} from '../teams/entities/team-member.entity';
 import { EmailService } from '../email/email.service';
 import { RedisService } from '../redis/redis.service';
 import { RemindersService } from '../reminders/reminders.service';
@@ -57,7 +60,6 @@ export class RegistrationsService {
     private readonly waitlistRepo: Repository<Waitlist>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly configService: ConfigService,
-    private readonly firebaseService: FirebaseService,
     private readonly usersService: UsersService,
     private readonly emailService: EmailService,
     private readonly redisService: RedisService,
@@ -150,6 +152,26 @@ export class RegistrationsService {
         );
       }
 
+      // The team comes from the person's accepted team for this event,
+      // never from the client alone.
+      let teamIdForRow: string | null = null;
+      if (event.allow_teams) {
+        const membership = await queryRunner.manager
+          .getRepository(TeamMember)
+          .createQueryBuilder('tm')
+          .innerJoin('tm.team', 't')
+          .where('tm.user_id = :userId', { userId })
+          .andWhere('t.event_id = :eventId', { eventId })
+          .andWhere('tm.status = :status', {
+            status: TeamMemberStatus.ACCEPTED,
+          })
+          .getOne();
+        teamIdForRow = membership?.team_id ?? null;
+      }
+      if (teamId && teamId !== teamIdForRow) {
+        throw new BadRequestException('You are not in that team.');
+      }
+
       const form = event.registration_form ?? [];
       const formFields = form.length
         ? { answers: validateAnswers(form, dto.answers), form_snapshot: form }
@@ -161,7 +183,7 @@ export class RegistrationsService {
           registrationRepo.create({
             event_id: eventId,
             user_id: userId,
-            team_id: teamId ?? null,
+            team_id: teamIdForRow,
             status: RegistrationStatus.AWAITING_APPROVAL,
             ...formFields,
           }),
@@ -199,7 +221,7 @@ export class RegistrationsService {
           registrationRepo.create({
             event_id: eventId,
             user_id: userId,
-            team_id: teamId ?? null,
+            team_id: teamIdForRow,
             ...formFields,
           }),
         );
@@ -212,7 +234,7 @@ export class RegistrationsService {
           registrationRepo.create({
             event_id: eventId,
             user_id: userId,
-            team_id: teamId ?? null,
+            team_id: teamIdForRow,
             status: RegistrationStatus.PENDING,
             payment_method: 'RAZORPAY',
             price_at_registration: Number(event.price),
@@ -652,6 +674,16 @@ export class RegistrationsService {
         }
 
         await waitlistRepo.remove(nextInLine);
+        // Everyone behind moves up one place.
+        await waitlistRepo
+          .createQueryBuilder()
+          .update(Waitlist)
+          .set({ position: () => 'position - 1' })
+          .where('event_id = :eventId AND position > :pos', {
+            eventId,
+            pos: nextInLine.position,
+          })
+          .execute();
         this.notifyWaitlistPromotion(nextInLine.user_id, eventTitle, eventId);
       }
 
@@ -732,15 +764,11 @@ export class RegistrationsService {
     eventTitle: string,
     eventId: string,
   ): void {
-    void this.usersService.getFcmToken(userId).then((token) => {
-      if (token) {
-        void this.firebaseService.sendToDevice(
-          token,
-          `You're in! 🎉`,
-          `A spot opened up for ${eventTitle}. Complete your registration now.`,
-          { eventId, type: 'waitlist_promotion' },
-        );
-      }
+    void this.inbox.notify(userId, {
+      kind: 'waitlist_promoted',
+      title: `A seat opened up for ${eventTitle}`,
+      body: 'You were next on the waitlist. Open the event to see your ticket.',
+      link: `/events/${eventId}`,
     });
   }
 
