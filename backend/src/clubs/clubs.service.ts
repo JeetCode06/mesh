@@ -158,7 +158,11 @@ export class ClubsService {
     };
   }
 
-  async getMemberConfirmations(clubId: string, callerId: string, semester: string) {
+  async getMemberConfirmations(
+    clubId: string,
+    callerId: string,
+    semester: string,
+  ) {
     const callerMembership = await this.membershipRepo.findOne({
       where: { club_id: clubId, user_id: callerId },
     });
@@ -167,7 +171,9 @@ export class ClubsService {
       (callerMembership.role !== MembershipRole.LEAD &&
         callerMembership.role !== MembershipRole.ADMIN)
     ) {
-      throw new ForbiddenException('Only club leads can view member confirmations');
+      throw new ForbiddenException(
+        'Only club leads can view member confirmations',
+      );
     }
 
     return this.disputeRepo.find({
@@ -181,7 +187,12 @@ export class ClubsService {
     });
   }
 
-  async setLeadVerified(clubId: string, disputeId: string, callerId: string, verified: boolean) {
+  async setLeadVerified(
+    clubId: string,
+    disputeId: string,
+    callerId: string,
+    verified: boolean,
+  ) {
     const callerMembership = await this.membershipRepo.findOne({
       where: { club_id: clubId, user_id: callerId },
     });
@@ -230,9 +241,15 @@ export class ClubsService {
     const membership = await this.membershipRepo.findOne({
       where: { club_id: clubId, user_id: userId },
     });
-    if (!membership) throw new NotFoundException('You are not a member of this club');
-    if (membership.role === MembershipRole.LEAD || membership.role === MembershipRole.ADMIN) {
-      throw new BadRequestException('Leads and admins cannot leave — transfer your role first');
+    if (!membership)
+      throw new NotFoundException('You are not a member of this club');
+    if (
+      membership.role === MembershipRole.LEAD ||
+      membership.role === MembershipRole.ADMIN
+    ) {
+      throw new BadRequestException(
+        'Leads and admins cannot leave — transfer your role first',
+      );
     }
     await this.membershipRepo.remove(membership);
     return { message: 'Left club successfully' };
@@ -443,9 +460,7 @@ export class ClubsService {
       relations: ['club'],
     });
     if (!membership) {
-      throw new NotFoundException(
-        'You are not an active member of this club.',
-      );
+      throw new NotFoundException('You are not an active member of this club.');
     }
 
     // prevent double submission

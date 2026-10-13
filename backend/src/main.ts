@@ -4,6 +4,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import { AppModule } from './app.module';
+import { UploadService } from './upload/upload.service';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { MeshExceptionFilter } from './common/filters/mesh-exception.filter';
 import helmet from 'helmet';
@@ -46,6 +47,8 @@ async function bootstrap(): Promise<void> {
     );
   }
 
+  const storageOrigin = app.get(UploadService).publicOrigin;
+
   app.use(
     helmet({
       hsts: {
@@ -57,7 +60,7 @@ async function bootstrap(): Promise<void> {
         directives: {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
-          imgSrc: ["'self'", 'data:', 'https://*.amazonaws.com'],
+          imgSrc: ["'self'", 'data:', storageOrigin],
           objectSrc: ["'none'"],
           connectSrc: ["'self'", 'wss:', 'ws:'],
         },

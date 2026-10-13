@@ -1,3 +1,4 @@
+import { CollegeConfigService } from '../college-config/college-config.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken, getDataSourceToken } from '@nestjs/typeorm';
 import {
@@ -86,6 +87,16 @@ describe('ActivityPointsService', () => {
         { provide: getRepositoryToken(ActivityPointRule), useValue: ruleRepo },
         { provide: getRepositoryToken(PointDispute), useValue: disputeRepo },
         { provide: getDataSourceToken(), useValue: dataSource },
+        {
+          provide: CollegeConfigService,
+          useValue: {
+            config: {
+              activity_points: {
+                minimums: { institute: 20, department: 20, total: 80 },
+              },
+            },
+          },
+        },
       ],
     }).compile();
 

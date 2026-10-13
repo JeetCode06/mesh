@@ -33,9 +33,7 @@ jobs:
         run: npm run build
 
       - name: Test
-        # Made blocking once the unit suite is back to green.
         run: npm test
-        continue-on-error: true
 
   web:
     runs-on: ubuntu-latest

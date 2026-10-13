@@ -1,8 +1,9 @@
-﻿import {
+import {
   Injectable,
   BadRequestException,
   NotFoundException,
   Logger,
+  OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -10,6 +11,8 @@ import {
   PutObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadBucketCommand,
+  CreateBucketCommand,
 } from '@aws-sdk/client-s3';
 import type { GetObjectCommandOutput } from '@aws-sdk/client-s3';
 import { getSignedUrl as awsGetSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -35,24 +38,107 @@ const MAX_PDF_SIZE_MB = 10;
 const DEFAULT_SIGNED_URL_TTL_SECONDS = 24 * 60 * 60; // 24 hours
 
 @Injectable()
-export class UploadService {
+export class UploadService implements OnModuleInit {
   private readonly s3: S3Client;
+  /** Signs URLs for the host browsers reach, which may differ from `s3`'s. */
+  private readonly presigner: S3Client;
   private readonly bucket: string;
   private readonly region: string;
+  /** Prefix of every object URL this service returns; ends with "/". */
+  private readonly objectUrlBase: string;
   private readonly logger = new Logger(UploadService.name);
 
+  /**
+   * Works with AWS S3 and any S3-compatible store (MinIO, Cloudflare R2, …).
+   * For those, set S3_ENDPOINT (reachable from the API) and, when browsers
+   * reach the store on a different address, S3_PUBLIC_ENDPOINT.
+   */
   constructor(private readonly configService: ConfigService) {
-    this.region = configService.getOrThrow<string>('AWS_REGION');
+    this.region = configService.get<string>('AWS_REGION') || 'us-east-1';
+    this.bucket = configService.getOrThrow<string>('AWS_BUCKET_NAME');
+
+    const endpoint = configService
+      .get<string>('S3_ENDPOINT')
+      ?.replace(/\/+$/, '');
+    const publicEndpoint =
+      configService.get<string>('S3_PUBLIC_ENDPOINT')?.replace(/\/+$/, '') ||
+      endpoint;
+    const forcePathStyle =
+      configService.get<string>(
+        'S3_FORCE_PATH_STYLE',
+        endpoint ? 'true' : 'false',
+      ) === 'true';
+    const credentials = {
+      accessKeyId: configService.getOrThrow<string>('AWS_ACCESS_KEY_ID'),
+      secretAccessKey: configService.getOrThrow<string>(
+        'AWS_SECRET_ACCESS_KEY',
+      ),
+    };
+
+    // S3-compatible stores generally reject the SDK's default flexible
+    // checksums (and signed URLs that carry them), so only send checksums an
+    // operation requires.
+    const compat = {
+      forcePathStyle,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
+    } as const;
+
     this.s3 = new S3Client({
       region: this.region,
-      credentials: {
-        accessKeyId: configService.getOrThrow<string>('AWS_ACCESS_KEY_ID'),
-        secretAccessKey: configService.getOrThrow<string>(
-          'AWS_SECRET_ACCESS_KEY',
-        ),
-      },
+      credentials,
+      ...(endpoint && { endpoint, ...compat }),
     });
-    this.bucket = configService.getOrThrow<string>('AWS_BUCKET_NAME');
+    this.presigner =
+      publicEndpoint && publicEndpoint !== endpoint
+        ? new S3Client({
+            region: this.region,
+            credentials,
+            endpoint: publicEndpoint,
+            ...compat,
+          })
+        : this.s3;
+
+    this.objectUrlBase = publicEndpoint
+      ? forcePathStyle
+        ? `${publicEndpoint}/${this.bucket}/`
+        : `${publicEndpoint.replace('://', `://${this.bucket}.`)}/`
+      : `https://${this.bucket}.s3.${this.region}.amazonaws.com/`;
+  }
+
+  /**
+   * Self-hosted stores start empty. With S3_CREATE_BUCKET=true the bucket is
+   * created on boot if it does not exist yet.
+   */
+  async onModuleInit(): Promise<void> {
+    if (this.configService.get<string>('S3_CREATE_BUCKET') !== 'true') return;
+
+    // The store may still be starting alongside the API; wait for it.
+    const attempts = 10;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await this.s3.send(new HeadBucketCommand({ Bucket: this.bucket }));
+        return;
+      } catch (error: unknown) {
+        const status = (error as { $metadata?: { httpStatusCode?: number } })
+          .$metadata?.httpStatusCode;
+        if (status === 404) {
+          await this.s3.send(new CreateBucketCommand({ Bucket: this.bucket }));
+          this.logger.log(`Created storage bucket "${this.bucket}"`);
+          return;
+        }
+        if (attempt >= attempts) throw error;
+        this.logger.warn(
+          `Storage not reachable yet (attempt ${attempt}/${attempts}), retrying`,
+        );
+        await new Promise((r) => setTimeout(r, attempt * 1000));
+      }
+    }
+  }
+
+  /** Origin browsers load stored objects from, for the CSP. */
+  get publicOrigin(): string {
+    return new URL(this.objectUrlBase).origin;
   }
 
   // ---------------------------------------------------------------------------
@@ -62,7 +148,7 @@ export class UploadService {
   /**
    * Validates and uploads an image buffer to S3.
    *
-   * Security: performs magic byte validation via fileTypeFromBuffer() â€”
+   * Security: performs magic byte validation via fileTypeFromBuffer() —
    * the client-supplied mimeType is ignored entirely. The actual file header
    * bytes determine the accepted MIME type.
    *
@@ -70,12 +156,12 @@ export class UploadService {
    * URLs in API responses, or use getObjectStream() for proxied downloads.
    *
    * @returns The permanent S3 URL (private). Store this in the database.
-   *          Do NOT return this URL directly to clients â€” use getSignedUrl().
+   *          Do NOT return this URL directly to clients — use getSignedUrl().
    */
   async uploadFile(
     buffer: Buffer,
     originalName: string,
-    _mimeType: string, // ignored â€” we use magic bytes instead
+    _mimeType: string, // ignored — we use magic bytes instead
     folder = 'uploads',
   ): Promise<string> {
     const detected = await fileTypeFromBuffer(buffer);
@@ -90,9 +176,7 @@ export class UploadService {
     const sizeLimit = isPdf ? MAX_PDF_SIZE_MB : MAX_IMAGE_SIZE_MB;
     const sizeMB = buffer.length / (1024 * 1024);
     if (sizeMB > sizeLimit) {
-      throw new BadRequestException(
-        `File too large. Maximum: ${sizeLimit}MB`,
-      );
+      throw new BadRequestException(`File too large. Maximum: ${sizeLimit}MB`);
     }
 
     const uploadFolder = isPdf ? 'documents' : folder;
@@ -104,19 +188,19 @@ export class UploadService {
    *
    * Same magic byte security as uploadFile() but:
    *   - Allows up to 10MB (vs 5MB for general uploads)
-   *   - Only accepts jpeg/png/webp â€” gif is excluded from photo galleries
+   *   - Only accepts jpeg/png/webp — gif is excluded from photo galleries
    *
    * Used by PhotosService for both full-resolution images and Sharp-generated
    * thumbnails. The caller is responsible for generating the thumbnail buffer
    * before calling this method.
    *
    * @returns The permanent S3 URL (private). Store the extracted key in the DB.
-   *          Do NOT return this URL directly to clients â€” use getSignedUrl().
+   *          Do NOT return this URL directly to clients — use getSignedUrl().
    */
   async uploadPhoto(
     buffer: Buffer,
     originalName: string,
-    _mimeType: string, // ignored â€” magic bytes determine the actual type
+    _mimeType: string, // ignored — magic bytes determine the actual type
     folder = 'photos',
   ): Promise<string> {
     const detected = await fileTypeFromBuffer(buffer);
@@ -185,11 +269,11 @@ export class UploadService {
       );
 
     const command = new GetObjectCommand({ Bucket: this.bucket, Key: key });
-    return awsGetSignedUrl(this.s3, command, { expiresIn: ttl });
+    return awsGetSignedUrl(this.presigner, command, { expiresIn: ttl });
   }
 
   // ---------------------------------------------------------------------------
-  // Streaming â€” for authenticated proxy download endpoints
+  // Streaming — for authenticated proxy download endpoints
   // ---------------------------------------------------------------------------
 
   /**
@@ -247,7 +331,7 @@ export class UploadService {
 
   /**
    * Deletes an S3 object by URL or key.
-   * Errors are logged and swallowed â€” a failed delete never breaks the main flow.
+   * Errors are logged and swallowed — a failed delete never breaks the main flow.
    */
   async deleteFile(urlOrKey: string): Promise<void> {
     try {
@@ -268,11 +352,11 @@ export class UploadService {
   // ---------------------------------------------------------------------------
 
   /**
-   * Uploads a buffer to S3 with no ACL â€” objects are private by default.
+   * Uploads a buffer to S3 with no ACL — objects are private by default.
    *
    * IMPORTANT: Your S3 bucket must have "Block Public Access" enabled at the
-   * bucket level (AWS console â†’ S3 â†’ Bucket â†’ Permissions â†’ Block Public
-   * Access â†’ enable all four toggles). This ensures no object can ever be
+   * bucket level (AWS console → S3 → Bucket → Permissions → Block Public
+   * Access → enable all four toggles). This ensures no object can ever be
    * made public regardless of what any upload might specify.
    *
    * @returns Permanent (non-signed) S3 URL. Store in DB; sign before serving.
@@ -293,8 +377,8 @@ export class UploadService {
           Key: key,
           Body: buffer,
           ContentType: mimeType,
-          // No ACL â€” private by default. Access via getSignedUrl() or
-          // getObjectStream() only. Satisfies DPDP Act 2023 Â§4 and Â§6
+          // No ACL — private by default. Access via getSignedUrl() or
+          // getObjectStream() only. Satisfies DPDP Act 2023 §4 and §6
           // for student PII (purpose limitation, data minimisation).
         }),
       );
@@ -305,19 +389,22 @@ export class UploadService {
       throw new BadRequestException('File upload failed. Please try again.');
     }
 
-    return `https://${this.bucket}.s3.${this.region}.amazonaws.com/${key}`;
+    return `${this.objectUrlBase}${key}`;
   }
 
   /**
    * Extracts the S3 object key from either a full S3 URL or a bare key.
    *
    * "https://bucket.s3.ap-south-1.amazonaws.com/certificates/abc.pdf"
-   *   â†’ "certificates/abc.pdf"
+   *   → "certificates/abc.pdf"
    * "certificates/abc.pdf"
-   *   â†’ "certificates/abc.pdf"
+   *   → "certificates/abc.pdf"
    */
   extractKey(urlOrKey: string): string {
-    if (urlOrKey.startsWith('https://')) {
+    if (urlOrKey.startsWith(this.objectUrlBase)) {
+      return urlOrKey.slice(this.objectUrlBase.length);
+    }
+    if (/^https?:\/\//.test(urlOrKey)) {
       const match = urlOrKey.match(/\.amazonaws\.com\/(.+)$/);
       if (match?.[1]) return match[1];
     }

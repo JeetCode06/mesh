@@ -49,18 +49,26 @@ docs/      Architecture, self-hosting and contributor guides
 scripts/   Repository tooling
 ```
 
-## Running locally
+## Running it
 
-Requirements: Node.js 20+, Docker.
+**Full deployment** (one command, see [docs/self-hosting.md](docs/self-hosting.md)):
+
+```bash
+cp deploy/.env.example deploy/.env       # fill in secrets
+docker compose -f deploy/docker-compose.yml up -d --build
+# → http://localhost
+```
+
+**Development** (requires Node.js 20+ and Docker):
 
 ```bash
 # API
 cd backend
-cp .env.example .env          # fill in the values
-docker compose up -d          # Postgres + Redis
+cp .env.example .env          # defaults match the dev services below
+docker compose up -d          # Postgres, Redis, file storage
 npm install
 npm run migration:run
-npm run start:dev             # http://localhost:3000/api/v1
+npm run start:dev             # http://localhost:3000/api/v1, docs at /docs
 
 # Web app
 cd ../web

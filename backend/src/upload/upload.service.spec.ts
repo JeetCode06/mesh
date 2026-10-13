@@ -13,6 +13,8 @@ jest.mock('@aws-sdk/client-s3', () => ({
   PutObjectCommand: jest.fn(),
   DeleteObjectCommand: jest.fn(),
   GetObjectCommand: jest.fn(),
+  HeadBucketCommand: jest.fn(),
+  CreateBucketCommand: jest.fn(),
 }));
 
 jest.mock('@aws-sdk/s3-request-presigner', () => ({
@@ -29,7 +31,10 @@ describe('UploadService', () => {
 
   beforeEach(async () => {
     mockConfigService = {
-      get: jest.fn().mockReturnValue('bucket-name'),
+      get: jest.fn(
+        (key: string, fallback?: string) =>
+          ({ AWS_REGION: 'ap-south-1' })[key] ?? fallback,
+      ),
       getOrThrow: jest.fn().mockReturnValue('bucket-name'),
     };
 
@@ -78,6 +83,54 @@ describe('UploadService', () => {
       const result = await service.uploadPdf(buffer, fileName);
 
       expect(result).toBeDefined();
+    });
+  });
+
+  describe('object URLs', () => {
+    const build = async (env: Record<string, string>) => {
+      const module = await Test.createTestingModule({
+        providers: [
+          UploadService,
+          {
+            provide: ConfigService,
+            useValue: {
+              get: jest.fn(
+                (key: string, fallback?: string) => env[key] ?? fallback,
+              ),
+              getOrThrow: jest.fn().mockReturnValue('mesh'),
+            },
+          },
+        ],
+      }).compile();
+      return module.get(UploadService);
+    };
+
+    it('uses AWS virtual-hosted URLs by default', async () => {
+      const svc = await build({ AWS_REGION: 'ap-south-1' });
+      expect(svc.publicOrigin).toBe('https://mesh.s3.ap-south-1.amazonaws.com');
+      expect(
+        svc.extractKey('https://mesh.s3.ap-south-1.amazonaws.com/a/b.png'),
+      ).toBe('a/b.png');
+    });
+
+    it('uses path-style URLs on the public endpoint for S3-compatible stores', async () => {
+      const svc = await build({
+        S3_ENDPOINT: 'http://minio:9000',
+        S3_PUBLIC_ENDPOINT: 'http://localhost:9000/',
+      });
+      expect(svc.publicOrigin).toBe('http://localhost:9000');
+      expect(svc.extractKey('http://localhost:9000/mesh/posters/x.jpg')).toBe(
+        'posters/x.jpg',
+      );
+      const url = await svc.uploadFile(Buffer.from('x'), 'x.jpg', 'image/jpeg');
+      expect(url.startsWith('http://localhost:9000/mesh/')).toBe(true);
+    });
+
+    it('passes bare keys through', async () => {
+      const svc = await build({});
+      expect(svc.extractKey('certificates/abc.pdf')).toBe(
+        'certificates/abc.pdf',
+      );
     });
   });
 });

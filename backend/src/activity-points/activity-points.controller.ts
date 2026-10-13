@@ -80,7 +80,8 @@ export class ActivityPointsController {
   @Get('claims/mine')
   getMyClaims(@Req() req: Request, @Query('userId') userId?: string) {
     const isFaOrAdmin =
-      req.user!.role === UserRole.FACULTY_ADVISOR || isAdminOrAbove(req.user!.role);
+      req.user!.role === UserRole.FACULTY_ADVISOR ||
+      isAdminOrAbove(req.user!.role);
     const targetId = isFaOrAdmin && userId ? userId : req.user!.id;
     return this.service.getMyClaims(targetId);
   }
@@ -88,7 +89,8 @@ export class ActivityPointsController {
   @Get('mine')
   getMyPoints(@Req() req: Request, @Query('userId') userId?: string) {
     const isFaOrAdmin =
-      req.user!.role === UserRole.FACULTY_ADVISOR || isAdminOrAbove(req.user!.role);
+      req.user!.role === UserRole.FACULTY_ADVISOR ||
+      isAdminOrAbove(req.user!.role);
     const targetId = isFaOrAdmin && userId ? userId : req.user!.id;
     return this.service.getMyPoints(targetId);
   }

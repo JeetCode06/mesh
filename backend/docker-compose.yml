@@ -1,21 +1,50 @@
+# Local development services. Run the API itself with `npm run start:dev`.
+# Host ports can be moved with MESH_DB_PORT, MESH_REDIS_PORT, MESH_STORAGE_PORT
+# (then update DB_PORT, REDIS_PORT, S3_ENDPOINT in .env to match).
+# For the full deployment see deploy/docker-compose.yml.
 services:
   postgres:
-    image: postgres:15-alpine
-    restart: always
+    image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: mesh
     ports:
-      - "5432:5432"
+      - "${MESH_DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
   redis:
     image: redis:7-alpine
-    restart: always
+    restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "${MESH_REDIS_PORT:-6379}:6379"
+
+  # S3-compatible file storage (SeaweedFS).
+  storage:
+    image: chrislusf/seaweedfs:3.80
+    restart: unless-stopped
+    environment:
+      STORAGE_ACCESS_KEY: mesh
+      STORAGE_SECRET_KEY: mesh-dev-secret
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        printf '{"identities":[{"name":"mesh","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'
+        "$$STORAGE_ACCESS_KEY" "$$STORAGE_SECRET_KEY" > /tmp/s3.json &&
+        exec weed server -ip.bind=0.0.0.0 -dir=/data -s3 -s3.port=9000 -s3.config=/tmp/s3.json
+        -master.volumeSizeLimitMB=256 -volume.max=0
+    ports:
+      - "${MESH_STORAGE_PORT:-9000}:9000"
+    volumes:
+      - storage_data:/data
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "9000"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
 volumes:
   postgres_data:
+  storage_data:

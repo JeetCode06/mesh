@@ -40,8 +40,6 @@ export default function EventsPage() {
 
   useEffect(() => {
     if (state.status !== "authenticated") return;
-    setLoading(true);
-    setSearch("");
     getEvents({ timeframe, limit: 50 })
       .then((result) => setEvents(result.data))
       .catch(() => setEvents([]))
@@ -79,7 +77,11 @@ export default function EventsPage() {
             {TIMEFRAMES.map(({ label, value }) => (
               <button
                 key={label}
-                onClick={() => setTimeframe(value)}
+                onClick={() => {
+                  setLoading(true);
+                  setSearch("");
+                  setTimeframe(value);
+                }}
                 className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition ${
                   timeframe === value
                     ? "bg-primary text-white"

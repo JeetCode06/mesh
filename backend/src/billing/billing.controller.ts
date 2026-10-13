@@ -1,4 +1,4 @@
-﻿import { UserRole } from '../users/entities/user.entity';
+import { UserRole } from '../users/entities/user.entity';
 import { ForbiddenException } from '@nestjs/common';
 import {
   Body,
@@ -58,7 +58,7 @@ export class BillingController {
     private readonly configService: ConfigService,
   ) {}
 
-  /** College admin â€” view their own plan, usage, and billing status. */
+  /** College admin — view their own plan, usage, and billing status. */
   @Get()
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: 'Get current plan, usage, and billing details' })
@@ -72,7 +72,7 @@ export class BillingController {
   }
 
   /**
-   * College admin â€” initiate an upgrade to a paid plan.
+   * College admin — initiate an upgrade to a paid plan.
    * Returns a Razorpay short_url for the admin to complete payment.
    * The subscription activates when Razorpay fires subscription.activated
    * on the /admin/billing/webhook route below.
@@ -82,8 +82,7 @@ export class BillingController {
   @HttpCode(HttpStatus.ACCEPTED)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({
-    summary:
-      'Initiate upgrade to a paid plan â€” returns Razorpay payment link',
+    summary: 'Initiate upgrade to a paid plan — returns Razorpay payment link',
   })
   initiateUpgrade(
     @Request() req: ExpressRequest,
@@ -96,7 +95,7 @@ export class BillingController {
     );
   }
 
-  /** SUPERADMIN only â€” set a per-college feature flag override. */
+  /** SUPERADMIN only — set a per-college feature flag override. */
   @Patch('feature-override')
   @UseGuards(AuthGuard('jwt'), SuperAdminGuard)
   @ApiOperation({
@@ -114,7 +113,7 @@ export class BillingController {
    * Razorpay subscription lifecycle webhook.
    *
    * Register this URL in the Razorpay dashboard under:
-   *   Settings â†’ Webhooks â†’ Add New Webhook
+   *   Settings → Webhooks → Add New Webhook
    *   URL: https://your-domain.com/api/v1/admin/billing/webhook
    *   Events to subscribe:
    *     subscription.activated
@@ -126,9 +125,9 @@ export class BillingController {
    * Security:
    *   - RazorpayIpGuard rejects non-Razorpay source IPs (configure RAZORPAY_WEBHOOK_IPS)
    *   - HMAC-SHA256 signature verified against RAZORPAY_WEBHOOK_SECRET before processing
-   *   - Raw body used for HMAC (attached by RawBodyMiddleware â€” same middleware as /payments/webhook)
+   *   - Raw body used for HMAC (attached by RawBodyMiddleware — same middleware as /payments/webhook)
    *
-   * Note: This endpoint is NOT JWT-protected â€” Razorpay calls it directly.
+   * Note: This endpoint is NOT JWT-protected — Razorpay calls it directly.
    */
   @Post('webhook')
   @UseGuards(RazorpayIpGuard)

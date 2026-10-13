@@ -1,0 +1,60 @@
+# Mesh college configuration — template.
+#
+# Copy this file, fill it in for your college, and point the API at it with
+# COLLEGE_CONFIG=/path/to/college.yourcollege.yaml. The API validates the file
+# on start and refuses to boot if anything is wrong, naming the bad field.
+
+# Full and short name, shown in the app and in emails.
+name: Example Institute of Technology
+short_name: EIT
+location: Example City
+
+# IANA timezone used for dates in emails, reminders and generated documents.
+timezone: Asia/Kolkata
+
+# Only addresses on these domains can sign up or sign in (exact match after "@").
+email_domains:
+  - example.edu
+
+# Optional. A JavaScript regex applied to a student's email at sign-up to fill
+# in their cohort. Use named groups: programme (one letter), batch_year (two
+# digits) and department (two or three letters). Remove the line to disable.
+roll_number_pattern: '^[a-z]+_(?<programme>[bmp])(?<batch_year>\d{2})\d+(?<department>[a-z]{2,3})@'
+
+branding:
+  primary_color: "#FFA600"   # hex, used for accents and emails
+  email_from_name: Mesh EIT  # sender name on outgoing email
+
+# Programme codes (the "programme" group above) and their display names.
+programmes:
+  B: Bachelors
+  M: Masters
+  P: PhD
+
+# Department codes (the "department" group above) and their display names.
+departments:
+  CS: Computer Science and Engineering
+  EE: Electrical Engineering
+  ME: Mechanical Engineering
+
+# Activity points. Remove this whole section if your college has none.
+activity_points:
+  # Points a student needs to meet the requirement.
+  minimums:
+    institute: 20
+    department: 20
+    total: 80
+  # What students can claim points for. activity_type is a stable identifier;
+  # change labels freely, but do not rename activity types once in use.
+  rules:
+    - activity_type: event_volunteer
+      label: Student volunteer at event
+      category: INSTITUTE        # INSTITUTE or DEPARTMENT
+      points: 2
+      description: Student volunteer for a club event
+    - activity_type: club_member
+      label: Club member (per semester)
+      category: INSTITUTE
+      points: 2
+      max_points: 10             # optional cap across all claims of this type
+      description: Active member of a recognised club

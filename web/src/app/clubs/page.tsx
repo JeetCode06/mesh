@@ -138,7 +138,7 @@ export default function ClubsPage() {
         ) : clubs.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <p className="text-lg font-semibold text-text-primary">No clubs yet</p>
-            <p className="mt-1 text-sm text-text-secondary">Clubs will appear here once they're added to the platform.</p>
+            <p className="mt-1 text-sm text-text-secondary">Clubs will appear here once they&apos;re added to the platform.</p>
           </div>
         ) : (
           <div className="flex flex-col gap-3">

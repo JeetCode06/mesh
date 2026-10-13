@@ -27,8 +27,10 @@ export class SeedService {
     private membershipRepo: Repository<ClubMembership>,
     @InjectRepository(Category) private categoryRepo: Repository<Category>,
     @InjectRepository(Event) private eventRepo: Repository<Event>,
-    @InjectRepository(ActivityPointRule) private ruleRepo: Repository<ActivityPointRule>,
-    @InjectRepository(FacultyAdvisor) private faRepo: Repository<FacultyAdvisor>,
+    @InjectRepository(ActivityPointRule)
+    private ruleRepo: Repository<ActivityPointRule>,
+    @InjectRepository(FacultyAdvisor)
+    private faRepo: Repository<FacultyAdvisor>,
   ) {}
 
   async run() {
@@ -194,7 +196,9 @@ export class SeedService {
     }
 
     // FA account — advises CS 2022 batch
-    let fa = await this.userRepo.findOne({ where: { email: 'fa_cs@nitc.ac.in' } });
+    let fa = await this.userRepo.findOne({
+      where: { email: 'fa_cs@nitc.ac.in' },
+    });
     if (!fa) {
       fa = await this.userRepo.save({
         name: 'Dr. Priya Nair',
@@ -206,13 +210,21 @@ export class SeedService {
         department: 'CS',
       });
     }
-    const existingFaRecord = await this.faRepo.findOne({ where: { user_id: fa.id, department: 'CS', batch_year: 2022 } });
+    const existingFaRecord = await this.faRepo.findOne({
+      where: { user_id: fa.id, department: 'CS', batch_year: 2022 },
+    });
     if (!existingFaRecord) {
-      await this.faRepo.save({ user_id: fa.id, department: 'CS', batch_year: 2022 });
+      await this.faRepo.save({
+        user_id: fa.id,
+        department: 'CS',
+        batch_year: 2022,
+      });
     }
 
     // Admin account
-    let admin = await this.userRepo.findOne({ where: { email: 'admin@nitc.ac.in' } });
+    const admin = await this.userRepo.findOne({
+      where: { email: 'admin@nitc.ac.in' },
+    });
     if (!admin) {
       await this.userRepo.save({
         name: 'Admin NITC',
@@ -225,22 +237,108 @@ export class SeedService {
     }
 
     const defaultRules = [
-      { activity_type: 'club_member', label: 'Club Membership (per semester)', category: ActivityCategory.INSTITUTE, points: 5, max_points: 30, description: 'Active member of a registered club for a semester' },
-      { activity_type: 'club_office_bearer', label: 'Club Office Bearer (per semester)', category: ActivityCategory.INSTITUTE, points: 10, max_points: 40, description: 'Secretary, treasurer, or other office bearer role' },
-      { activity_type: 'club_lead', label: 'Club Lead / President (per semester)', category: ActivityCategory.INSTITUTE, points: 15, max_points: 50, description: 'President or lead of a registered club' },
-      { activity_type: 'event_attended', label: 'Event Attendance', category: ActivityCategory.INSTITUTE, points: 2, max_points: 20, description: 'Attended a registered college event' },
-      { activity_type: 'event_organised', label: 'Event Organisation', category: ActivityCategory.INSTITUTE, points: 10, max_points: 40, description: 'Organised or co-organised a college event' },
-      { activity_type: 'paper_published', label: 'Research Paper Published', category: ActivityCategory.DEPARTMENT, points: 20, max_points: null, description: 'Published in a peer-reviewed journal or conference' },
-      { activity_type: 'project_internship', label: 'Internship / Project', category: ActivityCategory.DEPARTMENT, points: 15, max_points: 30, description: 'Completed an internship or external project' },
-      { activity_type: 'hackathon_participation', label: 'Hackathon Participation', category: ActivityCategory.INSTITUTE, points: 5, max_points: 20, description: 'Participated in a hackathon' },
-      { activity_type: 'hackathon_winner', label: 'Hackathon Winner', category: ActivityCategory.INSTITUTE, points: 15, max_points: null, description: 'Won a prize at a hackathon' },
-      { activity_type: 'sports_participation', label: 'Sports Participation', category: ActivityCategory.INSTITUTE, points: 5, max_points: 20, description: 'Participated in inter-college or intra-college sports' },
-      { activity_type: 'nss_ncc', label: 'NSS / NCC Activity', category: ActivityCategory.INSTITUTE, points: 5, max_points: 20, description: 'Participated in NSS/NCC activities' },
-      { activity_type: 'cultural_participation', label: 'Cultural Event Participation', category: ActivityCategory.INSTITUTE, points: 5, max_points: 20, description: 'Performed or competed in cultural events' },
+      {
+        activity_type: 'club_member',
+        label: 'Club Membership (per semester)',
+        category: ActivityCategory.INSTITUTE,
+        points: 5,
+        max_points: 30,
+        description: 'Active member of a registered club for a semester',
+      },
+      {
+        activity_type: 'club_office_bearer',
+        label: 'Club Office Bearer (per semester)',
+        category: ActivityCategory.INSTITUTE,
+        points: 10,
+        max_points: 40,
+        description: 'Secretary, treasurer, or other office bearer role',
+      },
+      {
+        activity_type: 'club_lead',
+        label: 'Club Lead / President (per semester)',
+        category: ActivityCategory.INSTITUTE,
+        points: 15,
+        max_points: 50,
+        description: 'President or lead of a registered club',
+      },
+      {
+        activity_type: 'event_attended',
+        label: 'Event Attendance',
+        category: ActivityCategory.INSTITUTE,
+        points: 2,
+        max_points: 20,
+        description: 'Attended a registered college event',
+      },
+      {
+        activity_type: 'event_organised',
+        label: 'Event Organisation',
+        category: ActivityCategory.INSTITUTE,
+        points: 10,
+        max_points: 40,
+        description: 'Organised or co-organised a college event',
+      },
+      {
+        activity_type: 'paper_published',
+        label: 'Research Paper Published',
+        category: ActivityCategory.DEPARTMENT,
+        points: 20,
+        max_points: null,
+        description: 'Published in a peer-reviewed journal or conference',
+      },
+      {
+        activity_type: 'project_internship',
+        label: 'Internship / Project',
+        category: ActivityCategory.DEPARTMENT,
+        points: 15,
+        max_points: 30,
+        description: 'Completed an internship or external project',
+      },
+      {
+        activity_type: 'hackathon_participation',
+        label: 'Hackathon Participation',
+        category: ActivityCategory.INSTITUTE,
+        points: 5,
+        max_points: 20,
+        description: 'Participated in a hackathon',
+      },
+      {
+        activity_type: 'hackathon_winner',
+        label: 'Hackathon Winner',
+        category: ActivityCategory.INSTITUTE,
+        points: 15,
+        max_points: null,
+        description: 'Won a prize at a hackathon',
+      },
+      {
+        activity_type: 'sports_participation',
+        label: 'Sports Participation',
+        category: ActivityCategory.INSTITUTE,
+        points: 5,
+        max_points: 20,
+        description: 'Participated in inter-college or intra-college sports',
+      },
+      {
+        activity_type: 'nss_ncc',
+        label: 'NSS / NCC Activity',
+        category: ActivityCategory.INSTITUTE,
+        points: 5,
+        max_points: 20,
+        description: 'Participated in NSS/NCC activities',
+      },
+      {
+        activity_type: 'cultural_participation',
+        label: 'Cultural Event Participation',
+        category: ActivityCategory.INSTITUTE,
+        points: 5,
+        max_points: 20,
+        description: 'Performed or competed in cultural events',
+      },
     ];
 
     for (const rule of defaultRules) {
-      const exists = await this.ruleRepo.findOne({ where: { activity_type: rule.activity_type } });
+      const exists = await this.ruleRepo.findOne({
+        where: { activity_type: rule.activity_type },
+      });
       if (!exists) await this.ruleRepo.save(rule);
     }
 
@@ -252,9 +350,21 @@ export class SeedService {
         event: hackfest.title,
       },
       test_credentials: [
-        { email: 'riya_b22001cs@nitc.ac.in', password: 'secret123', role: 'STUDENT + CLUB LEAD' },
-        { email: 'rahul_b22001ec@nitc.ac.in', password: 'secret123', role: 'STUDENT + MEMBER' },
-        { email: 'fa_cs@nitc.ac.in', password: 'secret123', role: 'FACULTY_ADVISOR (CS 2022)' },
+        {
+          email: 'riya_b22001cs@nitc.ac.in',
+          password: 'secret123',
+          role: 'STUDENT + CLUB LEAD',
+        },
+        {
+          email: 'rahul_b22001ec@nitc.ac.in',
+          password: 'secret123',
+          role: 'STUDENT + MEMBER',
+        },
+        {
+          email: 'fa_cs@nitc.ac.in',
+          password: 'secret123',
+          role: 'FACULTY_ADVISOR (CS 2022)',
+        },
         { email: 'admin@nitc.ac.in', password: 'secret123', role: 'ADMIN' },
       ],
     };

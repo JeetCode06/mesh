@@ -337,9 +337,9 @@ export class FacultyAdvisorService {
       });
     });
 
-    const approvedTotal = disputes
-      .filter((d) => d.status === DisputeStatus.APPROVED)
-      .length;
+    const approvedTotal = disputes.filter(
+      (d) => d.status === DisputeStatus.APPROVED,
+    ).length;
     const pendingTotal = disputes.filter(
       (d) => d.status === DisputeStatus.PENDING,
     ).length;
@@ -411,10 +411,16 @@ export class FacultyAdvisorService {
             }),
             new Paragraph({ text: '' }),
             new Paragraph({
-              children: [new TextRun({ text: 'Faculty Advisor Signature: ___________________________' })],
+              children: [
+                new TextRun({
+                  text: 'Faculty Advisor Signature: ___________________________',
+                }),
+              ],
             }),
             new Paragraph({
-              children: [new TextRun({ text: 'Date: ___________________________' })],
+              children: [
+                new TextRun({ text: 'Date: ___________________________' }),
+              ],
             }),
           ],
         },

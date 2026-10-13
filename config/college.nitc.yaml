@@ -1,0 +1,221 @@
+# Mesh college configuration for NIT Calicut.
+# Everything that differs between colleges lives here. The API reads this file
+# on start (COLLEGE_CONFIG), validates it, and refuses to boot if it is invalid.
+# See college.example.yaml for a commented template.
+name: National Institute of Technology Calicut
+short_name: NITC
+location: Kozhikode, Kerala
+timezone: Asia/Kolkata
+email_domains:
+  - nitc.ac.in
+roll_number_pattern: '^[a-z]+_(?<programme>[bmp])(?<batch_year>\d{2})\d+(?<department>[a-z]{2,3})@'
+branding:
+  primary_color: "#FFA600"
+  email_from_name: Mesh NITC
+programmes:
+  B: Bachelors
+  M: Masters
+  P: PhD
+departments:
+  CS: Computer Science and Engineering
+  EC: Electronics and Communication Engineering
+  EE: Electrical Engineering
+  ME: Mechanical Engineering
+  CE: Civil Engineering
+  CH: Chemical Engineering
+  BT: Bioscience and Engineering
+  MA: Mathematics
+  PH: Physics
+  CY: Chemistry
+  AP: Architecture and Planning
+  MS: Materials Science and Engineering
+  MT: Materials Science and Engineering
+  HS: Humanities, Arts and Social Sciences
+  MG: Management Studies
+activity_points:
+  minimums:
+    institute: 20
+    department: 20
+    total: 80
+  rules:
+    - activity_type: paper_presentation_external
+      label: Paper/Talk at external conference or workshop
+      category: INSTITUTE
+      points: 10
+      description: Presenting at a reputed conference/workshop/symposium outside the institute
+    - activity_type: paper_presentation_internal
+      label: Paper/Talk at internal conference or workshop
+      category: INSTITUTE
+      points: 5
+      description: Presenting at a conference/workshop/symposium within the institute
+    - activity_type: conference_participation
+      label: Attending conference, workshop, or invited lecture
+      category: INSTITUTE
+      points: 3
+      description: Participating (not presenting) in a reputed conference/workshop/symposium/invited lecture
+    - activity_type: presentation_prize
+      label: Prize for paper/talk presentation
+      category: INSTITUTE
+      points: 5
+      description: Prize winner at any presentation event
+    - activity_type: event_coordinator
+      label: Event coordinator
+      category: INSTITUTE
+      points: 5
+      description: Coordinator of a club/section/centre event
+    - activity_type: event_team_lead
+      label: Event team lead
+      category: INSTITUTE
+      points: 3
+      description: Team lead for a club/section/centre event
+    - activity_type: event_volunteer
+      label: Student volunteer at event
+      category: INSTITUTE
+      points: 2
+      description: Student volunteer for a club/section/centre/other event
+    - activity_type: club_office_bearer
+      label: Club/chapter office bearer (per semester)
+      category: INSTITUTE
+      points: 3
+      description: Office bearer of a club or student chapter
+    - activity_type: club_member
+      label: Club/chapter member (per semester)
+      category: INSTITUTE
+      points: 2
+      description: Member of a club or student chapter
+    - activity_type: sac_executive
+      label: SAC Executive Member (per semester)
+      category: INSTITUTE
+      points: 10
+      description: Student Activity Council executive member
+    - activity_type: competition_institute_participation
+      label: Institute-level competition participation
+      category: INSTITUTE
+      points: 5
+    - activity_type: competition_institute_prize
+      label: Institute-level competition prize
+      category: INSTITUTE
+      points: 10
+    - activity_type: competition_district_participation
+      label: District-level competition participation
+      category: INSTITUTE
+      points: 10
+    - activity_type: competition_district_prize
+      label: District-level competition prize
+      category: INSTITUTE
+      points: 15
+    - activity_type: competition_state_participation
+      label: State-level competition participation
+      category: INSTITUTE
+      points: 15
+    - activity_type: competition_state_prize
+      label: State-level competition prize
+      category: INSTITUTE
+      points: 20
+    - activity_type: competition_national_participation
+      label: National-level competition participation
+      category: INSTITUTE
+      points: 20
+    - activity_type: competition_national_prize
+      label: National-level competition prize
+      category: INSTITUTE
+      points: 25
+    - activity_type: nss_basic_activity
+      label: NSS basic activity (cleaning drive, blood donation, etc)
+      category: INSTITUTE
+      points: 5
+    - activity_type: nss_advanced_activity
+      label: NSS advanced activity (workshop, sports day, etc)
+      category: INSTITUTE
+      points: 10
+    - activity_type: nss_annual_camp
+      label: NSS Annual Camp
+      category: INSTITUTE
+      points: 20
+    - activity_type: ncc_institutional_training
+      label: NCC institutional training (per semester, 50 hrs)
+      category: INSTITUTE
+      points: 5
+    - activity_type: ncc_camp
+      label: NCC camp training (per camp, 10 days)
+      category: INSTITUTE
+      points: 8
+    - activity_type: ncc_special_camp
+      label: NCC special camp (group/directorate/national/YIP)
+      category: INSTITUTE
+      points: 10
+    - activity_type: ncc_b_certificate
+      label: NCC B Certificate (2nd year, group level)
+      category: INSTITUTE
+      points: 15
+    - activity_type: ncc_c_certificate
+      label: NCC C Certificate (3rd year, directorate level)
+      category: INSTITUTE
+      points: 30
+    - activity_type: mandatory_env_studies
+      label: Environmental Studies activity
+      category: DEPARTMENT
+      points: 5
+      description: Mandatory — complete within first two years
+    - activity_type: mandatory_value_education
+      label: Value Education activity
+      category: DEPARTMENT
+      points: 5
+      description: Mandatory — complete within first two years
+    - activity_type: mandatory_indian_constitution
+      label: Indian Constitution activity
+      category: DEPARTMENT
+      points: 5
+      description: Mandatory — complete within first two years
+    - activity_type: mandatory_sustainable_tech
+      label: Sustainable Technologies activity
+      category: DEPARTMENT
+      points: 5
+      description: Mandatory — complete within first two years
+    - activity_type: dept_assoc_office_bearer
+      label: Department association office bearer (per semester)
+      category: DEPARTMENT
+      points: 5
+    - activity_type: dept_assoc_coordinator
+      label: Student coordinator for department event
+      category: DEPARTMENT
+      points: 5
+    - activity_type: dept_assoc_participation
+      label: Participation in department association event
+      category: DEPARTMENT
+      points: 2
+    - activity_type: dept_assoc_prize
+      label: Prize in department association event
+      category: DEPARTMENT
+      points: 5
+    - activity_type: dept_volunteering
+      label: Volunteering for department event
+      category: DEPARTMENT
+      points: 3
+    - activity_type: dept_event_participation
+      label: Participation in department event/talk/workshop
+      category: DEPARTMENT
+      points: 2
+    - activity_type: dept_event_prize
+      label: Prize in department event
+      category: DEPARTMENT
+      points: 5
+    - activity_type: fa_class_rep
+      label: Class representative (per semester)
+      category: DEPARTMENT
+      points: 5
+    - activity_type: fa_assigned_activity
+      label: FA-assigned activity
+      category: DEPARTMENT
+      points: 2
+    - activity_type: mooc_course
+      label: MOOC/online course completion
+      category: DEPARTMENT
+      points: 5
+      max_points: 20
+      description: NPTEL, Coursera, etc. — capped at 20 pts total. Must not overlap with credited courses.
+    - activity_type: internship
+      label: Internship / industrial visit / project
+      category: DEPARTMENT
+      points: 5
+      description: FA decides exact points (2–10) based on department policy. Override in review.

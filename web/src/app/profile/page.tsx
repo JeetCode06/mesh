@@ -11,6 +11,8 @@ import { useToast } from "@/components/toast";
 import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
 import type { MyPointsResult } from "@/lib/api/types";
+import type { Meta } from "@/lib/api/meta";
+import { departmentLabel, programmeLabel, useMeta } from "@/lib/meta/meta-context";
 
 const ROLE_LABELS: Record<string, string> = {
   STUDENT: "Student",
@@ -20,47 +22,18 @@ const ROLE_LABELS: Record<string, string> = {
   GUEST: "Guest",
 };
 
-const PROGRAMME_LABELS: Record<string, string> = {
-  B: "Bachelors",
-  M: "Masters",
-  P: "PhD",
-};
-
-const DEPARTMENT_LABELS: Record<string, string> = {
-  CS: "Computer Science and Engineering",
-  EC: "Electronics and Communication Engineering",
-  EE: "Electrical Engineering",
-  ME: "Mechanical Engineering",
-  CE: "Civil Engineering",
-  CH: "Chemical Engineering",
-  BT: "Bioscience and Engineering",
-  MA: "Mathematics",
-  PH: "Physics",
-  CY: "Chemistry",
-  AP: "Architecture and Planning",
-  MS: "Materials Science and Engineering",
-  MT: "Materials Science and Engineering",
-  HS: "Humanities, Arts and Social Sciences",
-  MG: "Management Studies",
-};
-
-function deptLabel(code: string | null | undefined) {
-  if (!code) return "-";
-  return DEPARTMENT_LABELS[code.toUpperCase()] ?? code;
-}
-
-function studentDeptLabel(programme: string | null | undefined, department: string | null | undefined) {
+function studentDeptLabel(meta: Meta | null, programme: string | null | undefined, department: string | null | undefined) {
   if (!department) return "-";
-  const dept = deptLabel(department);
+  const dept = departmentLabel(meta, department);
   if (!programme) return dept;
-  const prog = PROGRAMME_LABELS[programme.toUpperCase()] ?? programme;
-  return `${prog} in ${dept}`;
+  return `${programmeLabel(meta, programme)} in ${dept}`;
 }
 
 interface EditState { name: string; department: string; batch_year: string; }
 
 export default function ProfilePage() {
   const { state, logout, refreshUser } = useAuth();
+  const meta = useMeta();
   const router = useRouter();
   const { toast } = useToast();
   const [editing, setEditing] = useState(false);
@@ -75,11 +48,6 @@ export default function ProfilePage() {
   useEffect(() => {
     if (state.status !== "authenticated") return;
     const u = state.user;
-    setForm({
-      name: u.name ?? "",
-      department: u.department ?? "",
-      batch_year: u.batch_year ? String(u.batch_year) : "",
-    });
     if (u.role === "STUDENT") {
       getMyPoints().then(setPoints).catch(() => null);
     }
@@ -144,7 +112,10 @@ export default function ProfilePage() {
           <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-divider">
             <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Details</p>
             {!editing && (
-              <button onClick={() => setEditing(true)} className="text-xs font-semibold text-primary hover:opacity-70 transition">
+              <button onClick={() => {
+                setForm({ name: user.name ?? "", department: user.department ?? "", batch_year: user.batch_year ? String(user.batch_year) : "" });
+                setEditing(true);
+              }} className="text-xs font-semibold text-primary hover:opacity-70 transition">
                 Edit
               </button>
             )}
@@ -171,13 +142,13 @@ export default function ProfilePage() {
               {isStudent && (
                 <>
                   <InfoRow label="Roll no" value={user.roll_number ?? "-"} />
-                  <InfoRow label="Department" value={studentDeptLabel(user.programme, user.department)} />
+                  <InfoRow label="Department" value={studentDeptLabel(meta, user.programme, user.department)} />
                   <InfoRow label="Batch year" value={user.batch_year ? String(user.batch_year) : "-"} />
                 </>
               )}
 
               {isFA && (
-                <InfoRow label="Advises" value={deptLabel(user.department)} />
+                <InfoRow label="Advises" value={departmentLabel(meta, user.department)} />
               )}
 
               <InfoRow label="Verified" value={user.is_verified ? "Yes" : "No"} />

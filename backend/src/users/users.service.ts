@@ -117,7 +117,10 @@ export class UsersService {
       if (dto.interest_category_ids?.length) {
         await this.interestRepo.delete({ user_id: userId });
         const interests = dto.interest_category_ids.map((categoryId) =>
-          this.interestRepo.create({ user_id: userId, category_id: categoryId }),
+          this.interestRepo.create({
+            user_id: userId,
+            category_id: categoryId,
+          }),
         );
         await this.interestRepo.save(interests);
       }

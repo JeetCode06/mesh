@@ -8,7 +8,6 @@ describe('RemindersController', () => {
 
   beforeEach(async () => {
     mockService = {
-      createReminder: jest.fn().mockResolvedValue({ id: 'rem-1' }),
       getReminders: jest.fn().mockResolvedValue([]),
       deleteReminder: jest.fn().mockResolvedValue({}),
     };
@@ -19,16 +18,6 @@ describe('RemindersController', () => {
     }).compile();
 
     controller = module.get<RemindersController>(RemindersController);
-  });
-
-  describe('createReminder', () => {
-    it('should create reminder', async () => {
-      const createDto = { event_id: 'event-1', scheduled_at: new Date() };
-      const result = await controller.createReminder(createDto, {
-        user: { id: 'user-1' },
-      });
-      expect(result).toHaveProperty('id');
-    });
   });
 
   describe('getReminders', () => {

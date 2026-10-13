@@ -1,16 +1,22 @@
 import {
   Controller,
-  Get,
-  Post,
   Delete,
-  Body,
+  Get,
   Param,
+  ParseUUIDPipe,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request as ExpressRequest } from 'express';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RemindersService } from './reminders.service';
 
+/**
+ * Reminders are scheduled automatically when a registration is confirmed.
+ * Users can list theirs and opt out of individual ones.
+ */
 @Controller('reminders')
+@UseGuards(JwtAuthGuard)
 export class RemindersController {
   constructor(private readonly remindersService: RemindersService) {}
 
@@ -19,13 +25,11 @@ export class RemindersController {
     return this.remindersService.getReminders(req.user!.id);
   }
 
-  @Post()
-  async createReminder(@Body() createDto: any, @Req() req: ExpressRequest) {
-    return this.remindersService.createReminder(req.user!.id, createDto);
-  }
-
   @Delete(':id')
-  async deleteReminder(@Param('id') id: string, @Req() req: ExpressRequest) {
+  async deleteReminder(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: ExpressRequest,
+  ) {
     return this.remindersService.deleteReminder(id, req.user!.id);
   }
 }

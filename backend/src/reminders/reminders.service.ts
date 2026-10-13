@@ -222,11 +222,6 @@ export class RemindersService {
     });
   }
 
-  async createReminder(userId: string, createDto: any): Promise<EventReminder> {
-    const reminder = this.reminderRepo.create(createDto);
-    return this.reminderRepo.save(reminder as any);
-  }
-
   async deleteReminder(id: string, userId?: string): Promise<void> {
     if (userId) {
       const reminder = await this.reminderRepo.findOne({

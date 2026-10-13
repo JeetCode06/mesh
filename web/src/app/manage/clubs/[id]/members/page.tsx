@@ -174,7 +174,7 @@ function MemberRow({
   onReject: () => void;
   loading: boolean;
 }) {
-  const student = (dispute as any).student as { name: string; roll_number: string | null } | undefined;
+  const student = dispute.student;
   const isVerified = dispute.lead_verified === true;
   const isRejected = dispute.lead_verified === false;
 

@@ -1,4 +1,4 @@
-﻿import { UserRole } from '../users/entities/user.entity';
+import { UserRole } from '../users/entities/user.entity';
 import { ForbiddenException } from '@nestjs/common';
 import {
   Body,
@@ -45,7 +45,7 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('signup')
   @ApiOperation({
-    summary: 'Register a new account â€” sends a 6-digit OTP to verify email',
+    summary: 'Register a new account — sends a 6-digit OTP to verify email',
   })
   signUp(@Body() dto: SignUpDto): Promise<unknown> {
     return this.authService.signUp(
@@ -143,7 +143,7 @@ export class AuthController {
   }
 
   // ---------------------------------------------------------------------------
-  // S.9 â€” Admin TOTP 2FA
+  // S.9 — Admin TOTP 2FA
   // ---------------------------------------------------------------------------
 
   /** Step 1 of enrollment: returns otpauth:// URI to scan + backup codes (shown once). */
@@ -153,7 +153,7 @@ export class AuthController {
   @Post('2fa/setup')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Generate TOTP secret and QR URI (Admin only â€” run once)',
+    summary: 'Generate TOTP secret and QR URI (Admin only — run once)',
   })
   setup2fa(@Request() req: ExpressRequest): Promise<unknown> {
     return this.totpService.setupTotp(req.user!.id, req.user!.email);
@@ -175,7 +175,7 @@ export class AuthController {
     return this.totpService.enableTotp(req.user!.id, dto.code);
   }
 
-  /** Disable 2FA â€” requires current TOTP code or a backup code. */
+  /** Disable 2FA — requires current TOTP code or a backup code. */
   @UseGuards(AuthGuard('jwt'))
   @ApiBearerAuth()
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
@@ -190,7 +190,7 @@ export class AuthController {
   }
 
   /**
-   * Second leg of admin login â€” exchange the 5-min temp_token + TOTP code
+   * Second leg of admin login — exchange the 5-min temp_token + TOTP code
    * for a full JWT pair with twofa_verified: true in the payload.
    */
   @UseGuards(TempTokenGuard)

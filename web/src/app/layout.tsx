@@ -6,6 +6,8 @@ import { ToastProvider } from "@/components/toast";
 import { TopNav } from "@/components/top-nav";
 import { MembershipConfirmGate } from "@/components/membership-confirm-gate";
 import { OnboardingRedirect } from "@/components/onboarding-redirect";
+import { SiteFooter } from "@/components/site-footer";
+import { MetaProvider } from "@/lib/meta/meta-context";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -25,14 +27,17 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-surface-base" suppressHydrationWarning>
-        <AuthProvider>
-          <ToastProvider>
-            <TopNav />
-            {children}
-            <OnboardingRedirect />
-            <MembershipConfirmGate />
-          </ToastProvider>
-        </AuthProvider>
+        <MetaProvider>
+          <AuthProvider>
+            <ToastProvider>
+              <TopNav />
+              {children}
+              <SiteFooter />
+              <OnboardingRedirect />
+              <MembershipConfirmGate />
+            </ToastProvider>
+          </AuthProvider>
+        </MetaProvider>
       </body>
     </html>
   );

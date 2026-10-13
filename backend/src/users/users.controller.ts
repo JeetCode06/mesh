@@ -54,7 +54,9 @@ export class UsersController {
         : (req.user!.collegeId as string);
 
     // FA can only list students, not other staff
-    const effectiveRole = isFa ? UserRole.STUDENT : (role as UserRole | undefined);
+    const effectiveRole = isFa
+      ? UserRole.STUDENT
+      : (role as UserRole | undefined);
 
     return this.usersService.findAll(
       collegeId,

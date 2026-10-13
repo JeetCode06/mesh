@@ -33,7 +33,10 @@ describe('UsersController', () => {
         { provide: getRepositoryToken(User), useValue: mockRepo() },
         { provide: getRepositoryToken(Registration), useValue: mockRepo() },
         { provide: getRepositoryToken(Team), useValue: mockRepo() },
-        { provide: getRepositoryToken(UserInterestCategory), useValue: mockRepo() },
+        {
+          provide: getRepositoryToken(UserInterestCategory),
+          useValue: mockRepo(),
+        },
         { provide: getRepositoryToken(ClubFollow), useValue: mockRepo() },
       ],
     }).compile();

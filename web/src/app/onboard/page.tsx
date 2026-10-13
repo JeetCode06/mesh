@@ -21,7 +21,7 @@ export default function OnboardPage() {
   const router = useRouter();
 
   const [step, setStep] = useState<Step>("name");
-  const [name, setName] = useState("");
+  const [nameDraft, setName] = useState<string | null>(null);
   const [dept, setDept] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
   const [clubs, setClubs] = useState<Club[]>([]);
@@ -31,10 +31,10 @@ export default function OnboardPage() {
   const [error, setError] = useState<string | null>(null);
 
   const isStudent = state.status === "authenticated" && !!state.user.programme;
+  const name = nameDraft ?? (state.status === "authenticated" ? state.user.name ?? "" : "");
 
   useEffect(() => {
     if (state.status === "authenticated") {
-      setName(state.user.name ?? "");
       if (state.user.onboarding_completed) {
         router.replace("/events");
       }

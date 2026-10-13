@@ -146,6 +146,7 @@ export interface PointDispute {
   semester: string | null;
   club_id: string | null;
   lead_verified: boolean | null;
+  student?: { name: string; roll_number: string | null };
   created_at: string;
   updated_at: string;
 }

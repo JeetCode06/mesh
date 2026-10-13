@@ -91,7 +91,9 @@ export class SchedulerService {
           startTime: new Date(ev.cert_deadline).toISOString(),
           label: 'Certificate template upload is overdue for this event.',
         });
-        this.logger.log(`Cert deadline alert sent to ${ev.lead_email} for event "${ev.title}"`);
+        this.logger.log(
+          `Cert deadline alert sent to ${ev.lead_email} for event "${ev.title}"`,
+        );
       }
     } catch (err: unknown) {
       this.logger.error('Cert deadline alert job failed', err);

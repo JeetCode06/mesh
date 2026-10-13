@@ -13,15 +13,11 @@ import {
 import { PointDispute, DisputeStatus } from './entities/point-dispute.entity';
 import { CreatePointRuleDto, ClaimPointsDto } from './dto/activity-points.dto';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
+import { CollegeConfigService } from '../college-config/college-config.service';
 import {
   paginateRepository,
   PaginatedResult,
 } from '../common/utils/pagination.util';
-
-// Minimum points required in each category to pass the Activity Credit requirement
-const INSTITUTE_MIN = 20;
-const DEPARTMENT_MIN = 20;
-const TOTAL_REQUIRED = 80;
 
 @Injectable()
 export class ActivityPointsService {
@@ -32,7 +28,19 @@ export class ActivityPointsService {
     private readonly disputeRepo: Repository<PointDispute>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly collegeConfig: CollegeConfigService,
   ) {}
+
+  /** Points needed per category to meet the requirement (college config). */
+  private get minimums() {
+    return (
+      this.collegeConfig.config.activity_points?.minimums ?? {
+        institute: 0,
+        department: 0,
+        total: 0,
+      }
+    );
+  }
 
   // ── Rules (admin) ──────────────────────────────────────────────────────
 
@@ -633,11 +641,19 @@ export class ActivityPointsService {
       if (pts <= 0) continue;
 
       if (rule?.max_points != null) {
-        const confirmedSoFar = typeAccumulator.get(claim.claimed_activity_type) ?? 0;
-        const pendingSoFar = pendingAccumulator.get(claim.claimed_activity_type) ?? 0;
-        const allowed = Math.max(0, rule.max_points - confirmedSoFar - pendingSoFar);
+        const confirmedSoFar =
+          typeAccumulator.get(claim.claimed_activity_type) ?? 0;
+        const pendingSoFar =
+          pendingAccumulator.get(claim.claimed_activity_type) ?? 0;
+        const allowed = Math.max(
+          0,
+          rule.max_points - confirmedSoFar - pendingSoFar,
+        );
         const actual = Math.min(pts, allowed);
-        pendingAccumulator.set(claim.claimed_activity_type, pendingSoFar + actual);
+        pendingAccumulator.set(
+          claim.claimed_activity_type,
+          pendingSoFar + actual,
+        );
         if (actual <= 0) continue;
         breakdown.push({
           source: `pending:${claim.claimed_activity_type}`,
@@ -675,10 +691,11 @@ export class ActivityPointsService {
       .reduce((s, b) => s + b.points, 0);
     const estimatedTotal = estimatedInstitute + estimatedDepartment;
 
+    const min = this.minimums;
     const toMinimumsMet = (i: number, d: number, t: number) => ({
-      institute: i >= INSTITUTE_MIN,
-      department: d >= DEPARTMENT_MIN,
-      total: t >= TOTAL_REQUIRED && i >= INSTITUTE_MIN && d >= DEPARTMENT_MIN,
+      institute: i >= min.institute,
+      department: d >= min.department,
+      total: t >= min.total && i >= min.institute && d >= min.department,
     });
 
     return {
@@ -686,17 +703,25 @@ export class ActivityPointsService {
         total: confirmedTotal,
         institute: confirmedInstitute,
         department: confirmedDepartment,
-        minimums_met: toMinimumsMet(confirmedInstitute, confirmedDepartment, confirmedTotal),
+        minimums_met: toMinimumsMet(
+          confirmedInstitute,
+          confirmedDepartment,
+          confirmedTotal,
+        ),
       },
       estimated: {
         total: estimatedTotal,
         institute: estimatedInstitute,
         department: estimatedDepartment,
-        minimums_met: toMinimumsMet(estimatedInstitute, estimatedDepartment, estimatedTotal),
+        minimums_met: toMinimumsMet(
+          estimatedInstitute,
+          estimatedDepartment,
+          estimatedTotal,
+        ),
       },
-      institute_minimum: INSTITUTE_MIN,
-      department_minimum: DEPARTMENT_MIN,
-      total_required: TOTAL_REQUIRED,
+      institute_minimum: this.minimums.institute,
+      department_minimum: this.minimums.department,
+      total_required: this.minimums.total,
       breakdown,
     };
   }

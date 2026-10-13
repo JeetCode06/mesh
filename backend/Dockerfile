@@ -1,36 +1,28 @@
-# --- Stage 1: Build the App ---
+# --- Build ---
 FROM node:20-alpine AS builder
-
 WORKDIR /app
 
-# Copy package files first (better caching)
 COPY package*.json ./
 RUN npm ci
 
-# Copy the rest of the source code
 COPY . .
-
-# Build the NestJS app
 RUN npm run build
 
-# --- Stage 2: Run the App ---
+# --- Run ---
 FROM node:20-alpine AS runner
-ENV TZ=Asia/Kolkata
-
 WORKDIR /app
+ENV NODE_ENV=production
 
-# Install only production dependencies (smaller image)
 COPY package*.json ./
-RUN npm ci --only=production
+RUN npm ci --omit=dev && npm cache clean --force
 
-# Copy built files from the 'builder' stage
-# dist/data-source.js is included here — required for migration:run to work
+# dist/data-source.js is needed by migration:run below.
 COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/public ./public
 
-# Expose the port
+USER node
 EXPOSE 3000
 
-# Run pending migrations, then start the app. Uses the typeorm binary from
-# node_modules directly (available transitively via @nestjs/typeorm) rather
-# than `npx typeorm`, which would re-download the CLI on every container start.
+# Apply pending migrations, then start. The typeorm binary comes from
+# node_modules (via @nestjs/typeorm), so nothing is downloaded at start.
 CMD ["sh", "-c", "./node_modules/.bin/typeorm migration:run -d dist/data-source.js && node dist/main"]

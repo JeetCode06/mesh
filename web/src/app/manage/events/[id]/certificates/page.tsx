@@ -180,8 +180,7 @@ export default function CertificatesPage() {
                 />
                 {/* Field pins */}
                 {fields.map((f, i) => {
-                  const rect = imgRef.current?.getBoundingClientRect();
-                  if (!rect || imageSize.w === 1) return null;
+                  if (imageSize.w === 1) return null;
                   const left = (f.x / imageSize.w) * 100;
                   const top = (f.y / imageSize.h) * 100;
                   return (

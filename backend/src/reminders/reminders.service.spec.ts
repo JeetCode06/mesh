@@ -39,18 +39,6 @@ describe('RemindersService', () => {
     service = module.get<RemindersService>(RemindersService);
   });
 
-  describe('createReminder', () => {
-    it('should create reminder', async () => {
-      const createDto = { event_id: 'event-1', scheduled_at: new Date() };
-      mockRepo.create.mockReturnValue(createDto);
-      mockRepo.save.mockResolvedValue({ id: 'rem-1', ...createDto });
-
-      const result = await service.createReminder('user-1', createDto);
-
-      expect(result).toHaveProperty('id');
-    });
-  });
-
   describe('getReminders', () => {
     it('should get reminders', async () => {
       mockRepo.find.mockResolvedValue([{ id: 'rem-1' }]);

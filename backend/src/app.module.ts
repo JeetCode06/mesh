@@ -59,6 +59,7 @@ import { VolunteersModule } from './volunteers/volunteers.module';
 import { PollsModule } from './polls/polls.module';
 import { QueueMonitorModule } from './queue/queue-monitor.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
+import { CollegeConfigModule } from './college-config/college-config.module';
 
 const appModules: any[] = [
   ConfigModule.forRoot({ isGlobal: true }),
@@ -150,6 +151,7 @@ const appModules: any[] = [
       },
     }),
   }),
+  CollegeConfigModule,
   FirebaseModule,
   UsersModule,
   AuthModule,

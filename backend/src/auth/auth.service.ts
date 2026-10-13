@@ -13,6 +13,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UsersService } from '../users/users.service';
 import { CollegesService } from '../colleges/colleges.service';
+import { CollegeConfigService } from '../college-config/college-config.service';
 import { EmailService } from '../email/email.service';
 import { AuditService } from '../audit/audit.service';
 import { JwtService } from '@nestjs/jwt';
@@ -38,6 +39,7 @@ export class AuthService {
   constructor(
     private readonly usersService: UsersService,
     private readonly collegesService: CollegesService,
+    private readonly collegeConfig: CollegeConfigService,
     private readonly emailService: EmailService,
     private readonly auditService: AuditService,
     private readonly jwtService: JwtService,
@@ -94,24 +96,25 @@ export class AuthService {
     const existingUser = await this.usersService.findByEmail(email);
     if (existingUser) throw new ConflictException('Email already registered.');
 
-    const emailDomain = email.split('@')[1];
-    const college = await this.collegesService.findByDomain(emailDomain ?? '');
-    if (!college) {
+    if (!this.collegeConfig.isCollegeEmail(email)) {
       throw new ForbiddenException(
-        'Your institution is not registered on Mesh yet.',
+        `Sign up with your ${this.collegeConfig.config.short_name} email address.`,
       );
     }
 
     const hashedPassword = await bcrypt.hash(pass, 12);
 
-    const parsed = parseRollNumber(email, college.roll_number_pattern);
+    const parsed = parseRollNumber(
+      email,
+      this.collegeConfig.config.roll_number_pattern,
+    );
 
     const newUser = await this.usersService.create({
       name,
       email,
       password: hashedPassword,
       role: UserRole.STUDENT,
-      college_id: college.id,
+      college_id: this.collegeConfig.collegeId,
       ...(rollNumber
         ? { roll_number: rollNumber }
         : parsed

@@ -1,0 +1,129 @@
+# Mesh — full stack for one college.
+#
+#   cp deploy/.env.example deploy/.env      # then fill it in
+#   docker compose -f deploy/docker-compose.yml up -d --build
+#
+# Caddy is the only service exposed to the network. It serves the web app and
+# proxies /api to the backend, and serves uploaded files from the storage host.
+
+name: mesh
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mesh
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in deploy/.env}
+      POSTGRES_DB: mesh
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mesh -d mesh"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # S3-compatible file storage (SeaweedFS).
+  storage:
+    image: chrislusf/seaweedfs:3.80
+    restart: unless-stopped
+    environment:
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY in deploy/.env}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?set STORAGE_SECRET_KEY in deploy/.env}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        printf '{"identities":[{"name":"mesh","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'
+        "$$STORAGE_ACCESS_KEY" "$$STORAGE_SECRET_KEY" > /tmp/s3.json &&
+        exec weed server -ip.bind=0.0.0.0 -dir=/data -s3 -s3.port=9000 -s3.config=/tmp/s3.json
+        -master.volumeSizeLimitMB=1024 -volume.max=0
+    volumes:
+      - storage_data:/data
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "9000"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      TZ: ${TZ:-UTC}
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USERNAME: mesh
+      DB_NAME: mesh
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      AWS_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY}
+      AWS_BUCKET_NAME: mesh
+      AWS_REGION: us-east-1
+      S3_ENDPOINT: http://storage:9000
+      S3_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_URL:-http://storage.localhost}
+      S3_FORCE_PATH_STYLE: "true"
+      S3_CREATE_BUCKET: "true"
+      COLLEGE_CONFIG: /config/college.yaml
+      APP_URL: ${PUBLIC_URL:-http://localhost}
+      FRONTEND_URL: ${PUBLIC_URL:-http://localhost}
+      ALLOWED_ORIGINS: ${PUBLIC_URL:-http://localhost}
+    volumes:
+      - ../config/${COLLEGE_CONFIG_FILE:-college.example.yaml}:/config/college.yaml:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ../web
+      args:
+        NEXT_PUBLIC_API_URL: /api/v1
+    restart: unless-stopped
+    depends_on:
+      - backend
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      MESH_SITE_ADDRESS: ${MESH_SITE_ADDRESS:-http://localhost}
+      STORAGE_SITE_ADDRESS: ${STORAGE_SITE_ADDRESS:-http://storage.localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+      - web
+      - storage
+
+volumes:
+  postgres_data:
+  redis_data:
+  storage_data:
+  caddy_data:
+  caddy_config:

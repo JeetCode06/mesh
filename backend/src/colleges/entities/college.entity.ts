@@ -21,11 +21,11 @@ export class College {
   @Column({ nullable: false })
   domain_suffix: string;
 
-  @Column({ nullable: true })
-  logo_url: string;
+  @Column({ nullable: true, type: 'varchar' })
+  logo_url: string | null;
 
-  @Column({ nullable: true })
-  location: string;
+  @Column({ nullable: true, type: 'varchar' })
+  location: string | null;
 
   // primary_color and email_from_name exist in DB since migration
   // 1773900000005 but were never declared in the entity. TypeORM was silently

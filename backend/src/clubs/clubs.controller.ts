@@ -182,9 +182,15 @@ export class ClubsController {
     @Req() req: Request,
   ) {
     if (!semester || !/^\d{4}-(odd|even)$/.test(semester)) {
-      throw new BadRequestException('Invalid semester format. Use YYYY-odd or YYYY-even');
+      throw new BadRequestException(
+        'Invalid semester format. Use YYYY-odd or YYYY-even',
+      );
     }
-    return this.clubsService.getMemberConfirmations(clubId, req.user!.id, semester);
+    return this.clubsService.getMemberConfirmations(
+      clubId,
+      req.user!.id,
+      semester,
+    );
   }
 
   @Patch(':clubId/member-confirmations/:disputeId/verify')
@@ -196,7 +202,12 @@ export class ClubsController {
     @Param('disputeId', ParseUUIDPipe) disputeId: string,
     @Req() req: Request,
   ) {
-    return this.clubsService.setLeadVerified(clubId, disputeId, req.user!.id, true);
+    return this.clubsService.setLeadVerified(
+      clubId,
+      disputeId,
+      req.user!.id,
+      true,
+    );
   }
 
   @Patch(':clubId/member-confirmations/:disputeId/reject')
@@ -208,14 +219,25 @@ export class ClubsController {
     @Param('disputeId', ParseUUIDPipe) disputeId: string,
     @Req() req: Request,
   ) {
-    return this.clubsService.setLeadVerified(clubId, disputeId, req.user!.id, false);
+    return this.clubsService.setLeadVerified(
+      clubId,
+      disputeId,
+      req.user!.id,
+      false,
+    );
   }
 
   @Get(':clubId/my-membership')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  async getMyMembership(@Param('clubId', ParseUUIDPipe) clubId: string, @Req() req: Request) {
-    const m = await this.clubsService.getMembershipForUser(clubId, req.user!.id);
+  async getMyMembership(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Req() req: Request,
+  ) {
+    const m = await this.clubsService.getMembershipForUser(
+      clubId,
+      req.user!.id,
+    );
     return m ? { role: m.role } : null;
   }
 
@@ -224,8 +246,15 @@ export class ClubsController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
-  joinClub(@Param('clubId', ParseUUIDPipe) clubId: string, @Req() req: Request) {
-    return this.clubsService.joinClub(clubId, req.user!.id, req.user!.collegeId as string);
+  joinClub(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Req() req: Request,
+  ) {
+    return this.clubsService.joinClub(
+      clubId,
+      req.user!.id,
+      req.user!.collegeId as string,
+    );
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -233,7 +262,10 @@ export class ClubsController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
-  leaveClub(@Param('clubId', ParseUUIDPipe) clubId: string, @Req() req: Request) {
+  leaveClub(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Req() req: Request,
+  ) {
     return this.clubsService.leaveClub(clubId, req.user!.id);
   }
 

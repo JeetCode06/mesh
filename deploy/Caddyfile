@@ -1,0 +1,25 @@
+# Site addresses come from deploy/.env. Use a bare domain (mesh.example.edu)
+# for automatic HTTPS, or an http:// address for local use.
+
+{$MESH_SITE_ADDRESS} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy backend:3000
+	}
+
+	# Live poll results (Socket.IO).
+	handle /socket.io/* {
+		reverse_proxy backend:3000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+# Uploaded files. Download links are signed for this host, so the Host header
+# must reach the store unchanged (Caddy's default).
+{$STORAGE_SITE_ADDRESS} {
+	reverse_proxy storage:9000
+}

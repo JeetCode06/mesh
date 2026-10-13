@@ -45,7 +45,10 @@ describe('SeedController', () => {
         { provide: getRepositoryToken(ClubMembership), useValue: mockRepo() },
         { provide: getRepositoryToken(Category), useValue: mockRepo() },
         { provide: getRepositoryToken(Event), useValue: mockRepo() },
-        { provide: getRepositoryToken(ActivityPointRule), useValue: mockRepo() },
+        {
+          provide: getRepositoryToken(ActivityPointRule),
+          useValue: mockRepo(),
+        },
         { provide: getRepositoryToken(FacultyAdvisor), useValue: mockRepo() },
       ],
     }).compile();

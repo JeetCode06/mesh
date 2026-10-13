@@ -12,6 +12,7 @@ import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
 import { CollegesService } from '../colleges/colleges.service';
+import { CollegeConfigService } from '../college-config/college-config.service';
 import { EmailService } from '../email/email.service';
 import { AuditService } from '../audit/audit.service';
 import { TotpService } from './totp.service';
@@ -25,6 +26,7 @@ describe('AuthService', () => {
   let service: AuthService;
   let mockUsersService: any;
   let mockCollegesService: any;
+  let mockCollegeConfig: any;
   let mockEmailService: any;
   let mockAuditService: any;
   let mockTotpService: any;
@@ -46,6 +48,11 @@ describe('AuthService', () => {
       updateInternal: jest.fn(),
     };
 
+    mockCollegeConfig = {
+      config: { short_name: 'TC', roll_number_pattern: undefined },
+      collegeId: 'college-1',
+      isCollegeEmail: jest.fn().mockReturnValue(true),
+    };
     mockCollegesService = {
       findOne: jest.fn().mockResolvedValue({ id: 'college-1' }),
       findByDomain: jest.fn().mockResolvedValue({ id: 'college-1' }),
@@ -123,6 +130,10 @@ describe('AuthService', () => {
         AuthService,
         { provide: UsersService, useValue: mockUsersService },
         { provide: CollegesService, useValue: mockCollegesService },
+        {
+          provide: CollegeConfigService,
+          useValue: mockCollegeConfig,
+        },
         { provide: EmailService, useValue: mockEmailService },
         { provide: AuditService, useValue: mockAuditService },
         { provide: TotpService, useValue: mockTotpService },
@@ -150,7 +161,7 @@ describe('AuthService', () => {
   describe('signUp', () => {
     it('creates an unverified user and sends a verification OTP', async () => {
       mockUsersService.findByEmail.mockResolvedValue(null);
-      mockCollegesService.findByDomain.mockResolvedValue({ id: 'college-1' });
+      mockCollegeConfig.isCollegeEmail.mockReturnValue(true);
       mockUsersService.create.mockResolvedValue({
         id: 'user-1',
         name: 'Test User',
@@ -190,7 +201,7 @@ describe('AuthService', () => {
 
     it('rejects signup for an unregistered college domain', async () => {
       mockUsersService.findByEmail.mockResolvedValue(null);
-      mockCollegesService.findByDomain.mockResolvedValue(null);
+      mockCollegeConfig.isCollegeEmail.mockReturnValue(false);
 
       await expect(
         service.signUp(

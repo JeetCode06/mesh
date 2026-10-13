@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateUserInterestCategories1776400000002
-  implements MigrationInterface
-{
+export class CreateUserInterestCategories1776400000002 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
       CREATE TABLE IF NOT EXISTS "user_interest_categories" (

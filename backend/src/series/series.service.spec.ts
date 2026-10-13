@@ -61,9 +61,7 @@ describe('SeriesService', () => {
       getOrThrow: jest.fn().mockReturnValue('mock-value'),
     };
 
-    const mockRemindersService = {
-      createReminder: jest.fn(),
-    };
+    const mockRemindersService = {};
 
     const mockRedisService = {
       get: jest.fn(),
