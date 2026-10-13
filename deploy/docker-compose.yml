@@ -82,6 +82,7 @@ services:
       S3_CREATE_BUCKET: "true"
       COLLEGE_CONFIG: /config/college.yaml
       APP_URL: ${PUBLIC_URL:-http://localhost}
+      API_PUBLIC_URL: ${PUBLIC_URL:-http://localhost}
       FRONTEND_URL: ${PUBLIC_URL:-http://localhost}
       ALLOWED_ORIGINS: ${PUBLIC_URL:-http://localhost}
     volumes:

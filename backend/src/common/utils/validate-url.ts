@@ -1,6 +1,7 @@
 import { lookup } from 'dns/promises';
 import { isIPv4, isIPv6 } from 'net';
 import { BadRequestException } from '@nestjs/common';
+import { publicFilesBase } from '../../upload/upload.service';
 import {
   registerDecorator,
   ValidationOptions,
@@ -100,6 +101,9 @@ function isBlockedIp(ip: string): boolean {
  * This is intentionally conservative — if anything looks wrong, it returns false.
  */
 export function isSafeHttpsUrl(raw: string): boolean {
+  // Files Mesh itself serves are always fine, wherever it runs.
+  if (raw.startsWith(publicFilesBase())) return true;
+
   // Must pass class-validator's own URL check with https-only
   if (
     !isURL(raw, {

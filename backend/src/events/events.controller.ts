@@ -42,6 +42,13 @@ export class EventsController {
 
   // ⚠️ All named GET routes MUST appear before @Get(':id')
 
+  @Get('managed')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  findManaged(@Request() req: ExpressRequest) {
+    return this.eventsService.findManaged(req.user!.id);
+  }
+
   @Get('following')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
@@ -94,7 +101,8 @@ export class EventsController {
 
   // validate slug parameter to prevent unbounded queries
   @Get('slug/:slug')
-  findBySlug(@Param('slug') slug: string) {
+  @UseGuards(OptionalJwtAuthGuard)
+  findBySlug(@Param('slug') slug: string, @Request() req: ExpressRequest) {
     if (!slug || slug.length > 200) {
       throw new BadRequestException(
         'Slug must be between 1 and 200 characters',
@@ -105,15 +113,19 @@ export class EventsController {
         'Slug can only contain lowercase letters, numbers, underscores, and hyphens',
       );
     }
-    return this.eventsService.findBySlug(slug);
+    return this.eventsService.findForViewer(
+      { deep_link_slug: slug },
+      req.user?.id,
+    );
   }
 
   @Get(':id')
+  @UseGuards(OptionalJwtAuthGuard)
   findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @Request() req: ExpressRequest,
   ) {
-    return this.eventsService.findOne(id, req.user?.id);
+    return this.eventsService.findForViewer({ id }, req.user?.id);
   }
 
   @Get(':id/attendees')

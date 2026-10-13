@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/auth-context";
 import { getRules, submitClaim } from "@/lib/api/activity-points";
+import type { ApiEnvelope } from "@/lib/api/types";
 import { apiClient, extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/button";
@@ -52,10 +53,10 @@ export default function AddClaimPage() {
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await apiClient.post<{ url: string }>("/upload/image", fd, {
+      const res = await apiClient.post<ApiEnvelope<{ url: string }>>("/upload/document", fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      setForm((f) => ({ ...f, proofUrl: res.data.url, proofFileName: file.name }));
+      setForm((f) => ({ ...f, proofUrl: res.data.data.url, proofFileName: file.name }));
       toast("File uploaded.", "success");
     } catch (err) {
       toast(extractErrorMessage(err), "error");

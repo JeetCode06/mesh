@@ -2,6 +2,7 @@
 // COMPLETE FILE — replaces existing events.module.ts
 // Change: added SavedEvent to TypeOrmModule.forFeature
 
+import { VenuesModule } from '../venues/venues.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MulterModule } from '@nestjs/platform-express';
@@ -27,6 +28,7 @@ import { UsersModule } from '../users/users.module';
     PaymentsModule,
     UploadModule,
     UsersModule,
+    VenuesModule,
   ],
   controllers: [EventsController],
   providers: [EventsService],

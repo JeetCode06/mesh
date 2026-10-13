@@ -1,5 +1,15 @@
 import { apiClient } from "./client";
-import type { ApiEnvelope, Event, PaginatedResult } from "./types";
+import type {
+  ApiEnvelope,
+  Event,
+  EventContact,
+  EventVisibility,
+  FormAnswers,
+  FormQuestion,
+  OrganiserRegistration,
+  PaginatedResult,
+  Registration,
+} from "./types";
 
 export interface EventsQuery {
   page?: number;
@@ -39,7 +49,14 @@ export interface CreateEventData {
   posterUrl?: string;
   allowTeams?: boolean;
   maxTeamSize?: number;
-  status?: "draft" | "published";
+  status?: "draft" | "published" | "cancelled" | "completed";
+  isOnline?: boolean;
+  meetingLink?: string;
+  venueRoomId?: string | null;
+  contacts?: EventContact[];
+  visibility?: EventVisibility;
+  registrationForm?: FormQuestion[];
+  requiresApproval?: boolean;
 }
 
 export async function createEvent(data: CreateEventData): Promise<Event> {
@@ -54,4 +71,36 @@ export async function updateEvent(id: string, data: Partial<CreateEventData>): P
 
 export async function deleteEvent(id: string): Promise<void> {
   await apiClient.delete(`/events/${id}`);
+}
+
+export async function getEventRegistrations(
+  eventId: string,
+): Promise<{ form: FormQuestion[]; registrations: OrganiserRegistration[] }> {
+  const res = await apiClient.get<ApiEnvelope<{ form: FormQuestion[]; registrations: OrganiserRegistration[] }>>(
+    `/events/${eventId}/registrations`,
+  );
+  return res.data.data;
+}
+
+export async function reviewRegistration(eventId: string, registrationId: string, approve: boolean): Promise<Registration> {
+  const res = await apiClient.patch<ApiEnvelope<Registration>>(
+    `/events/${eventId}/registrations/${registrationId}/review`,
+    { approve },
+  );
+  return res.data.data;
+}
+
+/** Registers the signed-in user, with answers to the event's form if it has one. */
+export async function registerForEvent(eventId: string, answers?: FormAnswers) {
+  const res = await apiClient.post<ApiEnvelope<Registration | { message: string; position: number }>>(
+    "/registrations",
+    { eventId, ...(answers ? { answers } : {}) },
+  );
+  return res.data.data;
+}
+
+/** All events, drafts included, of the clubs the user runs. */
+export async function getManagedEvents(): Promise<Event[]> {
+  const res = await apiClient.get<ApiEnvelope<Event[]>>("/events/managed");
+  return res.data.data;
 }

@@ -57,6 +57,7 @@ import { SchedulerModule } from './scheduler/scheduler.module';
 import { CollegeConfigModule } from './college-config/college-config.module';
 import { OperatorsModule } from './operators/operators.module';
 import { ConnectionsModule } from './connections/connections.module';
+import { VenuesModule } from './venues/venues.module';
 
 const appModules: any[] = [
   ConfigModule.forRoot({ isGlobal: true }),
@@ -151,6 +152,7 @@ const appModules: any[] = [
   CollegeConfigModule,
   OperatorsModule,
   ConnectionsModule,
+  VenuesModule,
   FirebaseModule,
   UsersModule,
   AuthModule,

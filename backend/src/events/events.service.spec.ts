@@ -1,3 +1,4 @@
+import { VenuesService } from '../venues/venues.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { EventsService } from './events.service';
@@ -72,6 +73,13 @@ describe('EventsService', () => {
           useValue: {
             findOne: jest.fn(),
             findTokensByCollegeId: jest.fn().mockResolvedValue([]),
+          },
+        },
+        {
+          provide: VenuesService,
+          useValue: {
+            findRoom: jest.fn(),
+            clashes: jest.fn().mockResolvedValue([]),
           },
         },
       ],

@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Injectable,
   NotFoundException,
   ForbiddenException,
@@ -7,13 +8,17 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, IsNull } from 'typeorm';
-import { Event, EventStatus } from './entities/event.entity';
+import { Event, EventStatus, EventVisibility } from './entities/event.entity';
+import { validateForm } from '../common/forms/form';
+import { VenuesService } from '../venues/venues.service';
+import { roomLabel } from '../venues/entities/venue.entity';
 import { SavedEvent } from './entities/saved-event.entity';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { QueryEventsDto } from './dto/query-events.dto';
 import {
   ClubMembership,
+  CORE_ROLES,
   MembershipRole,
 } from '../clubs/entities/club-membership.entity';
 import { Registration } from '../registrations/entities/registration.entity';
@@ -23,6 +28,12 @@ import { ClubsService } from '../clubs/clubs.service';
 import { PaymentsService } from '../payments/payments.service';
 import { FirebaseService } from '../firebase/firebase.service';
 import { UsersService } from '../users/users.service';
+
+/** List views never carry the meeting link; see findForViewer. */
+const withoutMeetingLink = (event: Event): Event => ({
+  ...event,
+  meeting_link: null,
+});
 
 @Injectable()
 export class EventsService {
@@ -45,6 +56,7 @@ export class EventsService {
     private paymentsService: PaymentsService,
     private firebaseService: FirebaseService,
     private usersService: UsersService,
+    private venuesService: VenuesService,
   ) {}
   async create(dto: CreateEventDto, userId: string): Promise<Event> {
     const startTime = new Date(dto.startTime);
@@ -150,13 +162,24 @@ export class EventsService {
       };
     }
 
+    const placement = await this.resolvePlacement(
+      dto,
+      startTime,
+      endTime,
+      null,
+    );
+
     const event = this.eventsRepo.create({
       title: dto.title,
       description: dto.description,
       capacity: dto.capacity,
       start_time: dto.startTime,
       end_time: dto.endTime,
-      venue: dto.venue,
+      ...placement,
+      contacts: dto.contacts ?? [],
+      visibility: dto.visibility ?? EventVisibility.PUBLIC,
+      registration_form: validateForm(dto.registrationForm),
+      requires_approval: dto.requiresApproval ?? false,
       price: dto.price,
       deep_link_slug: dto.deepLinkSlug,
       poster_url: dto.posterUrl,
@@ -197,7 +220,10 @@ export class EventsService {
       .createQueryBuilder('event')
       .leftJoinAndSelect('event.category', 'category')
       .leftJoinAndSelect('event.club', 'club')
-      .where('event.status = :status', { status: EventStatus.PUBLISHED });
+      .where('event.status = :status', { status: EventStatus.PUBLISHED })
+      .andWhere('event.visibility = :visibility', {
+        visibility: EventVisibility.PUBLIC,
+      });
 
     if (club_id) qb.andWhere('club.id = :club_id', { club_id });
     if (category)
@@ -250,8 +276,140 @@ export class EventsService {
       .getManyAndCount();
 
     return {
-      data,
+      data: data.map(withoutMeetingLink),
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  /**
+   * Every event, drafts included, of the clubs the user leads or is core in.
+   * Newest first.
+   */
+  async findManaged(userId: string): Promise<Event[]> {
+    const memberships = await this.membershipRepo.find({
+      where: { user_id: userId, role: In(CORE_ROLES) },
+    });
+    if (memberships.length === 0) return [];
+    return this.eventsRepo.find({
+      where: { club_id: In(memberships.map((m) => m.club_id)) },
+      relations: ['club', 'category'],
+      order: { start_time: 'DESC' },
+      take: 200,
+    });
+  }
+
+  /**
+   * An event as the viewer may see it. Drafts are for the organising club's
+   * leads and core team; members-only events for its members. The meeting
+   * link goes to organisers, and to confirmed registrants from 30 minutes
+   * before the start until an hour after the end.
+   */
+  async findForViewer(
+    where: { id: string } | { deep_link_slug: string },
+    viewerId?: string,
+  ): Promise<Event & { can_manage: boolean; meeting_link_from: Date | null }> {
+    const event = await this.eventsRepo.findOne({
+      where,
+      relations: ['category', 'club', 'venue_room', 'venue_room.building'],
+    });
+    if (!event) throw new NotFoundException('Event not found');
+
+    const membership = viewerId
+      ? await this.membershipRepo.findOne({
+          where: { user_id: viewerId, club_id: event.club_id },
+        })
+      : null;
+    const isOrganiser = !!membership && CORE_ROLES.includes(membership.role);
+
+    if (event.status === EventStatus.DRAFT && !isOrganiser) {
+      throw new NotFoundException('Event not found');
+    }
+    if (event.visibility === EventVisibility.MEMBERS && !membership) {
+      throw new NotFoundException('Event not found');
+    }
+
+    const linkFrom = new Date(event.start_time.getTime() - 30 * 60 * 1000);
+    const linkUntil = new Date(event.end_time.getTime() + 60 * 60 * 1000);
+    let showLink = isOrganiser;
+    if (!showLink && viewerId && event.is_online && event.meeting_link) {
+      const now = new Date();
+      if (now >= linkFrom && now <= linkUntil) {
+        const registered = await this.registrationRepo.findOne({
+          where: {
+            event_id: event.id,
+            user_id: viewerId,
+            status: In([
+              RegistrationStatus.CONFIRMED,
+              RegistrationStatus.ATTENDED,
+            ]),
+          },
+        });
+        showLink = !!registered;
+      }
+    }
+
+    return {
+      ...(showLink ? event : withoutMeetingLink(event)),
+      can_manage: isOrganiser,
+      meeting_link_from: event.is_online ? linkFrom : null,
+    };
+  }
+
+  /**
+   * Where the event happens. Online events have no room. A room from the
+   * college list fills in the venue name and must be free at that time;
+   * otherwise the free-text venue is kept.
+   */
+  private async resolvePlacement(
+    dto: Pick<
+      CreateEventDto,
+      'isOnline' | 'meetingLink' | 'venueRoomId' | 'venue'
+    >,
+    start: Date,
+    end: Date,
+    eventId: string | null,
+  ): Promise<{
+    is_online: boolean;
+    meeting_link: string | null;
+    venue_room_id: string | null;
+    venue: string;
+  }> {
+    if (dto.isOnline) {
+      return {
+        is_online: true,
+        meeting_link: dto.meetingLink ?? null,
+        venue_room_id: null,
+        venue: 'Online',
+      };
+    }
+    if (dto.venueRoomId) {
+      const room = await this.venuesService.findRoom(dto.venueRoomId);
+      const clashes = await this.venuesService.clashes(
+        room.id,
+        start,
+        end,
+        eventId ?? undefined,
+      );
+      if (clashes.length) {
+        const c = clashes[0];
+        throw new ConflictException(
+          `${roomLabel(room)} is taken then by "${c.title}"` +
+            (c.club_name ? ` (${c.club_name})` : '') +
+            '. Pick another room or time.',
+        );
+      }
+      return {
+        is_online: false,
+        meeting_link: null,
+        venue_room_id: room.id,
+        venue: roomLabel(room),
+      };
+    }
+    return {
+      is_online: false,
+      meeting_link: null,
+      venue_room_id: null,
+      venue: dto.venue ?? '',
     };
   }
 
@@ -434,11 +592,21 @@ export class EventsService {
       }
     }
 
-    // Editing a live event is handled by a dedicated flow that notifies
-    // registrants; plain updates apply to drafts only.
-    if (event.status === EventStatus.PUBLISHED) {
-      throw new ForbiddenException('Published events cannot be edited.');
+    if (
+      event.status === EventStatus.CANCELLED ||
+      event.status === EventStatus.COMPLETED
+    ) {
+      throw new BadRequestException(
+        `This event is ${event.status} and can no longer be edited.`,
+      );
     }
+    const wasPublished = event.status === EventStatus.PUBLISHED;
+    const before = {
+      start: event.start_time.getTime(),
+      end: event.end_time.getTime(),
+      venue: event.venue,
+      online: event.is_online,
+    };
 
     // prevent invalid status transitions
     if (dto.status !== undefined && dto.status !== event.status) {
@@ -525,15 +693,60 @@ export class EventsService {
     if (dto.title !== undefined) event.title = dto.title;
     if (dto.description !== undefined) event.description = dto.description;
     if (dto.capacity !== undefined) event.capacity = dto.capacity;
-    if (dto.venue !== undefined) event.venue = dto.venue;
+    const placementChanged =
+      dto.isOnline !== undefined ||
+      dto.venueRoomId !== undefined ||
+      dto.venue !== undefined ||
+      dto.meetingLink !== undefined ||
+      dto.startTime !== undefined ||
+      dto.endTime !== undefined;
+    if (placementChanged) {
+      Object.assign(
+        event,
+        await this.resolvePlacement(
+          {
+            isOnline: dto.isOnline ?? event.is_online,
+            meetingLink: dto.meetingLink ?? event.meeting_link ?? undefined,
+            venueRoomId:
+              dto.venueRoomId === undefined
+                ? event.venue_room_id
+                : dto.venueRoomId,
+            venue: dto.venue ?? event.venue,
+          },
+          new Date(dto.startTime ?? event.start_time),
+          new Date(dto.endTime ?? event.end_time),
+          event.id,
+        ),
+      );
+    }
+    if (dto.contacts !== undefined) event.contacts = dto.contacts;
+    if (dto.visibility !== undefined) event.visibility = dto.visibility;
+    if (dto.requiresApproval !== undefined) {
+      event.requires_approval = dto.requiresApproval;
+    }
+    if (dto.registrationForm !== undefined) {
+      // Earlier registrations keep the questions they answered.
+      event.registration_form = validateForm(dto.registrationForm);
+    }
     if (dto.price !== undefined) event.price = dto.price;
     if (dto.status !== undefined) event.status = dto.status;
     if (dto.allowGuestRegistration !== undefined) {
       event.allow_guest_registration = dto.allowGuestRegistration;
     }
 
-    const wasPublished = event.status === EventStatus.PUBLISHED;
     const saved = await this.eventsRepo.save(event);
+
+    // Registrants hear about changes to when and where it happens.
+    if (
+      wasPublished &&
+      saved.status === EventStatus.PUBLISHED &&
+      (before.start !== saved.start_time.getTime() ||
+        before.end !== saved.end_time.getTime() ||
+        before.venue !== saved.venue ||
+        before.online !== saved.is_online)
+    ) {
+      void this.notifyRegistrantsOfChange(saved);
+    }
 
     if (!wasPublished && saved.status === EventStatus.PUBLISHED) {
       // Reload club relation for notification
@@ -645,6 +858,29 @@ export class EventsService {
     };
   }
 
+  /** Pushes "details changed" to everyone confirmed for the event. */
+  private async notifyRegistrantsOfChange(event: Event): Promise<void> {
+    try {
+      const rows = await this.registrationRepo.find({
+        where: { event_id: event.id, status: RegistrationStatus.CONFIRMED },
+        select: ['user_id'],
+      });
+      const tokens = await this.usersService.findFcmTokensForUsers(
+        rows.map((r) => r.user_id),
+      );
+      if (tokens.length) {
+        await this.firebaseService.sendToMany(
+          tokens,
+          `${event.title} has changed`,
+          `Now ${event.start_time.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} at ${event.venue}.`,
+          { eventId: event.id },
+        );
+      }
+    } catch (err) {
+      this.logger.error('Failed to notify registrants of a change', err);
+    }
+  }
+
   private notifyCollege(
     collegeId: string,
     title: string,
@@ -678,12 +914,8 @@ export class EventsService {
     );
     if (followerUserIds.length === 0) return;
 
-    // Batch fetch all FCM tokens in one query instead of N sequential findOne calls
-    const tokens: string[] = [];
-    for (const uid of followerUserIds) {
-      const token = await this.usersService.getFcmToken(uid);
-      if (token) tokens.push(token);
-    }
+    const tokens =
+      await this.usersService.findFcmTokensForUsers(followerUserIds);
 
     if (tokens.length === 0) return;
 

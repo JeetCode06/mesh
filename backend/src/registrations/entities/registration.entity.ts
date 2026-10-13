@@ -10,6 +10,7 @@ import {
 import { User } from '../../users/entities/user.entity';
 import { Event } from '../../events/entities/event.entity';
 import { RegistrationStatus } from '../../common/enums/registration-status.enum';
+import type { FormAnswers, FormQuestion } from '../../common/forms/form';
 
 @Entity('registrations')
 @Unique(['user', 'event'])
@@ -58,6 +59,18 @@ export class Registration {
 
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true })
   price_at_registration?: number; // Price locked at registration time
+
+  // Answers to the event's registration form, and the questions as they
+  // were when answered.
+  @Column({ type: 'jsonb', nullable: true })
+  answers!: FormAnswers | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  form_snapshot!: FormQuestion[] | null;
+
+  // When an organiser approved or rejected the registration.
+  @Column({ type: 'timestamp', nullable: true })
+  reviewed_at!: Date | null;
 
   @CreateDateColumn()
   registered_at!: Date;

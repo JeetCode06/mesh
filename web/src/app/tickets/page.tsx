@@ -28,6 +28,8 @@ function StatusPill({ status }: { status: Registration["status"] }) {
     CONFIRMED: { label: "Confirmed", className: "bg-green-50 text-green-700" },
     PENDING_PAYMENT: { label: "Payment pending", className: "bg-amber-50 text-amber-700" },
     PENDING: { label: "Pending", className: "bg-amber-50 text-amber-700" },
+    AWAITING_APPROVAL: { label: "Awaiting approval", className: "bg-amber-50 text-amber-700" },
+    REJECTED: { label: "Not approved", className: "bg-red-50 text-red-600" },
     ATTENDED: { label: "Attended", className: "bg-navy/5 text-text-secondary" },
     NO_SHOW: { label: "No show", className: "bg-navy/5 text-text-secondary" },
     CANCELLED: { label: "Cancelled", className: "bg-red-50 text-red-600" },

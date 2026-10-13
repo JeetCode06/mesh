@@ -5,16 +5,32 @@ import { useRouter } from "next/navigation";
 import { getCategories } from "@/lib/api/categories";
 import { getMyMemberships } from "@/lib/api/clubs";
 import { createEvent, updateEvent, type CreateEventData } from "@/lib/api/events";
+import { checkRoom, getVenues } from "@/lib/api/venues";
 import { extractErrorMessage, apiClient } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
 import { SelectField } from "@/components/select-field";
-import type { Event, EventCategory, Club } from "@/lib/api/types";
+import { FormBuilder, cleanForm } from "@/components/form-builder";
+import type {
+  ApiEnvelope,
+  Club,
+  Event,
+  EventCategory,
+  EventContact,
+  EventVisibility,
+  FormQuestion,
+  RoomClash,
+  VenueBuilding,
+} from "@/lib/api/types";
 
 interface Props {
   event?: Event;
 }
+
+type Where = "room" | "other" | "online";
+
+const STEPS = ["Basics", "When & where", "Registration", "Review"] as const;
 
 function toLocalDatetime(iso: string) {
   const d = new Date(iso);
@@ -22,52 +38,79 @@ function toLocalDatetime(iso: string) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+const formatTime = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/**
+ * Creating and editing events, in four steps. Editing a published event is
+ * allowed; when its time or place changes, registrants are told.
+ */
 export function EventForm({ event }: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const isEdit = Boolean(event);
 
+  const [step, setStep] = useState(0);
   const [categories, setCategories] = useState<EventCategory[]>([]);
   const [clubs, setClubs] = useState<Club[]>([]);
+  const [venues, setVenues] = useState<VenueBuilding[]>([]);
+  const [clashes, setClashes] = useState<RoomClash[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [posterFileName, setPosterFileName] = useState<string | null>(
-    event?.poster_url ? "Current poster" : null
-  );
-  const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState({
     clubId: event?.club_id ?? "",
     title: event?.title ?? "",
     description: event?.description ?? "",
-    capacity: event?.capacity ? String(event.capacity) : "100",
-    startTime: event?.start_time ? toLocalDatetime(event.start_time) : "",
-    endTime: event?.end_time ? toLocalDatetime(event.end_time) : "",
-    venue: event?.venue ?? "",
-    price: event?.price ? String(Number(event.price)) : "0",
     categoryId: event?.category?.id ?? "",
     posterUrl: event?.poster_url ?? "",
+    startTime: event?.start_time ? toLocalDatetime(event.start_time) : "",
+    endTime: event?.end_time ? toLocalDatetime(event.end_time) : "",
+    where: (event?.is_online ? "online" : event?.venue_room_id ? "room" : event ? "other" : "room") as Where,
+    venueRoomId: event?.venue_room_id ?? "",
+    venue: event && !event.venue_room_id && !event.is_online ? (event.venue ?? "") : "",
+    meetingLink: event?.meeting_link ?? "",
+    capacity: event?.capacity ? String(event.capacity) : "100",
+    price: event?.price ? String(Number(event.price)) : "0",
+    visibility: (event?.visibility ?? "public") as EventVisibility,
+    requiresApproval: event?.requires_approval ?? false,
     allowTeams: event?.allow_teams ?? false,
-    maxTeamSize: event?.max_team_size ? String(event.max_team_size) : "2",
-    status: (event?.status ?? "draft") as "draft" | "published",
+    maxTeamSize: event?.max_team_size ? String(event.max_team_size) : "4",
+    status: (event?.status === "published" ? "published" : "draft") as "draft" | "published",
   });
+  const [questions, setQuestions] = useState<FormQuestion[]>(event?.registration_form ?? []);
+  const [contacts, setContacts] = useState<EventContact[]>(event?.contacts ?? []);
 
   useEffect(() => {
-    Promise.all([getCategories(), getMyMemberships()]).then(([cats, memberships]) => {
-      setCategories(cats);
-      const leadClubs = memberships
-        .filter((m) => m.role === "lead" || m.role === "admin")
-        .map((m) => m.club);
-      setClubs(leadClubs);
-      if (!form.clubId && leadClubs.length > 0) {
-        setForm((f) => ({ ...f, clubId: leadClubs[0].id }));
-      }
-    }).catch(() => {});
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    Promise.all([getCategories(), getMyMemberships(), getVenues().catch(() => [])])
+      .then(([cats, memberships, rooms]) => {
+        setCategories(cats);
+        setVenues(rooms);
+        const leadClubs = memberships.filter((m) => m.role === "lead").map((m) => m.club);
+        setClubs(leadClubs);
+        setForm((f) => (f.clubId || leadClubs.length === 0 ? f : { ...f, clubId: leadClubs[0].id }));
+        if (rooms.length === 0) setForm((f) => (f.where === "room" ? { ...f, where: "other" } : f));
+      })
+      .catch(() => {});
   }, []);
 
-  function set(key: keyof typeof form, val: string | boolean) {
+  // Check the chosen room as soon as time and room are both known.
+  useEffect(() => {
+    if (form.where !== "room" || !form.venueRoomId || !form.startTime || !form.endTime) return;
+    const start = new Date(form.startTime);
+    const end = new Date(form.endTime);
+    if (!(end > start)) return;
+    let cancelled = false;
+    checkRoom(form.venueRoomId, start.toISOString(), end.toISOString(), event?.id)
+      .then((r) => !cancelled && setClashes(r.clashes))
+      .catch(() => !cancelled && setClashes(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [form.where, form.venueRoomId, form.startTime, form.endTime, event?.id]);
+
+  function set<K extends keyof typeof form>(key: K, val: (typeof form)[K]) {
     setForm((f) => ({ ...f, [key]: val }));
   }
 
@@ -78,11 +121,10 @@ export function EventForm({ event }: Props) {
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await apiClient.post<{ url: string }>("/upload/image", fd, {
+      const res = await apiClient.post<ApiEnvelope<{ url: string }>>("/upload/image", fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      set("posterUrl", res.data.url);
-      setPosterFileName(file.name);
+      set("posterUrl", res.data.data.url);
     } catch (err) {
       toast(extractErrorMessage(err), "error");
     } finally {
@@ -90,254 +132,305 @@ export function EventForm({ event }: Props) {
     }
   }
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (file) uploadPoster(file);
+  /** The first thing a step is missing, if anything. */
+  function problemIn(s: number): string | null {
+    if (s === 0) {
+      if (!form.clubId) return "Pick the organising club.";
+      if (form.title.trim().length < 3) return "Give the event a title.";
+    }
+    if (s === 1) {
+      if (!form.startTime || !form.endTime) return "Set when it starts and ends.";
+      if (new Date(form.endTime) <= new Date(form.startTime)) return "The end must be after the start.";
+      if (form.where === "room" && !form.venueRoomId) return "Pick a room, or choose another place.";
+      if (form.where === "room" && clashes && clashes.length > 0) return "That room is taken then.";
+      if (form.where === "online" && form.meetingLink && !form.meetingLink.startsWith("https://")) {
+        return "The meeting link must start with https://";
+      }
+    }
+    if (s === 2) {
+      if (!(Number(form.capacity) >= 0)) return "Capacity must be a number (0 for no limit).";
+      if (Number(form.price) < 0) return "The fee cannot be negative.";
+      const bad = cleanForm(questions).find(
+        (q) => (q.type === "single_choice" || q.type === "multiple_choice") && (q.options?.length ?? 0) < 2,
+      );
+      if (bad) return `"${bad.label}" needs at least two choices.`;
+    }
+    return null;
   }
 
-  function handleDrop(e: React.DragEvent) {
-    e.preventDefault();
-    setDragOver(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) uploadPoster(file);
+  function next() {
+    const problem = problemIn(step);
+    if (problem) { toast(problem, "error"); return; }
+    setStep((s) => Math.min(s + 1, STEPS.length - 1));
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!form.clubId) { toast("Select a club first.", "error"); return; }
-    if (!form.startTime || !form.endTime) { toast("Set start and end times.", "error"); return; }
+  async function submit(status: "draft" | "published") {
+    for (let s = 0; s < STEPS.length - 1; s++) {
+      const problem = problemIn(s);
+      if (problem) { setStep(s); toast(problem, "error"); return; }
+    }
 
     const data: CreateEventData = {
       clubId: form.clubId,
       title: form.title.trim(),
       description: form.description.trim() || undefined,
-      capacity: Number(form.capacity),
+      categoryId: form.categoryId || undefined,
+      posterUrl: form.posterUrl || undefined,
       startTime: new Date(form.startTime).toISOString(),
       endTime: new Date(form.endTime).toISOString(),
-      venue: form.venue.trim() || undefined,
-      price: Number(form.price) > 0 ? Number(form.price) : undefined,
-      categoryId: form.categoryId || undefined,
-      posterUrl: form.posterUrl.trim() || undefined,
+      isOnline: form.where === "online",
+      meetingLink: form.where === "online" && form.meetingLink.trim() ? form.meetingLink.trim() : undefined,
+      venueRoomId: form.where === "room" ? form.venueRoomId : null,
+      venue: form.where === "other" ? form.venue.trim() : undefined,
+      capacity: Number(form.capacity),
+      price: Number(form.price) || 0,
+      visibility: form.visibility,
+      requiresApproval: form.requiresApproval,
+      registrationForm: cleanForm(questions),
+      contacts: contacts.filter((c) => c.name.trim()),
       allowTeams: form.allowTeams,
       maxTeamSize: form.allowTeams ? Number(form.maxTeamSize) : undefined,
-      status: form.status,
+      status,
     };
 
     setLoading(true);
     try {
       if (isEdit && event) {
-        await updateEvent(event.id, data);
-        toast("Event updated.", "success");
+        const { clubId: _club, ...changes } = data;
+        void _club;
+        await updateEvent(event.id, changes);
+        toast("Event saved.", "success");
+        router.push(`/events/${event.id}`);
       } else {
         const created = await createEvent(data);
-        toast("Event created.", "success");
+        toast(status === "published" ? "Event published." : "Draft saved.", "success");
         router.push(`/events/${created.id}`);
-        return;
       }
-      router.push("/manage/events");
     } catch (err) {
       toast(extractErrorMessage(err), "error");
-    } finally {
       setLoading(false);
     }
   }
 
+  const field = "rounded-xl bg-surface-card px-4 py-3 text-sm text-text-primary outline-none border border-divider transition focus:border-primary focus:ring-2 focus:ring-primary/20";
+  const rooms = venues.flatMap((b) => b.rooms.map((r) => ({ ...r, building: b.name })));
+  const chosenRoom = rooms.find((r) => r.id === form.venueRoomId);
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {clubs.length > 0 && (
-        <SelectField
-          label="Club"
-          value={form.clubId}
-          onChange={(e) => set("clubId", e.target.value)}
-          required
-        >
-          <option value="" disabled>Select club</option>
-          {clubs.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </SelectField>
-      )}
-
-      <TextField
-        label="Event title *"
-        value={form.title}
-        onChange={(e) => set("title", e.target.value)}
-        placeholder="e.g. Hackfest 2026"
-        required
-        maxLength={200}
-      />
-
-      <div className="flex flex-col gap-1.5">
-        <label className="text-xs font-normal text-text-secondary">Description</label>
-        <textarea
-          value={form.description}
-          onChange={(e) => set("description", e.target.value)}
-          placeholder="What's this event about?"
-          rows={4}
-          maxLength={5000}
-          className="rounded-xl bg-surface-card px-4 py-3 text-sm text-text-primary outline-none border border-divider transition focus:border-primary focus:ring-2 focus:ring-primary/20 placeholder:text-text-secondary resize-none"
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <TextField
-          label="Start time *"
-          type="datetime-local"
-          value={form.startTime}
-          onChange={(e) => set("startTime", e.target.value)}
-          required
-        />
-        <TextField
-          label="End time *"
-          type="datetime-local"
-          value={form.endTime}
-          onChange={(e) => set("endTime", e.target.value)}
-          required
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <TextField
-          label="Capacity *"
-          type="number"
-          value={form.capacity}
-          onChange={(e) => set("capacity", e.target.value)}
-          min="1"
-          max="100000"
-          required
-        />
-        <TextField
-          label="Entry fee (Rs., 0 = free)"
-          type="number"
-          value={form.price}
-          onChange={(e) => set("price", e.target.value)}
-          min="0"
-          step="0.01"
-        />
-      </div>
-
-      <TextField
-        label="Venue"
-        value={form.venue}
-        onChange={(e) => set("venue", e.target.value)}
-        placeholder="e.g. Main Auditorium"
-        maxLength={500}
-      />
-
-      {categories.length > 0 && (
-        <SelectField
-          label="Category"
-          value={form.categoryId}
-          onChange={(e) => set("categoryId", e.target.value)}
-        >
-          <option value="">No category</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </SelectField>
-      )}
-
-      {/* Poster upload */}
-      <div className="flex flex-col gap-1.5">
-        <label className="text-xs font-normal text-text-secondary">Event poster</label>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={handleFileChange}
-        />
-        {posterFileName ? (
-          <div className="rounded-xl border border-divider bg-surface-card px-4 py-3 flex items-center justify-between">
-            <div className="flex items-center gap-2 min-w-0">
-              {form.posterUrl && (
-                <img src={form.posterUrl} alt="poster preview" className="w-10 h-10 rounded-lg object-cover shrink-0" />
-              )}
-              <span className="text-sm text-text-primary truncate">{posterFileName}</span>
-            </div>
+    <div className="space-y-5">
+      {/* Steps */}
+      <ol className="flex gap-2">
+        {STEPS.map((label, i) => (
+          <li key={label} className="flex-1">
             <button
               type="button"
-              onClick={() => { set("posterUrl", ""); setPosterFileName(null); }}
-              className="text-xs text-red-500 hover:text-red-700 transition shrink-0 ml-3"
+              onClick={() => (i < step ? setStep(i) : undefined)}
+              className={`w-full text-left text-xs font-semibold pb-2 border-b-2 transition ${
+                i === step ? "border-primary text-text-primary" : i < step ? "border-primary/40 text-text-secondary" : "border-divider text-text-secondary"
+              }`}
             >
-              Remove
+              {i + 1}. {label}
             </button>
+          </li>
+        ))}
+      </ol>
+
+      {step === 0 && (
+        <div className="space-y-4">
+          {clubs.length > 1 && (
+            <SelectField label="Organising club" value={form.clubId} onChange={(e) => set("clubId", e.target.value)} disabled={isEdit}>
+              {clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </SelectField>
+          )}
+          {clubs.length === 0 && !isEdit && (
+            <p className="text-sm text-red-600">You need to be a club lead to create events.</p>
+          )}
+          <TextField label="Title *" value={form.title} onChange={(e) => set("title", e.target.value)} maxLength={200} placeholder="e.g. Intro to Robotics" />
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs text-text-secondary">Description</label>
+            <textarea value={form.description} onChange={(e) => set("description", e.target.value)} rows={5} maxLength={5000} className={`${field} resize-none`} placeholder="What happens, who it's for, what to bring" />
           </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={handleDrop}
-            disabled={uploading}
-            className={`rounded-xl border-2 border-dashed px-4 py-6 flex flex-col items-center gap-2 transition ${
-              dragOver ? "border-primary bg-primary/5" : "border-divider hover:border-primary/50"
-            } disabled:opacity-50`}
-          >
-            {uploading ? (
-              <div className="w-5 h-5 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+          {categories.length > 0 && (
+            <SelectField label="Category" value={form.categoryId} onChange={(e) => set("categoryId", e.target.value)}>
+              <option value="">No category</option>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </SelectField>
+          )}
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs text-text-secondary">Poster</label>
+            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && void uploadPoster(e.target.files[0])} />
+            {form.posterUrl ? (
+              <div className="rounded-xl border border-divider px-4 py-3 flex items-center justify-between">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={form.posterUrl} alt="Poster" className="h-16 rounded-lg object-cover" />
+                <button type="button" onClick={() => set("posterUrl", "")} className="text-xs text-red-500">Remove</button>
+              </div>
             ) : (
-              <svg className="w-6 h-6 text-text-secondary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-              </svg>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) void uploadPoster(f); }}
+                disabled={uploading}
+                className="rounded-xl border-2 border-dashed border-divider hover:border-primary/50 px-4 py-6 text-sm text-text-secondary disabled:opacity-50"
+              >
+                {uploading ? "Uploading..." : "Drop an image here or tap to choose (up to 5 MB)"}
+              </button>
             )}
-            <span className="text-sm text-text-secondary">
-              {uploading ? "Uploading..." : "Drop image here or tap to browse"}
-            </span>
-            <span className="text-xs text-text-secondary">PNG, JPG up to 5 MB</span>
-          </button>
-        )}
-      </div>
-
-      <SelectField
-        label="Status"
-        value={form.status}
-        onChange={(e) => set("status", e.target.value as "draft" | "published")}
-      >
-        <option value="draft">Draft</option>
-        <option value="published">Published</option>
-      </SelectField>
-
-      <div className="rounded-xl border border-divider px-4 py-3.5 flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium text-text-primary">Team registration</p>
-          <p className="text-xs text-text-secondary mt-0.5">Allow teams to register together</p>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => set("allowTeams", !form.allowTeams)}
-          className={`w-11 h-6 rounded-full transition-colors relative ${
-            form.allowTeams ? "bg-emerald-500" : "bg-navy/20"
-          }`}
-        >
-          <span
-            className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform ${
-              form.allowTeams ? "translate-x-6" : "translate-x-1"
-            }`}
-          />
-        </button>
-      </div>
-
-      {form.allowTeams && (
-        <TextField
-          label="Max team size"
-          type="number"
-          value={form.maxTeamSize}
-          onChange={(e) => set("maxTeamSize", e.target.value)}
-          min="2"
-          max="1000"
-        />
       )}
 
-      <div className="pt-2 flex gap-3">
-        <Button type="button" variant="outline" onClick={() => router.back()} className="flex-1">
-          Cancel
-        </Button>
-        <Button type="submit" loading={loading} className="flex-1">
-          {isEdit ? "Save changes" : "Create event"}
-        </Button>
+      {step === 1 && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <TextField label="Starts *" type="datetime-local" value={form.startTime} onChange={(e) => set("startTime", e.target.value)} />
+            <TextField label="Ends *" type="datetime-local" value={form.endTime} onChange={(e) => set("endTime", e.target.value)} />
+          </div>
+          <div className="flex gap-2">
+            {(["room", "other", "online"] as Where[]).filter((w) => w !== "room" || rooms.length > 0).map((w) => (
+              <button
+                key={w}
+                type="button"
+                onClick={() => set("where", w)}
+                className={`flex-1 rounded-xl border px-3 py-2 text-sm font-medium transition ${form.where === w ? "border-primary bg-primary/5 text-text-primary" : "border-divider text-text-secondary"}`}
+              >
+                {w === "room" ? "A room on campus" : w === "other" ? "Somewhere else" : "Online"}
+              </button>
+            ))}
+          </div>
+          {form.where === "room" && (
+            <>
+              <SelectField label="Room" value={form.venueRoomId} onChange={(e) => set("venueRoomId", e.target.value)}>
+                <option value="">Pick a room</option>
+                {venues.map((b) => (
+                  <optgroup key={b.id} label={b.name}>
+                    {b.rooms.map((r) => (
+                      <option key={r.id} value={r.id}>{r.name}{r.capacity ? ` (${r.capacity})` : ""}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </SelectField>
+              {clashes && clashes.length > 0 && (
+                <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                  Taken then by {clashes.map((c) => `"${c.title}"${c.club_name ? ` (${c.club_name})` : ""}, ${formatTime(c.start_time)}`).join("; ")}.
+                </div>
+              )}
+              {clashes && clashes.length === 0 && form.venueRoomId && (
+                <p className="text-xs text-emerald-700">Free at that time.</p>
+              )}
+            </>
+          )}
+          {form.where === "other" && (
+            <TextField label="Place" value={form.venue} onChange={(e) => set("venue", e.target.value)} maxLength={500} placeholder="e.g. Football ground" />
+          )}
+          {form.where === "online" && (
+            <>
+              <TextField label="Meeting link" value={form.meetingLink} onChange={(e) => set("meetingLink", e.target.value)} placeholder="https://..." />
+              <p className="text-xs text-text-secondary">Registrants see the link from 30 minutes before the start. You can add it later.</p>
+            </>
+          )}
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <TextField label="Seats (0 = no limit)" type="number" min="0" value={form.capacity} onChange={(e) => set("capacity", e.target.value)} />
+            <TextField label="Fee in Rs. (0 = free)" type="number" min="0" step="1" value={form.price} onChange={(e) => set("price", e.target.value)} />
+          </div>
+          {chosenRoom?.capacity && Number(form.capacity) > chosenRoom.capacity && (
+            <p className="text-xs text-amber-700">{chosenRoom.name} holds {chosenRoom.capacity}.</p>
+          )}
+          <SelectField label="Who can see it" value={form.visibility} onChange={(e) => set("visibility", e.target.value as EventVisibility)}>
+            <option value="public">Everyone</option>
+            <option value="members">Club members only</option>
+            <option value="link">Anyone with the link (not listed)</option>
+          </SelectField>
+          <Toggle label="Approve each registration" hint="People apply; you confirm who gets a seat." on={form.requiresApproval} onChange={(v) => set("requiresApproval", v)} />
+          <Toggle label="Team registration" hint="Teams register together" on={form.allowTeams} onChange={(v) => set("allowTeams", v)} />
+          {form.allowTeams && (
+            <TextField label="Largest team" type="number" min="2" max="1000" value={form.maxTeamSize} onChange={(e) => set("maxTeamSize", e.target.value)} />
+          )}
+
+          <section className="space-y-2">
+            <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Registration questions</p>
+            <FormBuilder value={questions} onChange={setQuestions} />
+          </section>
+
+          <section className="space-y-2">
+            <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Contacts for questions</p>
+            {contacts.map((c, i) => (
+              <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2">
+                <input value={c.name} onChange={(e) => setContacts((cs) => cs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Name" maxLength={100} className="h-10 rounded-lg border border-divider bg-surface-card px-3 text-sm outline-none focus:border-primary" />
+                <input value={c.phone ?? ""} onChange={(e) => setContacts((cs) => cs.map((x, j) => (j === i ? { ...x, phone: e.target.value || undefined } : x)))} placeholder="Phone" className="h-10 rounded-lg border border-divider bg-surface-card px-3 text-sm outline-none focus:border-primary" />
+                <button type="button" onClick={() => setContacts((cs) => cs.filter((_, j) => j !== i))} className="px-2 text-xs text-text-secondary hover:text-red-600">Remove</button>
+              </div>
+            ))}
+            {contacts.length < 5 && (
+              <button type="button" onClick={() => setContacts((cs) => [...cs, { name: "" }])} className="text-sm font-semibold text-primary">+ Add contact</button>
+            )}
+          </section>
+        </div>
+      )}
+
+      {step === 3 && (
+        <div className="rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] p-4 space-y-2 text-sm">
+          <p className="text-base font-semibold text-text-primary">{form.title || "Untitled event"}</p>
+          <p className="text-text-secondary">
+            {form.startTime && formatTime(new Date(form.startTime).toISOString())} – {form.endTime && formatTime(new Date(form.endTime).toISOString())}
+          </p>
+          <p className="text-text-secondary">
+            {form.where === "online" ? "Online" : form.where === "room" ? (chosenRoom ? `${chosenRoom.name}, ${chosenRoom.building}` : "No room picked") : form.venue || "Place not set"}
+          </p>
+          <p className="text-text-secondary">
+            {Number(form.capacity) > 0 ? `${form.capacity} seats` : "No seat limit"} · {Number(form.price) > 0 ? `Rs. ${form.price}` : "Free"}
+            {form.requiresApproval ? " · needs approval" : ""}
+            {form.visibility === "members" ? " · members only" : form.visibility === "link" ? " · unlisted" : ""}
+          </p>
+          <p className="text-text-secondary">{cleanForm(questions).length} registration question(s)</p>
+          {isEdit && event?.status === "published" && (
+            <p className="text-xs text-amber-700 pt-2">This event is live. If you change its time or place, everyone registered is told.</p>
+          )}
+        </div>
+      )}
+
+      <div className="flex gap-3 pt-2">
+        {step > 0 ? (
+          <Button type="button" variant="outline" onClick={() => setStep((s) => s - 1)} className="flex-1">Back</Button>
+        ) : (
+          <Button type="button" variant="outline" onClick={() => router.back()} className="flex-1">Cancel</Button>
+        )}
+        {step < STEPS.length - 1 ? (
+          <Button type="button" onClick={next} className="flex-1">Next</Button>
+        ) : isEdit && event?.status === "published" ? (
+          <Button type="button" loading={loading} onClick={() => void submit("published")} className="flex-1">Save changes</Button>
+        ) : (
+          <>
+            <Button type="button" variant="outline" loading={loading} onClick={() => void submit("draft")} className="flex-1">Save draft</Button>
+            <Button type="button" loading={loading} onClick={() => void submit("published")} className="flex-1">Publish</Button>
+          </>
+        )}
       </div>
-    </form>
+    </div>
+  );
+}
+
+function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="rounded-xl border border-divider px-4 py-3.5 flex items-center justify-between">
+      <div>
+        <p className="text-sm font-medium text-text-primary">{label}</p>
+        <p className="text-xs text-text-secondary mt-0.5">{hint}</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => onChange(!on)}
+        aria-pressed={on}
+        className={`w-11 h-6 rounded-full transition-colors relative ${on ? "bg-emerald-500" : "bg-navy/20"}`}
+      >
+        <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform ${on ? "translate-x-6" : "translate-x-1"}`} />
+      </button>
+    </div>
   );
 }

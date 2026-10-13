@@ -37,6 +37,17 @@ const MAX_PDF_SIZE_MB = 10;
 // Override per-call or via CERTIFICATE_URL_EXPIRY_SECONDS env var.
 const DEFAULT_SIGNED_URL_TTL_SECONDS = 24 * 60 * 60; // 24 hours
 
+/** Base of links to public files served by FilesController. */
+export function publicFilesBase(): string {
+  const api = (process.env.API_PUBLIC_URL || 'http://localhost:3000').replace(
+    /\/+$/,
+    '',
+  );
+  return `${api}/api/v1/files/`;
+}
+
+export const publicFileUrl = (key: string) => `${publicFilesBase()}${key}`;
+
 @Injectable()
 export class UploadService implements OnModuleInit {
   private readonly s3: S3Client;
@@ -134,6 +145,46 @@ export class UploadService implements OnModuleInit {
         await new Promise((r) => setTimeout(r, attempt * 1000));
       }
     }
+  }
+
+  /**
+   * Images anyone may see (posters, logos, banners) are stored under
+   * public/ and linked through the API, which redirects to a signed URL.
+   * This works with any S3-compatible store, without bucket policies.
+   */
+  async uploadPublicImage(
+    buffer: Buffer,
+    originalName: string,
+  ): Promise<string> {
+    const detected = await fileTypeFromBuffer(buffer);
+    if (!detected?.mime.startsWith('image/')) {
+      throw new BadRequestException('Only images can be uploaded here.');
+    }
+    const stored = await this.uploadFile(
+      buffer,
+      originalName,
+      '',
+      'public/images',
+    );
+    return publicFileUrl(this.extractKey(stored));
+  }
+
+  /**
+   * Documents (proofs, form attachments) are stored under private/ and
+   * linked through the API, which only serves them to signed-in users.
+   * Keys are random, so a link is only known to whoever was given it.
+   */
+  async uploadPrivateDocument(
+    buffer: Buffer,
+    originalName: string,
+  ): Promise<string> {
+    const stored = await this.uploadFile(
+      buffer,
+      originalName,
+      '',
+      'private/documents',
+    );
+    return publicFileUrl(this.extractKey(stored));
   }
 
   /** Origin browsers load stored objects from, for the CSP. */

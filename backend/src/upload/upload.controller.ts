@@ -31,11 +31,27 @@ export class UploadController {
   )
   async uploadImage(@UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException('No file provided');
-    const url = await this.uploadService.uploadFile(
+    const url = await this.uploadService.uploadPublicImage(
       file.buffer,
       file.originalname,
-      file.mimetype,
-      'images',
+    );
+    return { url };
+  }
+
+  /** PDFs and images that only signed-in users can open. */
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('document')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 10 * 1024 * 1024 },
+    }),
+  )
+  async uploadDocument(@UploadedFile() file: Express.Multer.File) {
+    if (!file) throw new BadRequestException('No file provided');
+    const url = await this.uploadService.uploadPrivateDocument(
+      file.buffer,
+      file.originalname,
     );
     return { url };
   }

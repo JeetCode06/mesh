@@ -8,7 +8,7 @@ describe('UploadController', () => {
 
   beforeEach(async () => {
     mockService = {
-      uploadFile: jest
+      uploadPublicImage: jest
         .fn()
         .mockResolvedValue({ url: 'https://example.com/file.jpg' }),
       deleteFile: jest.fn().mockResolvedValue({}),

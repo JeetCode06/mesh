@@ -48,6 +48,16 @@ event_categories:
   - Social Service
   - Other
 
+# Bookable places for events. Rooms are checked for clashes when clubs plan
+# events; rooms dropped from this list stay on past events.
+venues:
+  - building: Main Building
+    rooms:
+      - name: Seminar Hall
+        capacity: 120
+      - name: Room 101
+        capacity: 60
+
 # Activity points. Remove this whole section if your college has none.
 activity_points:
   # Points a student needs to meet the requirement.

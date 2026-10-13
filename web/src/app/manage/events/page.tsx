@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
-import { getEvents, deleteEvent } from "@/lib/api/events";
+import { getManagedEvents, deleteEvent } from "@/lib/api/events";
 import { getMyMemberships } from "@/lib/api/clubs";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
@@ -41,13 +41,12 @@ export default function ManageEventsPage() {
   useEffect(() => {
     if (state.status !== "authenticated") return;
     Promise.all([
-      getEvents({ limit: 50 }),
+      getManagedEvents(),
       getMyMemberships(),
     ]).then(([evRes, memberships]) => {
-      const leadMemberships = memberships.filter((m) => m.role === "lead" || m.role === "admin");
-      const leadClubIds = new Set(leadMemberships.map((m) => m.club.id));
+      const leadMemberships = memberships.filter((m) => m.role === "lead" || m.role === "core");
       setClubs(leadMemberships.map((m) => m.club));
-      setEvents(evRes.data.filter((e) => leadClubIds.has(e.club_id)));
+      setEvents(evRes);
     }).catch(() => {})
       .finally(() => setLoading(false));
   }, [state]);
@@ -109,7 +108,7 @@ export default function ManageEventsPage() {
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="text-[15px] font-semibold text-text-primary truncate">{event.title}</p>
+                      <Link href={`/manage/events/${event.id}`} className="text-[15px] font-semibold text-text-primary truncate hover:text-primary">{event.title}</Link>
                       <span className={`shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full ${pill.className}`}>
                         {pill.label}
                       </span>

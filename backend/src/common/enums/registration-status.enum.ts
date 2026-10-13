@@ -4,6 +4,8 @@
 // but registrations were stored as uppercase, breaking all QR scans.
 export enum RegistrationStatus {
   PENDING = 'PENDING',
+  AWAITING_APPROVAL = 'AWAITING_APPROVAL', // event requires organiser approval
+  REJECTED = 'REJECTED', // organiser declined the registration
   PENDING_PAYMENT = 'PENDING_PAYMENT', // awaiting Razorpay payment confirmation
   CONFIRMED = 'CONFIRMED',
   ATTENDED = 'ATTENDED',

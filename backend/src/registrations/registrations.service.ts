@@ -7,14 +7,23 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, EntityManager, In } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import * as QRCode from 'qrcode';
 import { Registration } from './entities/registration.entity';
 import { Waitlist } from './entities/waitlist.entity';
 import { CreateRegistrationDto } from './dto/create-registration.dto';
-import { Event, EventStatus } from '../events/entities/event.entity';
+import {
+  Event,
+  EventStatus,
+  EventVisibility,
+} from '../events/entities/event.entity';
+import {
+  ClubMembership,
+  CORE_ROLES,
+} from '../clubs/entities/club-membership.entity';
+import { validateAnswers } from '../common/forms/form';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
 import { FirebaseService } from '../firebase/firebase.service';
 import { UsersService } from '../users/users.service';
@@ -31,6 +40,10 @@ const qrCacheTtl = (eventEndTime: Date): number =>
   Math.max(0, Math.floor((eventEndTime.getTime() - Date.now()) / 1000));
 
 type CreateResult = Registration | { message: string; position: number };
+
+/** Capacity 0 means unlimited. */
+const isFull = (event: Event) =>
+  event.capacity > 0 && event.registered_count >= event.capacity;
 
 @Injectable()
 export class RegistrationsService {
@@ -95,9 +108,8 @@ export class RegistrationsService {
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
-    let confirmedFreeRegistration: Registration | null = null;
-    let confirmedEvent: Event | null = null;
-    let createdRegistration: Registration | null = null;
+    let confirmed: { registration: Registration; event: Event } | null = null;
+    let created: Registration;
 
     try {
       const eventRepo = queryRunner.manager.getRepository(Event);
@@ -110,16 +122,53 @@ export class RegistrationsService {
       });
       if (!event) throw new NotFoundException('Event not found');
 
-      // ── reject registration for cancelled or past events ────────
-      if (event.status === 'cancelled') {
-        throw new BadRequestException('This event has been cancelled.');
+      if (event.status !== EventStatus.PUBLISHED) {
+        throw new BadRequestException('Registrations are not open.');
       }
       if (event.end_time && new Date(event.end_time) < new Date()) {
         throw new BadRequestException('This event has already ended.');
       }
+      if (event.visibility === EventVisibility.MEMBERS) {
+        const member = await queryRunner.manager
+          .getRepository(ClubMembership)
+          .findOne({ where: { club_id: event.club_id, user_id: userId } });
+        if (!member) {
+          throw new ForbiddenException(
+            'This event is open to club members only.',
+          );
+        }
+      }
 
-      // use registered_count denormalized column for fast capacity check
-      if (event.capacity > 0 && event.registered_count >= event.capacity) {
+      const existing = await registrationRepo.findOne({
+        where: { event_id: eventId, user_id: userId },
+      });
+      if (existing) {
+        throw new ConflictException(
+          'You are already registered for this event',
+        );
+      }
+
+      const form = event.registration_form ?? [];
+      const formFields = form.length
+        ? { answers: validateAnswers(form, dto.answers), form_snapshot: form }
+        : { answers: null, form_snapshot: null };
+
+      // Organiser approval comes first; capacity is checked on approval.
+      if (event.requires_approval) {
+        created = await registrationRepo.save(
+          registrationRepo.create({
+            event_id: eventId,
+            user_id: userId,
+            team_id: teamId ?? null,
+            status: RegistrationStatus.AWAITING_APPROVAL,
+            ...formFields,
+          }),
+        );
+        await queryRunner.commitTransaction();
+        return created;
+      }
+
+      if (isFull(event)) {
         const existingWaitlist = await waitlistRepo.findOne({
           where: { event_id: eventId, user_id: userId },
         });
@@ -131,151 +180,237 @@ export class RegistrationsService {
           order: { position: 'DESC' },
         });
         const position = lastInLine ? lastInLine.position + 1 : 1;
-
-        const waitlistEntry = waitlistRepo.create({
-          event_id: eventId,
-          user_id: userId,
-          position,
-        });
-        await waitlistRepo.save(waitlistEntry);
+        await waitlistRepo.save(
+          waitlistRepo.create({ event_id: eventId, user_id: userId, position }),
+        );
         await queryRunner.commitTransaction();
-
         return {
           message: 'Event sold out. You have been added to the waitlist.',
           position,
         };
       }
 
-      const existing = await registrationRepo.findOne({
-        where: { event_id: eventId, user_id: userId },
-      });
-      if (existing)
-        throw new ConflictException(
-          'You are already registered for this event',
-        );
-
-      // for free events, use atomic CTE INSERT to increment counter and create registration
       if (Number(event.price) === 0) {
-        const qrSalt = this.generateQrSalt();
-        const qrHash = this.generateQrHash(userId, userId, eventId, qrSalt);
-
-        // Atomic CTE: if event capacity allows and is published, increment registered_count and insert registration
-        const result = await queryRunner.query(
-          `
-          WITH bumped AS (
-            UPDATE events
-            SET registered_count = registered_count + 1
-            WHERE id = $1
-              AND (capacity IS NULL OR registered_count < capacity)
-              AND status = $2
-            RETURNING id
-          )
-          INSERT INTO registrations (id, user_id, event_id, status, qr_salt, qr_code_hash, team_id, created_at)
-          SELECT gen_random_uuid(), $3, bumped.id, $4, $5, $6, $7, NOW()
-          FROM bumped
-          RETURNING id, user_id, event_id, status, qr_salt, qr_code_hash, created_at
-        `,
-          [
-            eventId,
-            EventStatus.PUBLISHED,
-            userId,
-            RegistrationStatus.CONFIRMED,
-            qrSalt,
-            qrHash,
-            teamId || null,
-          ],
+        const registration = await this.confirmFree(
+          queryRunner.manager,
+          event,
+          registrationRepo.create({
+            event_id: eventId,
+            user_id: userId,
+            team_id: teamId ?? null,
+            ...formFields,
+          }),
         );
-
-        if (!result || result.length === 0) {
-          // Capacity exceeded after counter increment, or event not published
-          throw new ConflictException(
-            'Event capacity exceeded or is not published. Please try again.',
-          );
-        }
-
-        const regRow = result[0];
-        confirmedFreeRegistration = registrationRepo.create({
-          id: regRow.id,
-          user_id: regRow.user_id,
-          event_id: regRow.event_id,
-          status: regRow.status,
-          qr_salt: regRow.qr_salt,
-          qr_code_hash: regRow.qr_code_hash,
-          team_id: teamId || undefined,
-        }) as any;
-        // Set timestamps from query result
-        (confirmedFreeRegistration as any).created_at = regRow.created_at;
-        confirmedEvent = event;
-        createdRegistration = confirmedFreeRegistration;
+        confirmed = { registration, event };
+        created = registration;
       } else {
-        // Paid events go through Razorpay (see payments/upi.service.ts and
-        // PaymentsService.initiatePayment) — price is locked at registration
-        // time so refund/transaction amounts stay consistent even if the
-        // event's price changes later.
-        const paidRegistration = registrationRepo.create({
-          event_id: eventId,
-          user_id: userId,
-          team_id: teamId ?? undefined,
-          status: RegistrationStatus.PENDING,
-          payment_method: 'RAZORPAY',
-          price_at_registration: Number(event.price),
-        });
-        await registrationRepo.save(paidRegistration);
-        createdRegistration = paidRegistration;
-        confirmedFreeRegistration = null;
+        // Paid events: the price is locked now so refunds and transaction
+        // amounts stay consistent if the event's price changes later.
+        created = await registrationRepo.save(
+          registrationRepo.create({
+            event_id: eventId,
+            user_id: userId,
+            team_id: teamId ?? null,
+            status: RegistrationStatus.PENDING,
+            payment_method: 'RAZORPAY',
+            price_at_registration: Number(event.price),
+            ...formFields,
+          }),
+        );
       }
 
       await queryRunner.commitTransaction();
-
-      // ── Post-commit: cache QR, send confirmation email, schedule reminders ──
-      if (confirmedFreeRegistration && confirmedEvent) {
-        const ttl = qrCacheTtl(confirmedEvent.end_time);
-        if (ttl > 0) {
-          this.redisService.set(
-            qrCacheKey(confirmedFreeRegistration.qr_code_hash),
-            confirmedFreeRegistration.id,
-            ttl,
-          );
-        }
-
-        // generate QR data URL for email instead of raw hash
-        const qrHash = confirmedFreeRegistration.qr_code_hash;
-        void this.generateQrDataUrl(qrHash).then((qrDataUrl) => {
-          void this.usersService.findOne(userId).then((user) => {
-            if (user && confirmedFreeRegistration && confirmedEvent) {
-              // Add error handling to email send to surface failures
-              void this.emailService
-                .sendRegistrationConfirmed(user.email, {
-                  name: user.name,
-                  eventTitle: confirmedEvent.title,
-                  eventDate: confirmedEvent.start_time.toISOString(),
-                  eventVenue: confirmedEvent.venue ?? '',
-                  qrCodeUrl: qrDataUrl,
-                })
-                .catch((err) => {
-                  this.logger.error(
-                    `Failed to send registration confirmation email to ${user.email}`,
-                    err,
-                  );
-                });
-            }
-          });
-        });
-
-        // Schedule event reminders — attach event relation so RemindersService
-        // can read start_time without an extra DB query.
-        confirmedFreeRegistration.event = confirmedEvent;
-        void this.remindersService.scheduleForRegistration(
-          confirmedFreeRegistration,
-        );
-      }
-
-      return createdRegistration!;
     } catch (err: unknown) {
       await queryRunner.rollbackTransaction();
       throw err;
     } finally {
       await queryRunner.release();
+    }
+
+    if (confirmed) this.afterConfirmed(confirmed.registration, confirmed.event);
+    return created;
+  }
+
+  /**
+   * Takes a seat and confirms a free registration atomically: the event's
+   * counter only moves if a seat is free, inside the caller's transaction.
+   */
+  private async confirmFree(
+    manager: EntityManager,
+    event: Event,
+    registration: Registration,
+  ): Promise<Registration> {
+    const result: unknown = await manager.query(
+      `UPDATE events
+         SET registered_count = registered_count + 1
+       WHERE id = $1
+         AND status = $2
+         AND (capacity IS NULL OR capacity = 0 OR registered_count < capacity)
+       RETURNING id`,
+      [event.id, EventStatus.PUBLISHED],
+    );
+    // node-postgres returns [rows, affectedCount] for UPDATE ... RETURNING.
+    const rows =
+      Array.isArray(result) && Array.isArray(result[0])
+        ? (result[0] as unknown[])
+        : (result as unknown[]);
+    if (!rows || rows.length === 0) {
+      throw new ConflictException('This event is full.');
+    }
+
+    registration.qr_salt = this.generateQrSalt();
+    registration.qr_code_hash = this.generateQrHash(
+      registration.user_id,
+      registration.user_id,
+      event.id,
+      registration.qr_salt,
+    );
+    registration.status = RegistrationStatus.CONFIRMED;
+    registration.payment_method = 'FREE';
+    return manager.getRepository(Registration).save(registration);
+  }
+
+  /** Caches the QR, emails the ticket and schedules reminders. */
+  private afterConfirmed(registration: Registration, event: Event): void {
+    const ttl = qrCacheTtl(event.end_time);
+    if (ttl > 0) {
+      void this.redisService.set(
+        qrCacheKey(registration.qr_code_hash),
+        registration.id,
+        ttl,
+      );
+    }
+
+    void this.generateQrDataUrl(registration.qr_code_hash).then((qrDataUrl) =>
+      this.usersService.findOne(registration.user_id).then((user) => {
+        if (!user) return;
+        return this.emailService
+          .sendRegistrationConfirmed(user.email, {
+            name: user.name,
+            eventTitle: event.title,
+            eventDate: event.start_time.toISOString(),
+            eventVenue: event.is_online ? 'Online' : (event.venue ?? ''),
+            qrCodeUrl: qrDataUrl,
+          })
+          .catch((err: unknown) =>
+            this.logger.error(
+              `Failed to send registration confirmation to ${user.email}`,
+              err,
+            ),
+          );
+      }),
+    );
+
+    registration.event = event;
+    void this.remindersService.scheduleForRegistration(registration);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Organiser review
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Leads and core members approve or reject registrations for events that
+   * need approval. Approval takes a seat, so it fails when the event is full.
+   */
+  async review(
+    eventId: string,
+    registrationId: string,
+    approve: boolean,
+    reviewerId: string,
+  ): Promise<Registration> {
+    const confirmed: { registration?: Registration; event?: Event } = {};
+    const result = await this.dataSource.transaction(async (manager) => {
+      const event = await manager.getRepository(Event).findOne({
+        where: { id: eventId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!event) throw new NotFoundException('Event not found');
+      await this.assertOrganiser(manager, event.club_id, reviewerId);
+
+      const repo = manager.getRepository(Registration);
+      const registration = await repo.findOne({
+        where: { id: registrationId, event_id: eventId },
+      });
+      if (!registration) throw new NotFoundException('Registration not found');
+      if (registration.status !== RegistrationStatus.AWAITING_APPROVAL) {
+        throw new BadRequestException('This registration was already decided.');
+      }
+
+      registration.reviewed_at = new Date();
+      if (!approve) {
+        registration.status = RegistrationStatus.REJECTED;
+        return repo.save(registration);
+      }
+      if (Number(event.price) === 0) {
+        const saved = await this.confirmFree(manager, event, registration);
+        confirmed.registration = saved;
+        confirmed.event = event;
+        return saved;
+      }
+      // Paid: approved, now waiting for payment.
+      registration.status = RegistrationStatus.PENDING;
+      registration.price_at_registration = Number(event.price);
+      return repo.save(registration);
+    });
+    if (confirmed.registration && confirmed.event) {
+      this.afterConfirmed(confirmed.registration, confirmed.event);
+    }
+    return result;
+  }
+
+  /** Everyone registered for an event, with answers, for its organisers. */
+  async listForOrganiser(eventId: string, organiserId: string) {
+    const event = await this.dataSource
+      .getRepository(Event)
+      .findOne({ where: { id: eventId } });
+    if (!event) throw new NotFoundException('Event not found');
+    await this.assertOrganiser(
+      this.dataSource.manager,
+      event.club_id,
+      organiserId,
+    );
+
+    const registrations = await this.registrationRepo.find({
+      where: { event_id: eventId },
+      relations: ['user'],
+      order: { registered_at: 'ASC' },
+    });
+    return {
+      form: event.registration_form ?? [],
+      registrations: registrations.map((r) => ({
+        id: r.id,
+        status: r.status,
+        registered_at: r.registered_at,
+        checked_in_at: r.checked_in_at,
+        reviewed_at: r.reviewed_at,
+        team_id: r.team_id,
+        answers: r.answers ?? {},
+        user: r.user
+          ? {
+              id: r.user.id,
+              name: r.user.name,
+              email: r.user.email,
+              roll_number: r.user.roll_number,
+              department: r.user.department,
+            }
+          : null,
+      })),
+    };
+  }
+
+  private async assertOrganiser(
+    manager: EntityManager,
+    clubId: string,
+    userId: string,
+  ): Promise<void> {
+    const membership = await manager.getRepository(ClubMembership).findOne({
+      where: { club_id: clubId, user_id: userId, role: In(CORE_ROLES) },
+    });
+    if (!membership) {
+      throw new ForbiddenException(
+        'Only the club leads and core team can do this',
+      );
     }
   }
 

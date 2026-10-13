@@ -64,7 +64,73 @@ export interface Event {
   club_id: string;
   college_id: string;
   category: EventCategory | null;
+  venue_room_id: string | null;
+  is_online: boolean;
+  /** Only present for organisers, and for registrants close to the start. */
+  meeting_link: string | null;
+  /** When registrants will see the meeting link (online events). */
+  meeting_link_from?: string | null;
+  contacts: EventContact[];
+  visibility: EventVisibility;
+  registration_form: FormQuestion[];
+  requires_approval: boolean;
+  /** True when the viewer is a lead or core member of the organising club. */
+  can_manage?: boolean;
   created_at: string;
+}
+
+export type EventVisibility = "public" | "members" | "link";
+
+export interface EventContact {
+  name: string;
+  role?: string;
+  phone?: string;
+  email?: string;
+}
+
+export type QuestionType = "short_text" | "long_text" | "single_choice" | "multiple_choice" | "file";
+
+export interface FormQuestion {
+  id: string;
+  label: string;
+  type: QuestionType;
+  required: boolean;
+  options?: string[];
+  help?: string;
+}
+
+export type FormAnswers = Record<string, string | string[]>;
+
+export interface VenueRoom {
+  id: string;
+  name: string;
+  capacity: number | null;
+}
+
+export interface VenueBuilding {
+  id: string;
+  name: string;
+  rooms: VenueRoom[];
+}
+
+export interface RoomClash {
+  id: string;
+  title: string;
+  status: string;
+  start_time: string;
+  end_time: string;
+  club_name: string | null;
+}
+
+export interface OrganiserRegistration {
+  id: string;
+  status: RegistrationStatus;
+  registered_at: string;
+  checked_in_at: string | null;
+  reviewed_at: string | null;
+  team_id: string | null;
+  answers: FormAnswers;
+  user: { id: string; name: string; email: string; roll_number: string | null; department: string | null } | null;
 }
 
 export interface PaginatedResult<T> {
@@ -76,6 +142,8 @@ export interface PaginatedResult<T> {
 
 export type RegistrationStatus =
   | "PENDING"
+  | "AWAITING_APPROVAL"
+  | "REJECTED"
   | "PENDING_PAYMENT"
   | "CONFIRMED"
   | "ATTENDED"

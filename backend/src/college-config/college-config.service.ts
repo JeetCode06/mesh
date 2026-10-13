@@ -8,6 +8,7 @@ import { parse } from 'yaml';
 import { College } from '../colleges/entities/college.entity';
 import { ActivityPointRule } from '../activity-points/entities/activity-point-rule.entity';
 import { Category } from '../categories/entities/category.entity';
+import { VenueBuilding, VenueRoom } from '../venues/entities/venue.entity';
 import { CollegeConfig, collegeConfigSchema } from './college-config.schema';
 
 /** Thrown at boot when the college config file is missing or invalid. */
@@ -58,6 +59,10 @@ export class CollegeConfigService implements OnApplicationBootstrap {
     private readonly ruleRepo: Repository<ActivityPointRule>,
     @InjectRepository(Category)
     private readonly categoryRepo: Repository<Category>,
+    @InjectRepository(VenueBuilding)
+    private readonly buildingRepo: Repository<VenueBuilding>,
+    @InjectRepository(VenueRoom)
+    private readonly roomRepo: Repository<VenueRoom>,
   ) {
     const path = configService.get<string>('COLLEGE_CONFIG');
     if (!path) {
@@ -95,6 +100,64 @@ export class CollegeConfigService implements OnApplicationBootstrap {
     await this.syncCollege();
     await this.syncActivityPointRules();
     await this.syncEventCategories();
+    await this.syncVenues();
+  }
+
+  /**
+   * Mirrors buildings and rooms. Ones dropped from the file are soft-deleted
+   * so events that booked them keep their history.
+   */
+  private async syncVenues(): Promise<void> {
+    const buildings = await this.buildingRepo.find({ withDeleted: true });
+    const rooms = await this.roomRepo.find({ withDeleted: true });
+    const keepBuildings = new Set<string>();
+    const keepRooms = new Set<string>();
+
+    for (const b of this.config.venues) {
+      let building = buildings.find((x) => x.name === b.building);
+      if (!building) {
+        building = await this.buildingRepo.save(
+          this.buildingRepo.create({ name: b.building }),
+        );
+      } else if (building.deleted_at) {
+        await this.buildingRepo.restore(building.id);
+      }
+      keepBuildings.add(building.id);
+
+      for (const r of b.rooms) {
+        const room = rooms.find(
+          (x) => x.building_id === building.id && x.name === r.name,
+        );
+        if (!room) {
+          const saved = await this.roomRepo.save(
+            this.roomRepo.create({
+              building_id: building.id,
+              name: r.name,
+              capacity: r.capacity ?? null,
+            }),
+          );
+          keepRooms.add(saved.id);
+        } else {
+          await this.roomRepo.update(room.id, {
+            capacity: r.capacity ?? null,
+            deleted_at: null,
+          });
+          keepRooms.add(room.id);
+        }
+      }
+    }
+
+    const staleRooms = rooms.filter(
+      (r) => !keepRooms.has(r.id) && !r.deleted_at,
+    );
+    if (staleRooms.length)
+      await this.roomRepo.softDelete(staleRooms.map((r) => r.id));
+    const staleBuildings = buildings.filter(
+      (b) => !keepBuildings.has(b.id) && !b.deleted_at,
+    );
+    if (staleBuildings.length) {
+      await this.buildingRepo.softDelete(staleBuildings.map((b) => b.id));
+    }
   }
 
   private async syncCollege(): Promise<void> {

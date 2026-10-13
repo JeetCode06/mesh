@@ -244,6 +244,18 @@ export class UsersService {
     return { message: 'FCM token updated' };
   }
 
+  /** Push tokens for a set of users, in one query. */
+  async findFcmTokensForUsers(userIds: string[]): Promise<string[]> {
+    if (userIds.length === 0) return [];
+    const users = await this.userRepo
+      .createQueryBuilder('user')
+      .addSelect('user.fcm_token')
+      .where('user.id IN (:...userIds)', { userIds })
+      .andWhere('user.fcm_token IS NOT NULL')
+      .getMany();
+    return users.map((u) => u.fcm_token).filter((t): t is string => !!t);
+  }
+
   async findTokensByCollegeId(collegeId: string): Promise<string[]> {
     const users = await this.userRepo
       .createQueryBuilder('user')

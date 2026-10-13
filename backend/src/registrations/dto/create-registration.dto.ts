@@ -1,4 +1,4 @@
-import { IsUUID, IsOptional } from 'class-validator';
+import { IsUUID, IsOptional, IsObject } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateRegistrationDto {
@@ -13,4 +13,12 @@ export class CreateRegistrationDto {
   @IsUUID()
   @IsOptional()
   teamId?: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Answers to the registration form, by question id',
+  })
+  @IsObject()
+  @IsOptional()
+  answers?: Record<string, unknown>;
 }

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { RegistrationsService } from './registrations.service';
 import { RegistrationsController } from './registrations.controller';
+import { EventRegistrationsController } from './event-registrations.controller';
 import { Registration } from './entities/registration.entity';
 import { Waitlist } from './entities/waitlist.entity';
 import { User } from '../users/entities/user.entity';
@@ -18,7 +19,7 @@ import { RemindersModule } from '../reminders/reminders.module';
     FirebaseModule,
     RemindersModule,
   ],
-  controllers: [RegistrationsController],
+  controllers: [RegistrationsController, EventRegistrationsController],
   providers: [RegistrationsService],
   exports: [RegistrationsService],
 })

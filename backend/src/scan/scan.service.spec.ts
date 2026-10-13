@@ -247,6 +247,34 @@ describe('ScanService', () => {
     );
   });
 
+  it.each([RegistrationStatus.AWAITING_APPROVAL, RegistrationStatus.REJECTED])(
+    'refuses a %s ticket',
+    async (status) => {
+      const reg = makeRegistration({ status });
+      redisService.get = jest.fn().mockResolvedValue(null);
+      regRepo.findOne = jest.fn().mockResolvedValue(reg);
+      membershipRepo.findOne = jest.fn().mockResolvedValue(makeMembership());
+
+      await expect(service.scan('valid-hash', 'scanner-1')).rejects.toThrow(
+        'This ticket is not confirmed.',
+      );
+    },
+  );
+
+  it('checks someone in by hand with the same rules', async () => {
+    const reg = makeRegistration();
+    regRepo.findOne = jest.fn().mockResolvedValue(reg);
+    regRepo.save = jest.fn().mockImplementation((r: any) => Promise.resolve(r));
+    membershipRepo.findOne = jest
+      .fn()
+      .mockResolvedValue(makeMembership('volunteer'));
+
+    const result = await service.checkInManually('reg-1', 'volunteer-1');
+
+    expect(reg.status).toBe(RegistrationStatus.ATTENDED);
+    expect(result.attendee.scanned_by_role).toBe('volunteer');
+  });
+
   // ── Successful scan ────────────────────────────────────────────────────────
 
   it('marks ticket as ATTENDED and returns attendee summary', async () => {

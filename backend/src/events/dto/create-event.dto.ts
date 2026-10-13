@@ -15,9 +15,15 @@ import {
   registerDecorator,
   ValidationOptions,
   ValidationArguments,
+  IsArray,
+  ArrayMaxSize,
+  ValidateNested,
+  IsUrl,
+  IsEmail,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
-import { EventStatus } from '../entities/event.entity';
+import { EventStatus, EventVisibility } from '../entities/event.entity';
 import { IsSafeHttpsUrl } from '../../common/utils/validate-url';
 
 function IsAfter(sibling: string, options?: ValidationOptions) {
@@ -81,9 +87,9 @@ export class CreateEventDto {
   @MaxLength(500)
   venue?: string;
 
-  // price must be > 0 (not 0 or negative)
+  // 0 (or leaving it out) makes the event free.
   @IsNumber()
-  @Min(0.01, { message: 'Price must be greater than 0 if set' })
+  @Min(0, { message: 'Price cannot be negative' })
   @IsOptional()
   price?: number;
 
@@ -138,4 +144,81 @@ export class CreateEventDto {
   @IsBoolean()
   @IsOptional()
   allowGuestRegistration?: boolean;
+
+  @ApiProperty({
+    required: false,
+    description: 'Held online instead of in a room',
+  })
+  @IsBoolean()
+  @IsOptional()
+  isOnline?: boolean;
+
+  @ApiProperty({
+    required: false,
+    description: 'Shown to registrants from 30 minutes before the start',
+  })
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(2000)
+  @IsOptional()
+  meetingLink?: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'A room from GET /venues; the venue name is filled from it',
+  })
+  @IsUUID()
+  @IsOptional()
+  venueRoomId?: string | null;
+
+  @ApiProperty({ required: false, type: () => [EventContactDto] })
+  @IsArray()
+  @ArrayMaxSize(5)
+  @ValidateNested({ each: true })
+  @Type(() => EventContactDto)
+  @IsOptional()
+  contacts?: EventContactDto[];
+
+  @ApiProperty({ required: false, enum: EventVisibility })
+  @IsEnum(EventVisibility)
+  @IsOptional()
+  visibility?: EventVisibility;
+
+  @ApiProperty({
+    required: false,
+    description: 'Registration questions (see common/forms)',
+    type: 'array',
+    items: { type: 'object' },
+  })
+  @IsArray()
+  @IsOptional()
+  registrationForm?: unknown[];
+
+  @ApiProperty({
+    required: false,
+    description: 'Organisers approve each registration',
+  })
+  @IsBoolean()
+  @IsOptional()
+  requiresApproval?: boolean;
+}
+
+export class EventContactDto {
+  @IsString()
+  @MaxLength(100)
+  name!: string;
+
+  @IsString()
+  @MaxLength(60)
+  @IsOptional()
+  role?: string;
+
+  @Matches(/^\+?[0-9 ]{7,19}$/, {
+    message: 'contact phone must be a phone number',
+  })
+  @IsOptional()
+  phone?: string;
+
+  @IsEmail()
+  @IsOptional()
+  email?: string;
 }

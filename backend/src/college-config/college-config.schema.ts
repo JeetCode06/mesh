@@ -25,6 +25,10 @@ export interface CollegeConfig {
   programmes: Record<string, string>;
   departments: Record<string, string>;
   event_categories: string[];
+  venues: Array<{
+    building: string;
+    rooms: Array<{ name: string; capacity?: number }>;
+  }>;
   activity_points?: {
     minimums: { institute: number; department: number; total: number };
     /** Heading of the report students take to their advisor. */
@@ -86,6 +90,24 @@ export const collegeConfigSchema = Joi.object<CollegeConfig>({
   }).default({}),
   programmes: Joi.object().pattern(code, Joi.string()).default({}),
   departments: Joi.object().pattern(code, Joi.string()).default({}),
+  venues: Joi.array()
+    .items(
+      Joi.object({
+        building: Joi.string().trim().min(1).max(100).required(),
+        rooms: Joi.array()
+          .items(
+            Joi.object({
+              name: Joi.string().trim().min(1).max(100).required(),
+              capacity: Joi.number().integer().min(1),
+            }),
+          )
+          .unique('name')
+          .min(1)
+          .required(),
+      }),
+    )
+    .unique('building')
+    .default([]),
   event_categories: Joi.array()
     .items(Joi.string().trim().min(1).max(50))
     .unique((a: string, b: string) => a.toLowerCase() === b.toLowerCase())

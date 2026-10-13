@@ -42,6 +42,16 @@ event_categories:
   - Social Service
   - Other
 
+# Bookable places for events. A starter list; add the rooms clubs use.
+venues:
+  - building: Main Building
+    rooms:
+      - name: Seminar Hall
+  - building: Students' Activity Centre
+    rooms:
+      - name: Main Hall
+      - name: Open Air Theatre
+
 activity_points:
   minimums:
     institute: 20

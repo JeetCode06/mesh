@@ -10,8 +10,24 @@ import {
 } from 'typeorm';
 import { Club } from '../../clubs/entities/club.entity';
 import { Category } from '../../categories/entities/category.entity';
+import { VenueRoom } from '../../venues/entities/venue.entity';
+import type { FormQuestion } from '../../common/forms/form';
 import { Registration } from '../../registrations/entities/registration.entity';
 import { EventSeries } from '../../series/entities/event-series.entity';
+
+/** Who can find the event: everyone, the club's members, or link holders. */
+export enum EventVisibility {
+  PUBLIC = 'public',
+  MEMBERS = 'members',
+  LINK = 'link',
+}
+
+export interface EventContact {
+  name: string;
+  role?: string;
+  phone?: string;
+  email?: string;
+}
 
 export enum EventStatus {
   DRAFT = 'draft',
@@ -119,6 +135,35 @@ export class Event {
   // Scheduler sends a notification to club leads when this is overdue.
   @Column({ type: 'timestamp', nullable: true })
   cert_deadline: Date | null;
+
+  // Room booked for the event; `venue` holds its display name (or a
+  // free-text place when no room from the college list fits).
+  @Column({ type: 'uuid', nullable: true })
+  venue_room_id: string | null;
+
+  @ManyToOne(() => VenueRoom, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'venue_room_id' })
+  venue_room: VenueRoom | null;
+
+  @Column({ default: false })
+  is_online: boolean;
+
+  // Revealed to registrants shortly before the event starts.
+  @Column({ type: 'varchar', length: 2000, nullable: true })
+  meeting_link: string | null;
+
+  @Column({ type: 'jsonb', default: [] })
+  contacts: EventContact[];
+
+  @Column({ type: 'varchar', length: 20, default: EventVisibility.PUBLIC })
+  visibility: EventVisibility;
+
+  @Column({ type: 'jsonb', default: [] })
+  registration_form: FormQuestion[];
+
+  // Organisers approve each registration before it is confirmed.
+  @Column({ default: false })
+  requires_approval: boolean;
 
   @CreateDateColumn()
   created_at: Date;

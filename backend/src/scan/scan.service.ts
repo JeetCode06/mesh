@@ -85,6 +85,29 @@ export class ScanService {
       return this.scanGuest(qrHash, scannedByUserId);
     }
 
+    return this.checkIn(registration, scannedByUserId);
+  }
+
+  /**
+   * Checks someone in by hand, for when their QR code will not scan. Same
+   * rules as scanning: the right people, the right time, a confirmed ticket.
+   */
+  async checkInManually(
+    registrationId: string,
+    scannedByUserId: string,
+  ): Promise<ScanResult> {
+    const registration = await this.regRepo.findOne({
+      where: { id: registrationId },
+      relations: ['event', 'user', 'event.club'],
+    });
+    if (!registration) throw new NotFoundException('Registration not found');
+    return this.checkIn(registration, scannedByUserId);
+  }
+
+  private async checkIn(
+    registration: Registration,
+    scannedByUserId: string,
+  ): Promise<ScanResult> {
     // ── Step 2: Time window check ────────────────────────────────────────────
 
     const now = new Date();
@@ -141,10 +164,16 @@ export class ScanService {
       throw new BadRequestException('This ticket has already been scanned.');
     }
 
-    if (registration.status === RegistrationStatus.PENDING) {
+    if (
+      registration.status === RegistrationStatus.PENDING ||
+      registration.status === RegistrationStatus.PENDING_PAYMENT
+    ) {
       throw new BadRequestException(
         'Payment has not been completed for this ticket.',
       );
+    }
+    if (registration.status !== RegistrationStatus.CONFIRMED) {
+      throw new BadRequestException('This ticket is not confirmed.');
     }
 
     // ── Step 5: Mark attended ────────────────────────────────────────────────

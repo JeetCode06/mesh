@@ -56,7 +56,7 @@ export function MembershipConfirmModal({ confirmations, semester, onDone }: Prop
   }
 
   const roleLabel =
-    current.role === "lead" || current.role === "admin" ? "Office Bearer" : "Member";
+    current.role === "lead" || current.role === "core" ? "Office Bearer" : "Member";
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">

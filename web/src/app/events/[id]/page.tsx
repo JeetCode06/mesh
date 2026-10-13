@@ -62,6 +62,7 @@ export default function EventDetailPage() {
   }
 
   const isFree = Number(event.price) === 0;
+  const isOpen = event.status === "published" && new Date(event.end_time) > new Date();
   const spotsLeft = event.capacity ? event.capacity - event.registered_count : null;
   const isSoldOut = spotsLeft !== null && spotsLeft <= 0;
 
@@ -95,7 +96,7 @@ export default function EventDetailPage() {
 
           <div className="mt-5 rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] overflow-hidden divide-y divide-divider">
             <MetaRow label="Date" value={formatDateTime(event.start_time)} />
-            {event.venue && <MetaRow label="Venue" value={event.venue} />}
+            <MetaRow label="Where" value={event.is_online ? "Online" : (event.venue || "To be announced")} />
             <MetaRow label="Entry" value={isFree ? "Free" : `Rs.${Number(event.price).toFixed(0)}`} />
             {spotsLeft !== null && (
               <MetaRow
@@ -108,12 +109,65 @@ export default function EventDetailPage() {
             )}
           </div>
 
+          {event.can_manage && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link href={`/manage/events/${event.id}`} className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white">
+                Organiser console
+              </Link>
+              <Link href={`/manage/events/${event.id}/edit`} className="rounded-full border border-divider px-4 py-2 text-sm font-semibold text-text-primary">
+                Edit
+              </Link>
+              {event.status === "draft" && (
+                <span className="rounded-full bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-700">Draft, only your team sees it</span>
+              )}
+            </div>
+          )}
+
+          {(event.visibility !== "public" || event.requires_approval) && (
+            <p className="mt-4 text-xs text-text-secondary">
+              {event.visibility === "members" && "Open to club members. "}
+              {event.visibility === "link" && "Unlisted: only people with the link see it. "}
+              {event.requires_approval && "Organisers approve each registration."}
+            </p>
+          )}
+
+          {event.is_online && (
+            <div className="mt-4 rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] p-4">
+              <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">Joining online</p>
+              {event.meeting_link ? (
+                <a href={event.meeting_link} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-primary break-all">
+                  {event.meeting_link}
+                </a>
+              ) : (
+                <p className="text-sm text-text-secondary">
+                  The link appears here for registered people
+                  {event.meeting_link_from ? ` from ${formatDateTime(event.meeting_link_from)}` : " shortly before the start"}.
+                </p>
+              )}
+            </div>
+          )}
+
           {event.description && (
             <div className="mt-4 rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] p-4">
               <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">About</p>
               <p className="text-sm text-text-secondary leading-relaxed whitespace-pre-line">
                 {event.description}
               </p>
+            </div>
+          )}
+          {event.contacts?.length > 0 && (
+            <div className="mt-4 rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] p-4">
+              <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">Questions? Contact</p>
+              <ul className="space-y-1 text-sm">
+                {event.contacts.map((c) => (
+                  <li key={c.name} className="text-text-primary">
+                    {c.name}
+                    {c.role ? <span className="text-text-secondary"> · {c.role}</span> : null}
+                    {c.phone && <a href={`tel:${c.phone}`} className="ml-2 text-primary">{c.phone}</a>}
+                    {c.email && <a href={`mailto:${c.email}`} className="ml-2 text-primary">{c.email}</a>}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </div>
@@ -129,22 +183,18 @@ export default function EventDetailPage() {
             )}
           </div>
           <button
-            disabled={isSoldOut}
+            type="button"
+            disabled={!isOpen}
             onClick={() => setShowModal(true)}
             className="h-[52px] px-8 rounded-[14px] bg-primary text-white text-sm font-medium transition hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            {isSoldOut ? "Sold out" : "Register"}
+            {!isOpen ? "Closed" : isSoldOut ? "Join waitlist" : event.requires_approval ? "Apply" : "Register"}
           </button>
         </div>
       </main>
 
       {showModal && event && (
-        <RegisterModal
-          eventId={event.id}
-          isFree={isFree}
-          price={Number(event.price)}
-          onClose={() => setShowModal(false)}
-        />
+        <RegisterModal event={event} onClose={() => setShowModal(false)} />
       )}
     </>
   );

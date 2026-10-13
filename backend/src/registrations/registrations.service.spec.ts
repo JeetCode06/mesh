@@ -12,7 +12,13 @@ import * as crypto from 'crypto';
 import { RegistrationsService } from './registrations.service';
 import { Registration } from './entities/registration.entity';
 import { Waitlist } from './entities/waitlist.entity';
-import { Event } from '../events/entities/event.entity';
+import {
+  Event,
+  EventStatus,
+  EventVisibility,
+} from '../events/entities/event.entity';
+import { ClubMembership } from '../clubs/entities/club-membership.entity';
+import { QuestionType } from '../common/forms/form';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
 import { FirebaseService } from '../firebase/firebase.service';
 import { UsersService } from '../users/users.service';
@@ -51,6 +57,12 @@ function makeEvent(overrides: Partial<Event> = {}): Event {
     end_time: future(3),
     venue: 'Main Hall',
     club_id: 'club-1',
+    status: EventStatus.PUBLISHED,
+    visibility: EventVisibility.PUBLIC,
+    registration_form: [],
+    requires_approval: false,
+    registered_count: 0,
+    is_online: false,
     ...overrides,
   } as Event;
 }
@@ -98,6 +110,10 @@ function makeQueryRunner(
     increment: jest.fn().mockResolvedValue({ affected: 1 }),
   };
 
+  const membershipRepo = {
+    findOne: jest.fn().mockResolvedValue(null),
+  };
+
   const waitlistRepo = {
     findOne: jest
       .fn()
@@ -131,10 +147,13 @@ function makeQueryRunner(
         if (entity === Event) return eventRepo;
         if (entity === Registration) return registrationRepo;
         if (entity === Waitlist) return waitlistRepo;
+        if (entity === ClubMembership) return membershipRepo;
       }),
-      query: jest.fn().mockResolvedValue(undefined), // For decrement operation
+      // Seat taken: UPDATE ... RETURNING gives [rows, affectedCount].
+      query: jest.fn().mockResolvedValue([[{ id: 'event-1' }], 1]),
     },
     _registrationRepo: registrationRepo,
+    _membershipRepo: membershipRepo,
     _waitlistRepo: waitlistRepo,
   };
 }
@@ -304,6 +323,120 @@ describe('RegistrationsService', () => {
       expect(result.qr_code_hash).toBeFalsy();
     });
 
+    it('refuses events that are not published', async () => {
+      const qr = makeQueryRunner(
+        makeEvent({ status: EventStatus.DRAFT }),
+        0,
+        null,
+        null,
+        null,
+      );
+      dataSource.createQueryRunner.mockReturnValue(qr);
+      await expect(
+        service.create({ eventId: 'event-1' }, 'user-1'),
+      ).rejects.toThrow('Registrations are not open.');
+    });
+
+    it('keeps members-only events to club members', async () => {
+      const qr = makeQueryRunner(
+        makeEvent({ visibility: EventVisibility.MEMBERS }),
+        0,
+        null,
+        null,
+        null,
+      );
+      dataSource.createQueryRunner.mockReturnValue(qr);
+      await expect(
+        service.create({ eventId: 'event-1' }, 'user-1'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('treats capacity 0 as unlimited', async () => {
+      const qr = makeQueryRunner(
+        makeEvent({ capacity: 0, registered_count: 500 }),
+        0,
+        null,
+        null,
+        null,
+      );
+      dataSource.createQueryRunner.mockReturnValue(qr);
+      const result = (await service.create(
+        { eventId: 'event-1' },
+        'user-1',
+      )) as Registration;
+      expect(result.status).toBe(RegistrationStatus.CONFIRMED);
+    });
+
+    it('reports a full event when the last seat went meanwhile', async () => {
+      const qr = makeQueryRunner(makeEvent(), 0, null, null, null);
+      qr.manager.query.mockResolvedValue([[], 0]);
+      dataSource.createQueryRunner.mockReturnValue(qr);
+      await expect(
+        service.create({ eventId: 'event-1' }, 'user-1'),
+      ).rejects.toThrow('This event is full.');
+    });
+
+    describe('with a registration form', () => {
+      const form = [
+        {
+          id: 'year',
+          label: 'Year',
+          type: QuestionType.SINGLE_CHOICE,
+          required: true,
+          options: ['1', '2'],
+        },
+      ];
+
+      it('stores valid answers with a snapshot of the questions', async () => {
+        const qr = makeQueryRunner(
+          makeEvent({ registration_form: form }),
+          0,
+          null,
+          null,
+          null,
+        );
+        dataSource.createQueryRunner.mockReturnValue(qr);
+        const result = (await service.create(
+          { eventId: 'event-1', answers: { year: '2' } },
+          'user-1',
+        )) as Registration;
+        expect(result.answers).toEqual({ year: '2' });
+        expect(result.form_snapshot).toEqual(form);
+      });
+
+      it('rejects missing required answers', async () => {
+        const qr = makeQueryRunner(
+          makeEvent({ registration_form: form }),
+          0,
+          null,
+          null,
+          null,
+        );
+        dataSource.createQueryRunner.mockReturnValue(qr);
+        await expect(
+          service.create({ eventId: 'event-1', answers: {} }, 'user-1'),
+        ).rejects.toThrow(BadRequestException);
+      });
+    });
+
+    it('holds registrations for approval without taking a seat', async () => {
+      const qr = makeQueryRunner(
+        makeEvent({ requires_approval: true }),
+        0,
+        null,
+        null,
+        null,
+      );
+      dataSource.createQueryRunner.mockReturnValue(qr);
+      const result = (await service.create(
+        { eventId: 'event-1' },
+        'user-1',
+      )) as Registration;
+      expect(result.status).toBe(RegistrationStatus.AWAITING_APPROVAL);
+      expect(qr.manager.query).not.toHaveBeenCalled();
+      expect(redisService.set).not.toHaveBeenCalled();
+    });
+
     it('throws NotFoundException when event does not exist', async () => {
       const qr = makeQueryRunner(null, 0, null, null, null);
       dataSource.createQueryRunner.mockReturnValue(qr);
@@ -315,6 +448,82 @@ describe('RegistrationsService', () => {
   });
 
   // ── confirmByOrderId() ─────────────────────────────────────────────────────
+
+  describe('review()', () => {
+    const awaiting = () =>
+      makeRegistration({ status: RegistrationStatus.AWAITING_APPROVAL });
+
+    function withManager(opts: {
+      event?: Partial<Event>;
+      registration?: Registration | null;
+      organiser?: boolean;
+    }) {
+      const registrationRepo = {
+        findOne: jest.fn().mockResolvedValue(opts.registration ?? awaiting()),
+        save: jest.fn((r: Registration) => Promise.resolve(r)),
+      };
+      const manager = {
+        getRepository: jest.fn((entity: unknown) => {
+          if (entity === Event) {
+            return {
+              findOne: jest.fn().mockResolvedValue(makeEvent(opts.event)),
+            };
+          }
+          if (entity === ClubMembership) {
+            return {
+              findOne: jest
+                .fn()
+                .mockResolvedValue(
+                  opts.organiser === false ? null : { role: 'lead' },
+                ),
+            };
+          }
+          return registrationRepo;
+        }),
+        query: jest.fn().mockResolvedValue([[{ id: 'event-1' }], 1]),
+      };
+      dataSource.transaction = jest.fn((cb: (m: unknown) => unknown) =>
+        cb(manager),
+      );
+      return manager;
+    }
+
+    it('approving a free registration takes a seat and confirms it', async () => {
+      const manager = withManager({});
+      const result = await service.review('event-1', 'reg-1', true, 'lead-1');
+      expect(result.status).toBe(RegistrationStatus.CONFIRMED);
+      expect(result.qr_code_hash).toMatch(/^[0-9a-f]{64}$/);
+      expect(manager.query).toHaveBeenCalled();
+    });
+
+    it('approving a paid registration leaves it waiting for payment', async () => {
+      withManager({ event: { price: 50 } });
+      const result = await service.review('event-1', 'reg-1', true, 'lead-1');
+      expect(result.status).toBe(RegistrationStatus.PENDING);
+      expect(result.price_at_registration).toBe(50);
+    });
+
+    it('rejecting frees nothing and marks it rejected', async () => {
+      const manager = withManager({});
+      const result = await service.review('event-1', 'reg-1', false, 'lead-1');
+      expect(result.status).toBe(RegistrationStatus.REJECTED);
+      expect(manager.query).not.toHaveBeenCalled();
+    });
+
+    it('refuses anyone outside the club’s leads and core team', async () => {
+      withManager({ organiser: false });
+      await expect(
+        service.review('event-1', 'reg-1', true, 'member-1'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('refuses to decide twice', async () => {
+      withManager({ registration: makeRegistration() });
+      await expect(
+        service.review('event-1', 'reg-1', true, 'lead-1'),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
 
   describe('confirmByOrderId()', () => {
     it('sets status to CONFIRMED and generates HMAC QR hash', async () => {
