@@ -392,7 +392,7 @@ export class CertificatesService
     if (
       !membership ||
       (membership.role !== MembershipRole.LEAD &&
-        membership.role !== MembershipRole.ADMIN)
+        membership.role !== MembershipRole.CORE)
     ) {
       throw new ForbiddenException(
         'Only Club Leads and Club Admins can perform this action',

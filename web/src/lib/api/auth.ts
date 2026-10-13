@@ -16,9 +16,24 @@ export async function signUp(input: {
   });
 }
 
+type SignInResult = AuthResponse | { requires2fa: true; temp_token: string };
+
+function saveSession(result: SignInResult): void {
+  if ("requires2fa" in result) {
+    throw new Error("This account uses two-factor sign-in, which the web app does not support yet.");
+  }
+  tokenStorage.save(result.access_token, result.refresh_token);
+}
+
 export async function login(input: { email: string; password: string }): Promise<void> {
-  const response = await apiClient.post<ApiEnvelope<AuthResponse>>("/auth/login", input);
-  tokenStorage.save(response.data.data.access_token, response.data.data.refresh_token);
+  const response = await apiClient.post<ApiEnvelope<SignInResult>>("/auth/login", input);
+  saveSession(response.data.data);
+}
+
+/** Signs in with the ID token Google Identity Services hands the page. */
+export async function loginWithGoogle(credential: string): Promise<void> {
+  const response = await apiClient.post<ApiEnvelope<SignInResult>>("/auth/google", { credential });
+  saveSession(response.data.data);
 }
 
 export async function getMe(): Promise<User> {

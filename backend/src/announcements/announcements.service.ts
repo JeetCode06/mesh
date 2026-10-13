@@ -14,8 +14,17 @@ import {
 } from '../clubs/entities/club-membership.entity';
 import { CollegeConfigService } from '../college-config/college-config.service';
 
+/** Authors are shown by name only; never leak their email. */
+function publicView(a: Announcement): Announcement {
+  const author = a.author as { id: string; name: string } | null | undefined;
+  return {
+    ...a,
+    author: author ? { id: author.id, name: author.name } : null,
+  } as Announcement;
+}
+
 /** Roles that may post to a club's feed. */
-const POSTER_ROLES = [MembershipRole.LEAD, MembershipRole.ADMIN];
+const POSTER_ROLES = [MembershipRole.LEAD, MembershipRole.CORE];
 
 @Injectable()
 export class AnnouncementsService {
@@ -51,7 +60,7 @@ export class AnnouncementsService {
     });
 
     return {
-      data,
+      data: data.map(publicView),
       total,
       page,
       totalPages: Math.ceil(total / limit),
@@ -64,7 +73,7 @@ export class AnnouncementsService {
       relations: ['author', 'club'],
     });
     if (!a) throw new NotFoundException('Announcement not found');
-    return a;
+    return publicView(a);
   }
 
   /** The author, or a current lead of the club, may edit. */

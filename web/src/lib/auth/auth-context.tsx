@@ -23,6 +23,7 @@ type AuthState =
 interface AuthContextValue {
   state: AuthState;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: (credential: string) => Promise<void>;
   signUp: (input: { name: string; email: string; password: string; rollNumber?: string }) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -77,10 +78,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void restoreSession();
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const startSession = useCallback(async (signIn: () => Promise<void>) => {
     setState({ status: "loading" });
     try {
-      await authApi.login({ email, password });
+      await signIn();
       const user = await authApi.getMe();
       setState({ status: "authenticated", user });
       if (user.role === "STUDENT") {
@@ -90,6 +91,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setState({ status: "error", message: extractErrorMessage(error) });
     }
   }, []);
+
+  const login = useCallback(
+    (email: string, password: string) => startSession(() => authApi.login({ email, password })),
+    [startSession],
+  );
+
+  const loginWithGoogle = useCallback(
+    (credential: string) => startSession(() => authApi.loginWithGoogle(credential)),
+    [startSession],
+  );
 
   const signUp = useCallback(
     async (input: { name: string; email: string; password: string; rollNumber?: string }) => {
@@ -130,6 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         state,
         login,
+        loginWithGoogle,
         signUp,
         logout,
         refreshUser,

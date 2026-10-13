@@ -33,9 +33,17 @@ export class User {
   @Column({ unique: true })
   email: string;
 
-  @Column({ select: false })
+  // Shown to connections only, and only when show_phone is on.
+  @Column({ type: 'varchar', length: 20, nullable: true, select: false })
+  phone: string | null;
+
+  @Column({ default: false })
+  show_phone: boolean;
+
+  // Null for accounts created with Google sign-in.
+  @Column({ type: 'varchar', nullable: true, select: false })
   @Exclude()
-  password: string;
+  password: string | null;
 
   @Column({ type: 'varchar', nullable: true, select: false })
   refreshTokenHash: string | null;

@@ -30,6 +30,7 @@ describe('ClubsService', () => {
   let disputes: Record<string, jest.Mock>;
   let rules: { findOne: jest.Mock };
   let config: { config: Record<string, unknown> };
+  let clubs: { findOne: jest.Mock; save: jest.Mock };
 
   const membershipRepo = {
     findOne: jest.fn(({ where }: { where: Partial<Member> }) =>
@@ -83,10 +84,19 @@ describe('ClubsService', () => {
       },
     };
 
+    clubs = {
+      findOne: jest.fn().mockResolvedValue({
+        id: 'c1',
+        is_verified: false,
+        settings: { tagline: 'Old', modules: { photos: true } },
+      }),
+      save: jest.fn((c: object) => Promise.resolve(c)),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ClubsService,
-        { provide: getRepositoryToken(Club), useValue: {} },
+        { provide: getRepositoryToken(Club), useValue: clubs },
         {
           provide: getRepositoryToken(ClubMembership),
           useValue: membershipRepo,
@@ -231,5 +241,52 @@ describe('ClubsService', () => {
         service.confirmSemesterMembership('member', 'c1', '2026-odd'),
       ).rejects.toThrow(BadRequestException);
     });
+  });
+
+  describe('club settings', () => {
+    it('merges a lead’s changes into the existing settings', async () => {
+      const club = await service.updateSettings(
+        'c1',
+        { color: '#112233', modules: { funds: true } },
+        'lead',
+      );
+      expect(club.settings).toEqual({
+        tagline: 'Old',
+        color: '#112233',
+        modules: { photos: true, funds: true },
+      });
+    });
+
+    it('refuses anyone but a lead', async () => {
+      await expect(
+        service.updateSettings('c1', { tagline: 'x' }, 'member'),
+      ).rejects.toThrow(ForbiddenException);
+      expect(clubs.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('positions', () => {
+    it('lets a lead title a member, trimming blanks to none', async () => {
+      const titled = await service.setPosition(
+        'c1',
+        'member',
+        ' Treasurer ',
+        'lead',
+      );
+      expect(titled.position).toBe('Treasurer');
+      const cleared = await service.setPosition('c1', 'member', '  ', 'lead');
+      expect(cleared.position).toBeNull();
+    });
+
+    it('refuses members', async () => {
+      await expect(
+        service.setPosition('c1', 'lead', 'Boss', 'member'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  it('records operator verification', async () => {
+    const club = await service.setVerified('c1', true);
+    expect(club.is_verified).toBe(true);
   });
 });

@@ -24,7 +24,7 @@ import { FirebaseService } from '../firebase/firebase.service';
 const ASSIGNABLE_ROLES: MembershipRole[] = [
   MembershipRole.VOLUNTEER,
   MembershipRole.LEAD,
-  MembershipRole.ADMIN,
+  MembershipRole.CORE,
 ];
 
 @Injectable()

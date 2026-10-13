@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -15,18 +16,34 @@ import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OperatorGuard } from './operator.guard';
 import { OperatorsService } from './operators.service';
+import { ClubsService } from '../clubs/clubs.service';
+import { SetClubVerifiedDto } from '../clubs/dto/club-settings.dto';
 
 @ApiTags('operators')
 @ApiBearerAuth()
 @Controller('operators')
 @UseGuards(JwtAuthGuard)
 export class OperatorsController {
-  constructor(private readonly operators: OperatorsService) {}
+  constructor(
+    private readonly operators: OperatorsService,
+    private readonly clubs: ClubsService,
+  ) {}
 
   @Get('me')
   @ApiOperation({ summary: 'Whether the signed-in user is an operator' })
   me(@Req() req: Request) {
     return { is_operator: this.operators.isOperator(req.user!.email) };
+  }
+
+  @Post('clubs/:clubId/verify')
+  @UseGuards(OperatorGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Mark a club as verified, or remove the mark' })
+  verifyClub(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Body() dto: SetClubVerifiedDto,
+  ) {
+    return this.clubs.setVerified(clubId, dto.verified);
   }
 
   @Post('users/:userId/revoke-sessions')

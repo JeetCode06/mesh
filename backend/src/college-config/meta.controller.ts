@@ -34,6 +34,15 @@ export class MetaController {
       activity_points: c.activity_points
         ? { minimums: c.activity_points.minimums }
         : null,
+      auth: {
+        google_client_id:
+          (this.configService.get<string>('GOOGLE_CLIENT_ID') ?? '')
+            .split(',')[0]
+            ?.trim() || null,
+        password_enabled:
+          this.configService.get<string>('AUTH_PASSWORD_ENABLED', 'true') !==
+          'false',
+      },
       // AGPL-3.0 §13: users of a hosted copy must be offered its source.
       source_code_url:
         this.configService.get<string>('SOURCE_CODE_URL') || null,

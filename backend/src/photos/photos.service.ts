@@ -27,7 +27,7 @@ const SIGNED_URL_TTL = 24 * 60 * 60; // 24 hours
 const UPLOAD_ROLES: MembershipRole[] = [
   MembershipRole.VOLUNTEER,
   MembershipRole.LEAD,
-  MembershipRole.ADMIN,
+  MembershipRole.CORE,
 ];
 
 @Injectable()
@@ -211,7 +211,7 @@ export class PhotosService {
       });
       const isClubLead =
         membership?.role === MembershipRole.LEAD ||
-        membership?.role === MembershipRole.ADMIN;
+        membership?.role === MembershipRole.CORE;
 
       if (!isClubLead) {
         throw new ForbiddenException(

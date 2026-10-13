@@ -76,7 +76,7 @@ export class SchedulerService {
       }[] = await this.dataSource.query(
         `SELECT e.id, e.title, e.cert_deadline, u.name AS lead_name, u.email AS lead_email
          FROM events e
-         JOIN club_memberships cm ON cm.club_id = e.club_id AND cm.role IN ('lead', 'admin') AND cm.deleted_at IS NULL
+         JOIN club_memberships cm ON cm.club_id = e.club_id AND cm.role IN ('lead', 'core') AND cm.deleted_at IS NULL
          JOIN users u ON u.id = cm.user_id
          LEFT JOIN certificate_templates ct ON ct.event_id = e.id
          WHERE e.cert_deadline < NOW()

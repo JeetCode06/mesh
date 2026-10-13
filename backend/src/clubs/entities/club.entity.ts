@@ -12,6 +12,7 @@ import {
 import { College } from '../../colleges/entities/college.entity';
 import { ClubMembership } from './club-membership.entity';
 import { Event } from '../../events/entities/event.entity';
+import type { ClubSettings } from '../club-settings';
 
 // was global unique on name — two colleges couldn't both have "Tech Club".
 // Now unique per college. Requires migration to drop old constraint and add new composite.
@@ -36,6 +37,13 @@ export class Club {
 
   @Column()
   college_id!: string;
+
+  // Set by an instance operator once the club is known to be genuine.
+  @Column({ default: false })
+  is_verified!: boolean;
+
+  @Column({ type: 'jsonb', default: {} })
+  settings!: ClubSettings;
 
   @OneToMany(() => ClubMembership, (m) => m.club)
   memberships!: ClubMembership[];

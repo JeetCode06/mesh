@@ -21,6 +21,8 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { ClubsService } from './clubs.service';
 import { CreateClubDto } from './dto/create-club.dto';
 import { AssignRoleDto } from './dto/assign-role.dto';
+import { UpdateClubDto } from './dto/update-club.dto';
+import { SetPositionDto, UpdateClubSettingsDto } from './dto/club-settings.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 
@@ -243,10 +245,44 @@ export class ClubsController {
   @UseGuards(JwtAuthGuard)
   update(
     @Param('clubId', ParseUUIDPipe) clubId: string,
-    @Body() dto: Partial<CreateClubDto>,
+    @Body() dto: UpdateClubDto,
     @Req() req: Request,
   ) {
     return this.clubsService.update(clubId, dto, req.user!.id);
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Patch(':clubId/settings')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary: 'Change club settings: modules, branding, links, UPI address',
+  })
+  updateSettings(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Body() dto: UpdateClubSettingsDto,
+    @Req() req: Request,
+  ) {
+    return this.clubsService.updateSettings(clubId, dto, req.user!.id);
+  }
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Patch(':clubId/members/:userId/position')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Set the title shown next to a member' })
+  setPosition(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() dto: SetPositionDto,
+    @Req() req: Request,
+  ) {
+    return this.clubsService.setPosition(
+      clubId,
+      userId,
+      dto.position,
+      req.user!.id,
+    );
   }
 
   // rate limit role assignments to prevent member takeover attacks

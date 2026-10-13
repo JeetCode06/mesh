@@ -19,7 +19,8 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
-import { UserRole } from '../users/entities/user.entity';
+import { User, UserRole } from '../users/entities/user.entity';
+import { OAuth2Client } from 'google-auth-library';
 import { VerificationToken } from './entities/verification-token.entity';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
 import { PasswordHistory } from './entities/password-history.entity';
@@ -34,6 +35,8 @@ const PASSWORD_HISTORY_LIMIT = 3;
 
 @Injectable()
 export class AuthService {
+  private readonly googleClient = new OAuth2Client();
+
   constructor(
     private readonly usersService: UsersService,
     private readonly collegeConfig: CollegeConfigService,
@@ -87,6 +90,7 @@ export class AuthService {
     pass: string,
     rollNumber?: string,
   ): Promise<Record<string, unknown>> {
+    this.assertPasswordAuthEnabled();
     // validate password complexity before processing
     this.validatePasswordComplexity(pass);
 
@@ -146,6 +150,7 @@ export class AuthService {
     pass: string,
     ip?: string,
   ): Promise<Record<string, unknown>> {
+    this.assertPasswordAuthEnabled();
     const user = await this.usersService.findByEmailWithPassword(email);
 
     if (!user) {
@@ -179,7 +184,9 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials.');
     }
 
-    const passwordValid = await bcrypt.compare(pass, user.password);
+    // Accounts created with Google have no password.
+    const passwordValid =
+      !!user.password && (await bcrypt.compare(pass, user.password));
 
     if (!passwordValid) {
       const newAttempts = (user.failed_login_attempts ?? 0) + 1;
@@ -235,6 +242,120 @@ export class AuthService {
       });
     }
 
+    return this.completeSignIn(user, 'password', ip);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Google sign-in
+  // ---------------------------------------------------------------------------
+
+  /** Client ids allowed as the audience of Google ID tokens. */
+  get googleClientIds(): string[] {
+    return (this.configService.get<string>('GOOGLE_CLIENT_ID') ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
+  }
+
+  /** Whether accounts may sign up and sign in with a password. */
+  get passwordAuthEnabled(): boolean {
+    return (
+      this.configService.get<string>('AUTH_PASSWORD_ENABLED', 'true') !==
+      'false'
+    );
+  }
+
+  assertPasswordAuthEnabled(): void {
+    if (!this.passwordAuthEnabled) {
+      throw new ForbiddenException(
+        'Password sign-in is turned off here. Sign in with Google.',
+      );
+    }
+  }
+
+  /**
+   * Signs in with a Google ID token, creating the account on first use.
+   * Only verified addresses on the college's domains are accepted.
+   */
+  async signInWithGoogle(
+    credential: string,
+    ip?: string,
+  ): Promise<Record<string, unknown>> {
+    const audience = this.googleClientIds;
+    if (audience.length === 0) {
+      throw new ForbiddenException('Google sign-in is not set up here.');
+    }
+
+    let payload: import('google-auth-library').TokenPayload | undefined;
+    try {
+      const ticket = await this.googleClient.verifyIdToken({
+        idToken: credential,
+        audience,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      throw new UnauthorizedException('Google sign-in failed. Try again.');
+    }
+    if (!payload?.email || payload.email_verified !== true) {
+      throw new UnauthorizedException('Your Google email is not verified.');
+    }
+    const email = payload.email.toLowerCase();
+    if (!this.collegeConfig.isCollegeEmail(email)) {
+      throw new ForbiddenException(
+        `Sign in with your ${this.collegeConfig.config.short_name} Google account.`,
+      );
+    }
+
+    let user = await this.usersService.findByEmail(email);
+    if (!user) {
+      const parsed = parseRollNumber(
+        email,
+        this.collegeConfig.config.roll_number_pattern,
+      );
+      user = await this.usersService.create({
+        name: payload.name?.trim() || email.split('@')[0],
+        email,
+        password: null,
+        role: UserRole.STUDENT,
+        college_id: this.collegeConfig.collegeId,
+        is_verified: true,
+        ...(payload.picture ? { avatar_url: payload.picture } : {}),
+        ...(parsed
+          ? {
+              roll_number: parsed.rollSegment,
+              programme: parsed.programme,
+              batch_year: parsed.batchYear,
+              department: parsed.department,
+            }
+          : {}),
+      });
+      this.auditService.log({
+        actorId: user.id,
+        actorRole: user.role,
+        action: 'auth.signup',
+        entityType: 'User',
+        entityId: user.id,
+        before: null,
+        after: { method: 'google', ip: ip ?? null },
+      });
+    } else if (!user.is_verified) {
+      // Google has verified the address, which is all OTP verification does.
+      await this.usersService.updateInternal(user.id, { is_verified: true });
+      user.is_verified = true;
+    }
+
+    return this.completeSignIn(user, 'google', ip);
+  }
+
+  /**
+   * Shared by every sign-in method once the user is known: asks for the
+   * second factor if enrolled, otherwise issues a session.
+   */
+  private async completeSignIn(
+    user: User,
+    method: 'password' | 'google',
+    ip?: string,
+  ): Promise<Record<string, unknown>> {
     // Second factor for anyone who has enrolled in 2FA.
     {
       const enrolled = await this.totpService.isTotpEnabled(user.id);
@@ -273,7 +394,7 @@ export class AuthService {
       entityType: 'User',
       entityId: user.id,
       before: null,
-      after: { ip: ip ?? null },
+      after: { method, ip: ip ?? null },
     });
 
     return tokens;
@@ -441,6 +562,7 @@ export class AuthService {
   // ---------------------------------------------------------------------------
 
   async forgotPassword(email: string): Promise<{ message: string }> {
+    this.assertPasswordAuthEnabled();
     const SAFE_RESPONSE = {
       message:
         'If that email is registered you will receive a reset link shortly.',
@@ -477,6 +599,7 @@ export class AuthService {
     newPassword: string,
     ip?: string,
   ): Promise<{ message: string }> {
+    this.assertPasswordAuthEnabled();
     // hash the provided token and compare against stored hash
     const hashedToken = this.cryptoUtil.hashToken(token);
     const record = await this.passwordResetTokenRepo.findOne({

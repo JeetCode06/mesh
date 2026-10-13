@@ -11,6 +11,7 @@ import { useToast } from "@/components/toast";
 import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
 import { SelectField } from "@/components/select-field";
+import { ContactSharingCard } from "@/components/contact-sharing-card";
 import type { MyPointsResult } from "@/lib/api/types";
 import type { Meta } from "@/lib/api/meta";
 import { departmentLabel, programmeLabel, useMeta } from "@/lib/meta/meta-context";
@@ -133,6 +134,8 @@ export default function ProfilePage() {
             </div>
           )}
         </div>
+
+        <ContactSharingCard userId={user.id} showPhone={user.show_phone ?? false} />
 
         {/* Points card, for colleges that use activity points */}
         {meta?.activity_points && points && (

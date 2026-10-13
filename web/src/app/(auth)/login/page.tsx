@@ -4,11 +4,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useMeta } from "@/lib/meta/meta-context";
 import { TextField } from "@/components/text-field";
 import { Button } from "@/components/button";
+import { GoogleSignInButton } from "@/components/google-sign-in-button";
 
 export default function LoginPage() {
-  const { state, login } = useAuth();
+  const { state, login, loginWithGoogle } = useAuth();
+  const meta = useMeta();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,6 +26,9 @@ export default function LoginPage() {
   }
 
   const loading = state.status === "loading";
+  const googleClientId = meta?.auth.google_client_id ?? null;
+  const passwordEnabled = meta?.auth.password_enabled ?? true;
+  const collegeName = meta?.college.short_name;
 
   return (
     <main className="flex flex-1 items-center justify-center px-5 py-12">
@@ -31,46 +37,74 @@ export default function LoginPage() {
           Welcome back
         </h1>
         <p className="mt-1.5 text-sm text-text-secondary">
-          Log in to your Mesh account.
+          {collegeName ? `Sign in with your ${collegeName} account.` : "Sign in to Mesh."}
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-4">
-          <TextField
-            id="email"
-            label="Email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <TextField
-            id="password"
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+        {googleClientId && (
+          <div className="mt-8">
+            <GoogleSignInButton
+              clientId={googleClientId}
+              hostedDomain={meta?.college.email_domains[0]}
+              onCredential={(credential) => void loginWithGoogle(credential)}
+            />
+          </div>
+        )}
 
-          {state.status === "error" && (
-            <p className="text-sm text-red-600" role="alert">
-              {state.message}
-            </p>
-          )}
+        {googleClientId && passwordEnabled && (
+          <div className="my-6 flex items-center gap-3 text-xs text-text-secondary">
+            <span className="h-px flex-1 bg-divider" />
+            or with a password
+            <span className="h-px flex-1 bg-divider" />
+          </div>
+        )}
 
-          <Button type="submit" loading={loading} className="mt-2">
-            Log in
-          </Button>
-        </form>
+        {state.status === "error" && !passwordEnabled && (
+          <p className="mt-4 text-sm text-red-600" role="alert">
+            {state.message}
+          </p>
+        )}
 
-        <p className="mt-6 text-center text-sm text-text-secondary">
-          Don&apos;t have an account?{" "}
-          <Link href="/signup" className="font-medium text-primary">
-            Sign up
-          </Link>
-        </p>
+        {passwordEnabled && (
+          <form onSubmit={handleSubmit} className={`${googleClientId ? "" : "mt-8 "}flex flex-col gap-4`}>
+            <TextField
+              id="email"
+              label="Email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <TextField
+              id="password"
+              label="Password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+
+            {state.status === "error" && (
+              <p className="text-sm text-red-600" role="alert">
+                {state.message}
+              </p>
+            )}
+
+            <Button type="submit" loading={loading} className="mt-2">
+              Log in
+            </Button>
+          </form>
+        )}
+
+        {passwordEnabled && (
+          <p className="mt-6 text-center text-sm text-text-secondary">
+            Don&apos;t have an account?{" "}
+            <Link href="/signup" className="font-medium text-primary">
+              Sign up
+            </Link>
+          </p>
+        )}
       </div>
     </main>
   );

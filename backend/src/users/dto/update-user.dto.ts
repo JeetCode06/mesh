@@ -1,4 +1,6 @@
 import {
+  IsBoolean,
+  Matches,
   IsString,
   IsOptional,
   IsUrl,
@@ -36,4 +38,15 @@ export class UpdateUserDto {
   @Max(2100)
   @IsOptional()
   batch_year?: number;
+
+  // Shown to connections only, and only when show_phone is on.
+  @ApiProperty({ required: false, example: '+919876543210', nullable: true })
+  @IsOptional()
+  @Matches(/^\+?[0-9 ]{7,19}$/, { message: 'phone must be a phone number' })
+  phone?: string | null;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
+  show_phone?: boolean;
 }

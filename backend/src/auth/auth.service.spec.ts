@@ -370,4 +370,110 @@ describe('AuthService', () => {
       ).rejects.toThrow(BadRequestException);
     });
   });
+
+  describe('signInWithGoogle', () => {
+    const withConfig = (values: Record<string, string>) => {
+      mockConfigService.get.mockImplementation(
+        (key: string, fallback?: string) => values[key] ?? fallback,
+      );
+    };
+    const googleSays = (payload: Record<string, unknown>) =>
+      jest
+        .spyOn((service as any).googleClient, 'verifyIdToken')
+        .mockResolvedValue({ getPayload: () => payload } as never);
+
+    beforeEach(() => {
+      withConfig({ GOOGLE_CLIENT_ID: 'client-1.apps.googleusercontent.com' });
+    });
+
+    it('is unavailable when no client id is configured', async () => {
+      withConfig({});
+      await expect(service.signInWithGoogle('token')).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('rejects a token Google does not accept', async () => {
+      jest
+        .spyOn((service as any).googleClient, 'verifyIdToken')
+        .mockRejectedValue(new Error('bad token'));
+      await expect(service.signInWithGoogle('token')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('rejects addresses outside the college', async () => {
+      googleSays({ email: 'someone@gmail.com', email_verified: true });
+      mockCollegeConfig.isCollegeEmail.mockReturnValue(false);
+      await expect(service.signInWithGoogle('token')).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('rejects unverified Google addresses', async () => {
+      googleSays({ email: 'a@test.edu', email_verified: false });
+      await expect(service.signInWithGoogle('token')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('creates a verified, passwordless account on first sign-in', async () => {
+      googleSays({
+        email: 'New.Student@test.edu',
+        email_verified: true,
+        name: 'New Student',
+      });
+      mockUsersService.findByEmail.mockResolvedValue(null);
+      mockUsersService.create.mockImplementation((data: object) =>
+        Promise.resolve({ id: 'user-9', token_version: 0, ...data }),
+      );
+
+      const result = await service.signInWithGoogle('token');
+
+      expect(mockUsersService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'new.student@test.edu',
+          password: null,
+          is_verified: true,
+          college_id: 'college-1',
+        }),
+      );
+      expect(result).toHaveProperty('access_token');
+    });
+
+    it('signs in an existing account and marks it verified', async () => {
+      googleSays({ email: 'old@test.edu', email_verified: true });
+      mockUsersService.findByEmail.mockResolvedValue({
+        id: 'user-2',
+        email: 'old@test.edu',
+        is_verified: false,
+        token_version: 0,
+      });
+
+      const result = await service.signInWithGoogle('token');
+
+      expect(mockUsersService.create).not.toHaveBeenCalled();
+      expect(mockUsersService.updateInternal).toHaveBeenCalledWith('user-2', {
+        is_verified: true,
+      });
+      expect(result).toHaveProperty('access_token');
+    });
+  });
+
+  describe('when password sign-in is turned off', () => {
+    beforeEach(() => {
+      mockConfigService.get.mockImplementation((key: string) =>
+        key === 'AUTH_PASSWORD_ENABLED' ? 'false' : undefined,
+      );
+    });
+
+    it('refuses password sign-in and sign-up', async () => {
+      await expect(service.signIn('a@test.edu', 'whatever')).rejects.toThrow(
+        ForbiddenException,
+      );
+      await expect(
+        service.signUp('A', 'a@test.edu', 'Str0ng-Passw0rd!'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+  });
 });

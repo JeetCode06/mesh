@@ -14,6 +14,7 @@ import {
 } from './entities/club-membership.entity';
 import { ClubFollow } from './entities/club-follow.entity';
 import { CreateClubDto } from './dto/create-club.dto';
+import { UpdateClubSettingsDto } from './dto/club-settings.dto';
 import {
   paginateRepository,
   PaginatedResult,
@@ -98,9 +99,10 @@ export class ClubsService {
     if (!membership) {
       throw new ForbiddenException('Only club leads can edit this club');
     }
-    // strip college_id from DTO to prevent club migration between colleges
-    const { college_id, ...safeDto } = dto as any;
-    Object.assign(club, safeDto);
+    // Only these fields; verification and settings have their own routes.
+    if (dto.name !== undefined) club.name = dto.name;
+    if (dto.description !== undefined) club.description = dto.description;
+    if (dto.logo_url !== undefined) club.logo_url = dto.logo_url;
     return this.clubRepo.save(club);
   }
 
@@ -139,6 +141,7 @@ export class ClubsService {
               name: membership.user.name,
               avatar_url: membership.user.avatar_url,
               roll_number: membership.user.roll_number,
+              department: membership.user.department,
               // Don't include: email, phone, password, tokens, etc.
             }
           : null,
@@ -157,22 +160,30 @@ export class ClubsService {
     if (
       !callerMembership ||
       (callerMembership.role !== MembershipRole.LEAD &&
-        callerMembership.role !== MembershipRole.ADMIN)
+        callerMembership.role !== MembershipRole.CORE)
     ) {
       throw new ForbiddenException(
         'Only club leads can view member confirmations',
       );
     }
 
-    return this.disputeRepo.find({
-      where: {
-        club_id: clubId,
-        semester,
-        status: DisputeStatus.PENDING,
-      },
+    // Every claim for the semester, decided or not, so leads can see what
+    // they have confirmed. Students are shown by name and roll number only.
+    const claims = await this.disputeRepo.find({
+      where: { club_id: clubId, semester },
       relations: ['student'],
       order: { created_at: 'ASC' },
     });
+    return claims.map((c) => ({
+      ...c,
+      student: c.student
+        ? {
+            id: c.student.id,
+            name: c.student.name,
+            roll_number: c.student.roll_number,
+          }
+        : null,
+    }));
   }
 
   async setLeadVerified(
@@ -187,7 +198,7 @@ export class ClubsService {
     if (
       !callerMembership ||
       (callerMembership.role !== MembershipRole.LEAD &&
-        callerMembership.role !== MembershipRole.ADMIN)
+        callerMembership.role !== MembershipRole.CORE)
     ) {
       throw new ForbiddenException('Only club leads can verify members');
     }
@@ -321,6 +332,57 @@ export class ClubsService {
     return this.membershipRepo.save(targetMembership);
   }
 
+  /** Leads set the title shown next to a member on the roster. */
+  async setPosition(
+    clubId: string,
+    targetUserId: string,
+    position: string | null,
+    callerId: string,
+  ): Promise<ClubMembership> {
+    await this.assertLead(clubId, callerId);
+    const membership = await this.membershipRepo.findOne({
+      where: { club_id: clubId, user_id: targetUserId },
+    });
+    if (!membership) {
+      throw new NotFoundException('User is not a member of this club');
+    }
+    membership.position = position?.trim() || null;
+    return this.membershipRepo.save(membership);
+  }
+
+  /** Leads change their club's settings; omitted fields are kept. */
+  async updateSettings(
+    clubId: string,
+    dto: UpdateClubSettingsDto,
+    callerId: string,
+  ): Promise<Club> {
+    await this.assertLead(clubId, callerId);
+    const club = await this.findOne(clubId);
+    const current = club.settings ?? {};
+    club.settings = {
+      ...current,
+      ...dto,
+      modules: { ...current.modules, ...dto.modules },
+    };
+    return this.clubRepo.save(club);
+  }
+
+  /** Operators mark clubs as genuine. */
+  async setVerified(clubId: string, verified: boolean): Promise<Club> {
+    const club = await this.findOne(clubId);
+    club.is_verified = verified;
+    return this.clubRepo.save(club);
+  }
+
+  private async assertLead(clubId: string, userId: string): Promise<void> {
+    const lead = await this.membershipRepo.findOne({
+      where: { club_id: clubId, user_id: userId, role: MembershipRole.LEAD },
+    });
+    if (!lead) {
+      throw new ForbiddenException('Only club leads can do this');
+    }
+  }
+
   private countLeads(clubId: string): Promise<number> {
     return this.membershipRepo.count({
       where: { club_id: clubId, role: MembershipRole.LEAD },
@@ -450,7 +512,7 @@ export class ClubsService {
 
     const isOfficer =
       membership.role === MembershipRole.LEAD ||
-      membership.role === MembershipRole.ADMIN;
+      membership.role === MembershipRole.CORE;
     const configured =
       this.collegeConfig.config.activity_points?.membership_rules;
     const activityType = isOfficer

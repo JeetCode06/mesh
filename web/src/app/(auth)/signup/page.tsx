@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/auth-context";
 import { TextField } from "@/components/text-field";
 import { Button } from "@/components/button";
+import { useMeta } from "@/lib/meta/meta-context";
 
 export default function SignUpPage() {
   const { state, signUp } = useAuth();
+  const meta = useMeta();
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -25,6 +27,25 @@ export default function SignUpPage() {
   }
 
   const loading = state.status === "loading";
+
+  // Deployments can turn passwords off and use Google sign-in only.
+  if (meta && !meta.auth.password_enabled) {
+    return (
+      <main className="flex flex-1 items-center justify-center px-5 py-12">
+        <div className="w-full max-w-sm text-center">
+          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-text-primary">
+            No sign-up needed
+          </h1>
+          <p className="mt-1.5 text-sm text-text-secondary">
+            Sign in with your {meta.college.short_name} Google account and your Mesh account is created for you.
+          </p>
+          <Link href="/login" className="mt-6 inline-block font-medium text-primary">
+            Go to sign in
+          </Link>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="flex flex-1 items-center justify-center px-5 py-12">

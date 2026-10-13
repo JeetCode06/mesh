@@ -67,23 +67,6 @@ export class NotificationsController {
     };
   }
 
-  // rate limit preference updates to prevent spam
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  @Post('preferences')
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
-  @ApiOperation({
-    summary: 'Update notification preferences',
-    description: 'Update user notification preferences (future feature)',
-  })
-  async updatePreferences(
-    @Req() req: ExpressRequest,
-    @Body() preferences: Record<string, unknown>,
-  ) {
-    // Future implementation: update user notification preferences
-    return { message: 'Preferences updated successfully', preferences };
-  }
-
   @Get()
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)

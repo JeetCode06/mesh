@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { href: "/events", label: "Events" },
   { href: "/tickets", label: "Tickets" },
   { href: "/clubs", label: "Clubs" },
+  { href: "/people", label: "People" },
   { href: "/manage/events", label: "Manage" },
   { href: "/profile", label: "Profile" },
 ];

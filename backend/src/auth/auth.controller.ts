@@ -20,6 +20,7 @@ import { JwtRefreshGuard } from './jwt-refresh.guard';
 import { TotpCodeDto } from './dto/totp-code.dto';
 import { SignUpDto } from './dto/signup.dto';
 import { LoginDto } from './dto/login.dto';
+import { GoogleSignInDto } from './dto/google-sign-in.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
@@ -59,6 +60,19 @@ export class AuthController {
   @Post('login')
   signIn(@Body() dto: LoginDto): Promise<unknown> {
     return this.authService.signIn(dto.email, dto.password);
+  }
+
+  @Throttle(THROTTLE_LOGIN)
+  @HttpCode(HttpStatus.OK)
+  @Post('google')
+  @ApiOperation({
+    summary: 'Sign in with a Google ID token; creates the account on first use',
+  })
+  signInWithGoogle(
+    @Body() dto: GoogleSignInDto,
+    @Request() req: ExpressRequest,
+  ): Promise<unknown> {
+    return this.authService.signInWithGoogle(dto.credential, req.ip);
   }
 
   @UseGuards(AuthGuard('jwt-pending'))

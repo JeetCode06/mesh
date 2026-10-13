@@ -55,9 +55,10 @@ the response lists the accounts and their password.
 
 Mesh has no administrator roles.
 
-- **Accounts** are `STUDENT` (anyone signed up with a college address) or
+- **Accounts** are `STUDENT` (anyone signed in with a college address, by
+  Google or password) or
   `GUEST` (external event attendees).
-- **Club roles** carry the authority: `lead`, `admin` (core team), `volunteer`
+- **Club roles** carry the authority: `lead`, `core` (the core team), `volunteer`
   and `member`. Anyone can start a club and becomes its lead. Leads manage
   roles, events, recruitment and the club feed. A lead can make others leads
   and step down, but cannot demote another lead, and a club always keeps one.

@@ -24,6 +24,7 @@ export interface User {
   batch_year: number | null;
   roll_number: string | null;
   programme: string | null;
+  show_phone?: boolean;
   created_at: string;
 }
 
@@ -113,13 +114,77 @@ export interface UPIStatusResult {
   confirmed_at?: string;
 }
 
+export type ClubModule =
+  | "recruitment"
+  | "polls"
+  | "volunteers"
+  | "certificates"
+  | "photos"
+  | "funds"
+  | "paperwork";
+
+export interface ClubSettings {
+  modules?: Partial<Record<ClubModule, boolean>>;
+  tagline?: string;
+  color?: string;
+  banner_url?: string;
+  links?: Array<{ label: string; url: string }>;
+  upi_id?: string;
+}
+
 export interface Club {
   id: string;
   name: string;
   description: string | null;
   logo_url: string | null;
   college_id: string;
+  is_verified: boolean;
+  settings: ClubSettings;
   created_at: string;
+}
+
+export type ClubRole = "member" | "volunteer" | "core" | "lead";
+
+export interface ClubMember {
+  id: string;
+  user_id: string;
+  role: ClubRole;
+  position: string | null;
+  joined_at: string;
+  user: {
+    id: string;
+    name: string;
+    avatar_url: string | null;
+    roll_number: string | null;
+    department: string | null;
+  } | null;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string | null;
+  club_id: string;
+  posted_by: string;
+  created_at: string;
+  author?: { id: string; name: string } | null;
+}
+
+export type ConnectionState = "self" | "none" | "requested" | "incoming" | "connected";
+
+export interface PersonSummary {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+  department: string | null;
+  programme: string | null;
+  batch_year: number | null;
+}
+
+export interface PersonProfile extends PersonSummary {
+  connection: ConnectionState;
+  clubs: Array<{ id: string; name: string; role: ClubRole; position: string | null }>;
+  contact: { email: string; phone: string | null } | null;
 }
 
 export interface ClubDetail extends Club {
@@ -145,7 +210,7 @@ export interface PointDispute {
   semester: string | null;
   club_id: string | null;
   lead_verified: boolean | null;
-  student?: { name: string; roll_number: string | null };
+  student?: { name: string; roll_number: string | null } | null;
   created_at: string;
   updated_at: string;
 }

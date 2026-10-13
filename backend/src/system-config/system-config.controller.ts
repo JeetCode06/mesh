@@ -11,6 +11,16 @@ import { AuthGuard } from '@nestjs/passport';
 import type { Request as ExpressRequest } from 'express';
 import { SystemConfigService } from './system-config.service';
 import { OperatorGuard } from '../operators/operator.guard';
+import { IsString, Matches, MaxLength } from 'class-validator';
+
+class SetSystemConfigDto {
+  @Matches(/^[a-z][a-z0-9_]{0,63}$/)
+  key!: string;
+
+  @IsString()
+  @MaxLength(2000)
+  value!: string;
+}
 
 @Controller('system-config')
 export class SystemConfigController {
@@ -28,11 +38,13 @@ export class SystemConfigController {
     return this.systemConfigService.getConfig(key);
   }
 
-  // Writes are SUPERADMIN-only — this previously had no guard at all,
-  // letting anyone flip maintenance_mode or downgrade min_app_version.
+  // Writes are for instance operators only.
   @UseGuards(AuthGuard('jwt'), OperatorGuard)
   @Post()
-  async setConfig(@Body() configDto: any, @Req() req: ExpressRequest) {
+  async setConfig(
+    @Body() configDto: SetSystemConfigDto,
+    @Req() req: ExpressRequest,
+  ) {
     return this.systemConfigService.setConfig(configDto.key, configDto.value);
   }
 }

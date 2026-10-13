@@ -16,6 +16,7 @@ export interface Meta {
   activity_points: {
     minimums: { institute: number; department: number; total: number };
   } | null;
+  auth: { google_client_id: string | null; password_enabled: boolean };
   source_code_url: string | null;
 }
 

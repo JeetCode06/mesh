@@ -17,6 +17,8 @@ export interface UpdateProfileData {
   avatar_url?: string;
   department?: string;
   batch_year?: number;
+  phone?: string | null;
+  show_phone?: boolean;
 }
 
 export async function updateProfile(

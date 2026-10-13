@@ -95,6 +95,20 @@ describe('AnnouncementsService', () => {
     });
   });
 
+  it('shows authors by name without their email', async () => {
+    announcements.findAndCount.mockResolvedValue([
+      [
+        {
+          ...existing,
+          author: { id: 'author-1', name: 'Asha', email: 'asha@test.edu' },
+        },
+      ],
+      1,
+    ]);
+    const result = await service.findAll('club-1');
+    expect(result.data[0].author).toEqual({ id: 'author-1', name: 'Asha' });
+  });
+
   it('lists a club’s announcements newest first', async () => {
     const result = await service.findAll('club-1', 1, 20);
     expect(announcements.findAndCount).toHaveBeenCalledWith(

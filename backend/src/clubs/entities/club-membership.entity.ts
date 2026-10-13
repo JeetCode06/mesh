@@ -10,18 +10,29 @@ import {
 import { Club } from './club.entity';
 import { User } from '../../users/entities/user.entity';
 import { DeleteDateColumn } from 'typeorm';
+/**
+ * Roles within a club. Leads run the club; the core team helps run it
+ * (posts to the feed, confirms membership, manages certificates); volunteers
+ * work events, including checking people in at the door.
+ */
 export enum MembershipRole {
   MEMBER = 'member',
-  VOLUNTEER = 'volunteer', // can scan QR codes at the door
+  VOLUNTEER = 'volunteer',
+  CORE = 'core',
   LEAD = 'lead',
-  ADMIN = 'admin',
 }
 
 // Roles that are allowed to scan QR codes at an event door
 export const SCANNER_ROLES: MembershipRole[] = [
   MembershipRole.VOLUNTEER,
+  MembershipRole.CORE,
   MembershipRole.LEAD,
-  MembershipRole.ADMIN,
+];
+
+/** Roles that help run the club day to day. */
+export const CORE_ROLES: MembershipRole[] = [
+  MembershipRole.CORE,
+  MembershipRole.LEAD,
 ];
 
 @Entity('club_memberships')
@@ -50,6 +61,10 @@ export class ClubMembership {
     default: MembershipRole.MEMBER,
   })
   role: MembershipRole;
+
+  // Free-text title shown on the roster, e.g. Treasurer or Design Head.
+  @Column({ type: 'varchar', length: 60, nullable: true })
+  position: string | null;
 
   @CreateDateColumn()
   joined_at: Date;

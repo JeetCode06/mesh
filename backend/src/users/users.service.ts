@@ -148,6 +148,8 @@ export class UsersService {
       'avatar_url',
       'department',
       'batch_year',
+      'phone',
+      'show_phone',
     ] as const;
     const sanitized: Record<string, unknown> = {};
     ALLOWED_FIELDS.forEach((field) => {
