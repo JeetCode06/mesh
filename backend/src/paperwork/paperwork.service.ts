@@ -1,3 +1,4 @@
+import { organiserClubIds } from '../events/event-organisers';
 import {
   BadRequestException,
   ForbiddenException,
@@ -119,7 +120,7 @@ export class PaperworkService {
   /** Everything the event needs signed, with a readiness summary. Club members only. */
   async getForEvent(eventId: string, userId: string) {
     const event = await this.findEvent(eventId);
-    const access = await this.access(event.club_id, userId);
+    const access = await this.eventAccess(event, userId);
     if (!access) {
       throw new ForbiddenException(
         'Only club members can see an event’s paperwork.',
@@ -140,7 +141,7 @@ export class PaperworkService {
   /** Copies a kit's items onto the event, due the kit's lead time before the start. */
   async applyKit(eventId: string, kitId: string, userId: string) {
     const event = await this.findEvent(eventId, true);
-    await this.assertOrganiser(event.club_id, userId);
+    await this.assertEventOrganiser(event, userId);
     assertModuleEnabled(event.club?.settings, ClubModule.PAPERWORK);
 
     const items = await this.kitItems(kitId, event.club_id);
@@ -167,7 +168,7 @@ export class PaperworkService {
 
   async addItem(eventId: string, dto: AddPaperworkDto, userId: string) {
     const event = await this.findEvent(eventId, true);
-    await this.assertOrganiser(event.club_id, userId);
+    await this.assertEventOrganiser(event, userId);
     assertModuleEnabled(event.club?.settings, ClubModule.PAPERWORK);
     const [item] = validateKitItems([dto]);
     const last = await this.itemRepo.findOne({
@@ -191,7 +192,7 @@ export class PaperworkService {
   /** The core team can change anything; the assignee can move it along. */
   async updateItem(itemId: string, dto: UpdatePaperworkDto, userId: string) {
     const item = await this.findItem(itemId);
-    const access = await this.access(item.event.club_id, userId);
+    const access = await this.eventAccess(item.event, userId);
     const isAssignee = item.assignee_id === userId;
     if (!access || (!access.organiser && !isAssignee)) {
       throw new ForbiddenException(
@@ -235,7 +236,12 @@ export class PaperworkService {
     if (dto.assignee_id !== undefined && dto.assignee_id !== item.assignee_id) {
       if (dto.assignee_id) {
         const member = await this.membershipRepo.exists({
-          where: { club_id: item.event.club_id, user_id: dto.assignee_id },
+          where: {
+            club_id: In(
+              await organiserClubIds(this.membershipRepo.manager, item.event),
+            ),
+            user_id: dto.assignee_id,
+          },
         });
         if (!member)
           throw new BadRequestException('Assign a member of the club.');
@@ -261,14 +267,14 @@ export class PaperworkService {
 
   async removeItem(itemId: string, userId: string) {
     const item = await this.findItem(itemId);
-    await this.assertOrganiser(item.event.club_id, userId);
+    await this.assertEventOrganiser(item.event, userId);
     await this.itemRepo.delete({ id: itemId });
   }
 
   /** Fills in the item's letter and returns a printable PDF. */
   async letter(itemId: string, userId: string) {
     const item = await this.findItem(itemId);
-    const access = await this.access(item.event.club_id, userId);
+    const access = await this.eventAccess(item.event, userId);
     if (!access || (!access.organiser && item.assignee_id !== userId)) {
       throw new ForbiddenException(
         'Only the core team or the assigned member can print this.',
@@ -422,6 +428,40 @@ export class PaperworkService {
     });
     if (!membership) return null;
     return { membership, organiser: CORE_ROLES.includes(membership.role) };
+  }
+
+  /** Membership in the host or a co-host club, preferring a core-team role. */
+  private async eventAccess(
+    event: { id: string; club_id: string },
+    userId: string,
+  ): Promise<Access | null> {
+    const clubIds = await organiserClubIds(this.membershipRepo.manager, event);
+    const where = {
+      club_id: In(clubIds),
+      user_id: userId,
+      deleted_at: IsNull(),
+    };
+    const core = await this.membershipRepo.findOne({
+      where: { ...where, role: In(CORE_ROLES) },
+    });
+    if (core && CORE_ROLES.includes(core.role)) {
+      return { membership: core, organiser: true };
+    }
+    const any = core ?? (await this.membershipRepo.findOne({ where }));
+    return any ? { membership: any, organiser: false } : null;
+  }
+
+  private async assertEventOrganiser(
+    event: { id: string; club_id: string },
+    userId: string,
+  ) {
+    const access = await this.eventAccess(event, userId);
+    if (!access?.organiser) {
+      throw new ForbiddenException(
+        'Only the organising clubs’ leads and core team can do this.',
+      );
+    }
+    return access;
   }
 
   private async assertOrganiser(clubId: string, userId: string) {

@@ -8,6 +8,7 @@ import { InboxBell } from "@/components/inbox-bell";
 
 const NAV_LINKS = [
   { href: "/events", label: "Events" },
+  { href: "/calendar", label: "Calendar" },
   { href: "/tickets", label: "Tickets" },
   { href: "/clubs", label: "Clubs" },
   { href: "/people", label: "People" },

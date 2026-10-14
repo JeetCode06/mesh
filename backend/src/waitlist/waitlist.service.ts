@@ -1,3 +1,4 @@
+import { isEventOrganiser } from '../events/event-organisers';
 import {
   Injectable,
   NotFoundException,
@@ -147,14 +148,9 @@ export class WaitlistService {
   ) {
     const event = await this.eventRepo.findOne({ where: { id: eventId } });
     if (!event) throw new NotFoundException('Event not found');
-    const lead = await this.dataSource.getRepository(ClubMembership).findOne({
-      where: {
-        club_id: event.club_id,
-        user_id: requesterId,
-        role: In(CORE_ROLES),
-      },
-    });
-    if (!lead) {
+    if (
+      !(await isEventOrganiser(this.dataSource.manager, event, requesterId))
+    ) {
       throw new ForbiddenException(
         'Only the club leads and core team can see the waitlist.',
       );

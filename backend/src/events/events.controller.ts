@@ -30,6 +30,7 @@ class ReportEventDto {
 import { ClubsService } from '../clubs/clubs.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
+import { CalendarQueryDto } from './dto/calendar.dto';
 import { QueryEventsDto } from './dto/query-events.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
@@ -51,6 +52,16 @@ export class EventsController {
   }
 
   // ⚠️ All named GET routes MUST appear before @Get(':id')
+
+  @Get('calendar')
+  @UseGuards(OptionalJwtAuthGuard)
+  calendar(@Query() q: CalendarQueryDto, @Request() req: ExpressRequest) {
+    return this.eventsService.calendar(
+      new Date(q.from),
+      new Date(q.to),
+      req.user?.id,
+    );
+  }
 
   @Post(':id/report')
   @ApiBearerAuth()

@@ -17,6 +17,7 @@ import { WaitlistList } from "@/components/console/waitlist-list";
 import { PaperworkOverview, PaperworkTab } from "@/components/console/paperwork-tab";
 import { BudgetTab } from "@/components/console/budget-tab";
 import type { Event, FormQuestion, OrganiserRegistration, RegistrationStatus } from "@/lib/api/types";
+import { CohostsCard } from "@/components/cohosts";
 
 type Tab = "overview" | "registrants" | "check-in" | "paperwork" | "budget" | "volunteers" | "polls" | "feedback";
 const TABS: Tab[] = ["overview", "registrants", "check-in", "paperwork", "budget", "volunteers", "polls", "feedback"];
@@ -247,6 +248,7 @@ export default function OrganiserConsolePage() {
             </div>
             {(modules.paperwork ?? true) && <PaperworkOverview eventId={event.id} onOpen={() => setTab("paperwork")} />}
             <AnswerSummary form={form} registrations={registrations} />
+            <CohostsCard eventId={event.id} hostClubId={event.club_id} />
             <div className={`${card} p-4 flex flex-wrap gap-2`}>
               <Link href={`/manage/events/${event.id}/edit`} className="rounded-full border border-divider px-4 py-2 text-sm font-semibold">Edit event</Link>
               <Link href={`/manage/events/${event.id}/certificates`} className="rounded-full border border-divider px-4 py-2 text-sm font-semibold">Certificates</Link>

@@ -1,3 +1,4 @@
+import { isEventOrganiser } from '../events/event-organisers';
 import {
   Injectable,
   NotFoundException,
@@ -128,7 +129,7 @@ export class CertificatesService
     });
     if (!event) throw new NotFoundException('Event not found');
 
-    await this.assertClubLead(event.club.id, userId);
+    await this.assertOrganiser(event, userId);
 
     if (file && !ALLOWED_TEMPLATE_MIME.includes(file.mimetype)) {
       throw new BadRequestException(
@@ -225,7 +226,7 @@ export class CertificatesService
     });
     if (!template) throw new NotFoundException('No certificate template found');
 
-    await this.assertClubLead(template.event.club.id, userId);
+    await this.assertOrganiser(template.event, userId);
 
     const imageBuffer = await this.uploadService.getObjectBuffer(
       template.template_image_url,
@@ -274,7 +275,7 @@ export class CertificatesService
     });
     if (!event) throw new NotFoundException('Event not found');
 
-    await this.assertClubLead(event.club.id, userId);
+    await this.assertOrganiser(event, userId);
 
     const attendedRegistrations = await this.registrationRepo.find({
       where: { event: { id: eventId }, status: RegistrationStatus.ATTENDED },
@@ -365,7 +366,7 @@ export class CertificatesService
       relations: ['registration', 'registration.event'],
     });
     if (!cert) throw new NotFoundException('Certificate not found');
-    await this.assertClubLead(cert.registration.event.club_id, userId);
+    await this.assertOrganiser(cert.registration.event, userId);
     cert.revoked = revoked;
     await this.certRepo.save(cert);
     return { id: cert.id, revoked: cert.revoked };
@@ -434,18 +435,13 @@ export class CertificatesService
   // Private helpers
   // ---------------------------------------------------------------------------
 
-  private async assertClubLead(clubId: string, userId: string): Promise<void> {
-    const membership = await this.membershipRepo.findOne({
-      where: { club_id: clubId, user_id: userId },
-    });
-
-    if (
-      !membership ||
-      (membership.role !== MembershipRole.LEAD &&
-        membership.role !== MembershipRole.CORE)
-    ) {
+  private async assertOrganiser(
+    event: { id: string; club_id: string },
+    userId: string,
+  ): Promise<void> {
+    if (!(await isEventOrganiser(this.membershipRepo.manager, event, userId))) {
       throw new ForbiddenException(
-        'Only Club Leads and Club Admins can perform this action',
+        'Only the organising clubs’ leads and core team can do this',
       );
     }
   }

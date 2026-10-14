@@ -1,3 +1,5 @@
+import { isEventOrganiser } from './event-organisers';
+import { EventCohost } from './entities/event-cohost.entity';
 import {
   ConflictException,
   Injectable,
@@ -225,7 +227,15 @@ export class EventsService {
         visibility: EventVisibility.PUBLIC,
       });
 
-    if (club_id) qb.andWhere('club.id = :club_id', { club_id });
+    // A club's events include the ones it co-hosts.
+    if (club_id) {
+      qb.andWhere(
+        `(club.id = :club_id OR event.id IN (
+           SELECT c.event_id FROM event_cohosts c
+            WHERE c.club_id = :club_id AND c.status = 'accepted'))`,
+        { club_id },
+      );
+    }
     if (category)
       qb.andWhere('category.name ILIKE :category', {
         category: `%${category}%`,
@@ -282,6 +292,63 @@ export class EventsService {
   }
 
   /**
+   * The shared calendar: every club's published events in a window, so clubs
+   * can see what else is on before picking a date. Members-only events show
+   * to members of the clubs running them; unlisted ones never show.
+   */
+  async calendar(from: Date, to: Date, viewerId?: string) {
+    if (!(to > from))
+      throw new BadRequestException('"to" must be after "from".');
+    if (to.getTime() - from.getTime() > 92 * 24 * 3600e3) {
+      throw new BadRequestException('Ask for at most three months at a time.');
+    }
+    const myClubs = viewerId
+      ? (
+          await this.membershipRepo.find({
+            where: { user_id: viewerId },
+            select: { club_id: true },
+          })
+        ).map((m) => m.club_id)
+      : [];
+    const qb = this.eventsRepo
+      .createQueryBuilder('e')
+      .innerJoinAndSelect('e.club', 'club')
+      .leftJoinAndSelect('e.category', 'category')
+      .where('e.status = :published', { published: EventStatus.PUBLISHED })
+      .andWhere('e.start_time < :to AND e.end_time > :from', { from, to })
+      .orderBy('e.start_time', 'ASC')
+      .take(500);
+    if (myClubs.length) {
+      qb.andWhere(
+        `(e.visibility = :public OR (e.visibility = :members AND (e.club_id IN (:...mine) OR e.id IN (
+           SELECT c.event_id FROM event_cohosts c WHERE c.status = 'accepted' AND c.club_id IN (:...mine)))))`,
+        {
+          public: EventVisibility.PUBLIC,
+          members: EventVisibility.MEMBERS,
+          mine: myClubs,
+        },
+      );
+    } else {
+      qb.andWhere('e.visibility = :public', { public: EventVisibility.PUBLIC });
+    }
+    const events = await qb.getMany();
+    return events.map((e) => ({
+      id: e.id,
+      title: e.title,
+      start_time: e.start_time,
+      end_time: e.end_time,
+      venue: e.is_online ? null : e.venue,
+      venue_room_id: e.venue_room_id,
+      is_online: e.is_online,
+      visibility: e.visibility,
+      club: { id: e.club.id, name: e.club.name },
+      category: e.category
+        ? { id: e.category.id, name: e.category.name }
+        : null,
+    }));
+  }
+
+  /**
    * Every event, drafts included, of the clubs the user leads or is core in.
    * Newest first.
    */
@@ -290,8 +357,20 @@ export class EventsService {
       where: { user_id: userId, role: In(CORE_ROLES) },
     });
     if (memberships.length === 0) return [];
+    const clubIds = memberships.map((m) => m.club_id);
+    const cohosted = await this.eventsRepo.manager
+      .getRepository(EventCohost)
+      .find({
+        where: { club_id: In(clubIds), status: 'accepted' },
+        select: { event_id: true },
+      });
     return this.eventsRepo.find({
-      where: { club_id: In(memberships.map((m) => m.club_id)) },
+      where: [
+        { club_id: In(clubIds) },
+        ...(cohosted.length
+          ? [{ id: In(cohosted.map((c) => c.event_id)) }]
+          : []),
+      ],
       relations: ['club', 'category'],
       order: { start_time: 'DESC' },
       take: 200,
@@ -307,26 +386,47 @@ export class EventsService {
   async findForViewer(
     where: { id: string } | { deep_link_slug: string },
     viewerId?: string,
-  ): Promise<Event & { can_manage: boolean; meeting_link_from: Date | null }> {
+  ): Promise<
+    Event & {
+      can_manage: boolean;
+      meeting_link_from: Date | null;
+      cohosts: Array<{ id: string; name: string; logo_url: string | null }>;
+    }
+  > {
     const event = await this.eventsRepo.findOne({
       where,
       relations: ['category', 'club', 'venue_room', 'venue_room.building'],
     });
     if (!event) throw new NotFoundException('Event not found');
 
-    const membership = viewerId
-      ? await this.membershipRepo.findOne({
-          where: { user_id: viewerId, club_id: event.club_id },
-        })
-      : null;
-    const isOrganiser = !!membership && CORE_ROLES.includes(membership.role);
+    const manager = this.eventsRepo.manager;
+    const isOrganiser = viewerId
+      ? await isEventOrganiser(manager, event, viewerId)
+      : false;
 
     if (event.status === EventStatus.DRAFT && !isOrganiser) {
       throw new NotFoundException('Event not found');
     }
-    if (event.visibility === EventVisibility.MEMBERS && !membership) {
+    // Members-only events are open to members of the host and co-hosts.
+    if (
+      event.visibility === EventVisibility.MEMBERS &&
+      !(
+        viewerId &&
+        (isOrganiser ||
+          (await isEventOrganiser(manager, event, viewerId, [
+            MembershipRole.LEAD,
+            MembershipRole.CORE,
+            MembershipRole.VOLUNTEER,
+            MembershipRole.MEMBER,
+          ])))
+      )
+    ) {
       throw new NotFoundException('Event not found');
     }
+    const cohosts = await manager.getRepository(EventCohost).find({
+      where: { event_id: event.id, status: 'accepted' },
+      relations: ['club'],
+    });
 
     const linkFrom = new Date(event.start_time.getTime() - 30 * 60 * 1000);
     const linkUntil = new Date(event.end_time.getTime() + 60 * 60 * 1000);
@@ -352,6 +452,13 @@ export class EventsService {
       ...(showLink ? event : withoutMeetingLink(event)),
       can_manage: isOrganiser,
       meeting_link_from: event.is_online ? linkFrom : null,
+      cohosts: cohosts
+        .filter((c) => c.club)
+        .map((c) => ({
+          id: c.club.id,
+          name: c.club.name,
+          logo_url: c.club.logo_url ?? null,
+        })),
     };
   }
 
@@ -420,17 +527,11 @@ export class EventsService {
     });
     if (!event) throw new NotFoundException('Event not found');
 
-    // Drafts are visible to the organising club's leads and core team only.
+    // Drafts are visible to the organising clubs' leads and core team only.
     if (event.status === EventStatus.DRAFT) {
       const organiser =
-        userId &&
-        (await this.membershipRepo.exists({
-          where: {
-            user_id: userId,
-            club_id: event.club_id,
-            role: In(CORE_ROLES),
-          },
-        }));
+        !!userId &&
+        (await isEventOrganiser(this.eventsRepo.manager, event, userId));
       if (!organiser) {
         throw new ForbiddenException('Cannot view this draft event');
       }
@@ -565,22 +666,12 @@ export class EventsService {
     dto: UpdateEventDto,
     userId: string,
   ): Promise<Event> {
-    const event = await this.findOne(id);
+    const event = await this.findOne(id, userId);
 
-    {
-      const membership = await this.membershipRepo.findOne({
-        where: {
-          user: { id: userId },
-          club: { id: event.club.id },
-          role: MembershipRole.LEAD,
-        },
-        relations: ['club', 'club.college'],
-      });
-      if (!membership) {
-        throw new ForbiddenException(
-          'You can only edit events belonging to your club',
-        );
-      }
+    if (!(await isEventOrganiser(this.eventsRepo.manager, event, userId))) {
+      throw new ForbiddenException(
+        'Only the organising clubs’ leads and core team can edit this event.',
+      );
     }
 
     if (dto.endTime && dto.startTime) {
@@ -823,15 +914,10 @@ export class EventsService {
     });
     if (!event) throw new NotFoundException('Event not found');
 
-    const membership = await this.membershipRepo.findOne({
-      where: {
-        user: { id: requesterId },
-        club: { id: event.club.id },
-        role: MembershipRole.LEAD,
-      },
-    });
-    if (!membership) {
-      throw new ForbiddenException('Only the club lead can view attendees');
+    if (
+      !(await isEventOrganiser(this.eventsRepo.manager, event, requesterId))
+    ) {
+      throw new ForbiddenException('Only the organisers can see attendees.');
     }
 
     const attendees = event.registrations.filter(

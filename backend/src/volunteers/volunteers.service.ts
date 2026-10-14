@@ -1,3 +1,4 @@
+import { isEventOrganiser, organiserClubIds } from '../events/event-organisers';
 import {
   Injectable,
   NotFoundException,
@@ -54,7 +55,7 @@ export class VolunteersService {
     userId: string,
   ): Promise<VolunteerStation> {
     const event = await this.findEventOrFail(eventId, true);
-    await this.assertOrganiser(event.club_id, userId);
+    await this.assertOrganiser(event, userId);
     assertModuleEnabled(event.club?.settings, ClubModule.VOLUNTEERS);
 
     const startTime = new Date(dto.startTime);
@@ -88,7 +89,7 @@ export class VolunteersService {
     limit: number = 50,
   ) {
     const event = await this.findEventOrFail(eventId);
-    await this.assertOrganiser(event.club_id, userId);
+    await this.assertOrganiser(event, userId);
 
     const [stations, total] = await this.stationRepo.findAndCount({
       where: { event_id: eventId },
@@ -126,7 +127,7 @@ export class VolunteersService {
   async deleteStation(stationId: string, userId: string): Promise<void> {
     const station = await this.findStationOrFail(stationId);
     const event = await this.findEventOrFail(station.event_id);
-    await this.assertOrganiser(event.club_id, userId);
+    await this.assertOrganiser(event, userId);
     await this.stationRepo.delete({ id: stationId });
   }
 
@@ -140,10 +141,14 @@ export class VolunteersService {
   ) {
     const station = await this.findStationOrFail(stationId);
     const event = await this.findEventOrFail(station.event_id);
-    await this.assertOrganiser(event.club_id, callerId);
+    await this.assertOrganiser(event, callerId);
 
     const target = await this.membershipRepo.findOne({
-      where: { club_id: event.club_id, user_id: dto.userId },
+      where: {
+        club_id: In(await organiserClubIds(this.membershipRepo.manager, event)),
+        user_id: dto.userId,
+        role: In(SCANNER_ROLES),
+      },
     });
     if (!target || !SCANNER_ROLES.includes(target.role)) {
       throw new BadRequestException(
@@ -194,7 +199,7 @@ export class VolunteersService {
     });
     if (!assignment) throw new NotFoundException('Assignment not found');
     const event = await this.findEventOrFail(assignment.station.event_id);
-    await this.assertOrganiser(event.club_id, userId);
+    await this.assertOrganiser(event, userId);
     await this.assignmentRepo.delete({ id: assignmentId });
   }
 
@@ -251,13 +256,13 @@ export class VolunteersService {
     return station;
   }
 
-  private async assertOrganiser(clubId: string, userId: string) {
-    const membership = await this.membershipRepo.findOne({
-      where: { club_id: clubId, user_id: userId, role: In(CORE_ROLES) },
-    });
-    if (!membership) {
+  private async assertOrganiser(
+    event: { id: string; club_id: string },
+    userId: string,
+  ) {
+    if (!(await isEventOrganiser(this.membershipRepo.manager, event, userId))) {
       throw new ForbiddenException(
-        'Only the club leads and core team can do this.',
+        'Only the organising clubs’ leads and core team can do this.',
       );
     }
   }

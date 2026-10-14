@@ -1,3 +1,7 @@
+jest.mock('../events/event-organisers', () =>
+  jest.requireActual('../events/event-organisers.testing').fakeOrganisers(),
+);
+import { organiserTesting } from '../events/event-organisers.testing';
 import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -106,9 +110,9 @@ describe('WaitlistService', () => {
 
   describe('getWaitlistForEvent', () => {
     const leadLookup = (lead: unknown) => {
-      mockDataSource.getRepository = jest
-        .fn()
-        .mockReturnValue({ findOne: jest.fn().mockResolvedValue(lead) });
+      organiserTesting.membershipRepo = {
+        findOne: jest.fn().mockResolvedValue(lead),
+      };
     };
 
     beforeEach(() => {

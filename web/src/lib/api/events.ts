@@ -1,15 +1,5 @@
 import { apiClient } from "./client";
-import type {
-  ApiEnvelope,
-  Event,
-  EventContact,
-  EventVisibility,
-  FormAnswers,
-  FormQuestion,
-  OrganiserRegistration,
-  PaginatedResult,
-  Registration,
-} from "./types";
+import type { ApiEnvelope, Event, EventContact, EventVisibility, FormAnswers, FormQuestion, OrganiserRegistration, PaginatedResult, Registration, CalendarEvent, CohostView } from "./types";
 
 export interface EventsQuery {
   page?: number;
@@ -102,5 +92,35 @@ export async function registerForEvent(eventId: string, answers?: FormAnswers) {
 /** All events, drafts included, of the clubs the user runs. */
 export async function getManagedEvents(): Promise<Event[]> {
   const res = await apiClient.get<ApiEnvelope<Event[]>>("/events/managed");
+  return res.data.data;
+}
+
+// ── Shared calendar and co-hosting ──
+
+export async function getCalendar(from: Date, to: Date): Promise<CalendarEvent[]> {
+  const res = await apiClient.get<ApiEnvelope<CalendarEvent[]>>("/events/calendar", {
+    params: { from: from.toISOString(), to: to.toISOString() },
+  });
+  return res.data.data;
+}
+
+export async function getCohosts(eventId: string): Promise<CohostView> {
+  const res = await apiClient.get<ApiEnvelope<CohostView>>(`/events/${eventId}/cohosts`);
+  return res.data.data;
+}
+
+export async function inviteCohost(eventId: string, clubId: string): Promise<CohostView> {
+  const res = await apiClient.post<ApiEnvelope<CohostView>>(`/events/${eventId}/cohosts`, { club_id: clubId });
+  return res.data.data;
+}
+
+export async function acceptCohost(eventId: string, clubId: string): Promise<CohostView> {
+  const res = await apiClient.post<ApiEnvelope<CohostView>>(`/events/${eventId}/cohosts/${clubId}/accept`);
+  return res.data.data;
+}
+
+/** The host removes a co-host, or the invited club declines or leaves. */
+export async function removeCohost(eventId: string, clubId: string): Promise<CohostView> {
+  const res = await apiClient.delete<ApiEnvelope<CohostView>>(`/events/${eventId}/cohosts/${clubId}`);
   return res.data.data;
 }

@@ -1,3 +1,4 @@
+import { organiserClubIds } from '../events/event-organisers';
 import {
   Injectable,
   NotFoundException,
@@ -6,7 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { Registration } from '../registrations/entities/registration.entity';
 import {
   ClubMembership,
@@ -126,15 +127,22 @@ export class ScanService {
 
     // ── Step 3: Scanner role check ────────────────────────────────────────────
 
+    // Volunteers and core team of the host or any co-host can check people in.
     const membership = await this.membershipRepo.findOne({
       where: {
         user_id: scannedByUserId,
-        club_id: registration.event.club_id,
+        club_id: In(
+          await organiserClubIds(
+            this.membershipRepo.manager,
+            registration.event,
+          ),
+        ),
+        role: In(SCANNER_ROLES),
       },
     });
     if (!membership || !SCANNER_ROLES.includes(membership.role)) {
       throw new ForbiddenException(
-        'Only club volunteers, leads, and admins can scan QR codes.',
+        'Only the organising clubs’ volunteers and core team can check people in.',
       );
     }
 
@@ -221,15 +229,19 @@ export class ScanService {
     }
 
     // Scanner role check — same rules
+    // Volunteers and core team of the host or any co-host can check people in.
     const membership = await this.membershipRepo.findOne({
       where: {
         user_id: scannedByUserId,
-        club_id: guest.event.club_id,
+        club_id: In(
+          await organiserClubIds(this.membershipRepo.manager, guest.event),
+        ),
+        role: In(SCANNER_ROLES),
       },
     });
     if (!membership || !SCANNER_ROLES.includes(membership.role)) {
       throw new ForbiddenException(
-        'Only club volunteers, leads, and admins can scan QR codes.',
+        'Only the organising clubs’ volunteers and core team can check people in.',
       );
     }
 

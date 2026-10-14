@@ -9,6 +9,7 @@ import { RegisterModal } from "@/components/register-modal";
 import { ReportEventButton } from "@/components/report-event-button";
 import { EventAttendeePanels } from "@/components/event-attendee-panels";
 import type { Event } from "@/lib/api/types";
+import { CohostInvitation } from "@/components/cohosts";
 
 function formatDateTime(iso: string) {
   return new Date(iso).toLocaleDateString("en-IN", {
@@ -85,7 +86,10 @@ export default function EventDetailPage() {
           </Link>
 
           <div className="mt-3">
-            <p className="text-xs font-semibold text-primary uppercase tracking-wider">{event.club.name}</p>
+            <p className="text-xs font-semibold text-primary uppercase tracking-wider">
+              {event.club.name}
+              {event.cohosts?.length ? ` with ${event.cohosts.map((c) => c.name).join(", ")}` : ""}
+            </p>
             <h1 className="mt-1.5 text-[26px] font-bold text-text-primary leading-tight tracking-tight">
               {event.title}
             </h1>
@@ -133,6 +137,7 @@ export default function EventDetailPage() {
             </p>
           )}
 
+          {state.status === "authenticated" && <CohostInvitation eventId={event.id} />}
           {state.status === "authenticated" && <EventAttendeePanels event={event} />}
 
           {event.is_online && (

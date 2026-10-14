@@ -1,3 +1,4 @@
+import { isEventOrganiser } from '../events/event-organisers';
 import {
   Injectable,
   BadRequestException,
@@ -127,14 +128,9 @@ export class FeedbackService {
 
     // Only the organising club's leads can view feedback
     if (userId) {
-      const membership = await this.membershipRepo.findOne({
-        where: {
-          user_id: userId,
-          club_id: event.club_id,
-          role: In(CORE_ROLES),
-        },
-      });
-      if (!membership) {
+      if (
+        !(await isEventOrganiser(this.membershipRepo.manager, event, userId))
+      ) {
         throw new ForbiddenException(
           'Only the organising club’s core team can see feedback.',
         );

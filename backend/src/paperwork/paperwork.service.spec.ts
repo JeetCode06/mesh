@@ -1,3 +1,7 @@
+jest.mock('../events/event-organisers', () =>
+  jest.requireActual('../events/event-organisers.testing').fakeOrganisers(),
+);
+import { organiserTesting } from '../events/event-organisers.testing';
 import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -106,6 +110,7 @@ describe('PaperworkService', () => {
         },
       ],
     }).compile();
+    organiserTesting.membershipRepo = memberships;
 
     service = module.get(PaperworkService);
   });

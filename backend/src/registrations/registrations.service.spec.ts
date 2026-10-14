@@ -1,3 +1,7 @@
+jest.mock('../events/event-organisers', () =>
+  jest.requireActual('../events/event-organisers.testing').fakeOrganisers(),
+);
+import { organiserTesting } from '../events/event-organisers.testing';
 import { InboxService } from '../inbox/inbox.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken, getDataSourceToken } from '@nestjs/typeorm';

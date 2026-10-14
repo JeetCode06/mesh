@@ -1,7 +1,3 @@
-// src/events/events.module.ts
-// COMPLETE FILE — replaces existing events.module.ts
-// Change: added SavedEvent to TypeOrmModule.forFeature
-
 import { VenuesModule } from '../venues/venues.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -12,6 +8,10 @@ import { EventsService } from './events.service';
 import { EventsController } from './events.controller';
 import { Event } from './entities/event.entity';
 import { SavedEvent } from './entities/saved-event.entity';
+import { EventCohost } from './entities/event-cohost.entity';
+import { Club } from '../clubs/entities/club.entity';
+import { CohostsService } from './cohosts.service';
+import { CohostsController } from './cohosts.controller';
 import { ClubMembership } from '../clubs/entities/club-membership.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 
@@ -22,7 +22,14 @@ import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Event, SavedEvent, ClubMembership, Registration]),
+    TypeOrmModule.forFeature([
+      Event,
+      SavedEvent,
+      ClubMembership,
+      Registration,
+      EventCohost,
+      Club,
+    ]),
     MulterModule.register({ storage: memoryStorage() }),
     ClubsModule,
     PaymentsModule,
@@ -30,8 +37,8 @@ import { UsersModule } from '../users/users.module';
     UsersModule,
     VenuesModule,
   ],
-  controllers: [EventsController],
-  providers: [EventsService],
+  controllers: [EventsController, CohostsController],
+  providers: [EventsService, CohostsService],
   exports: [EventsService],
 })
 export class EventsModule {}

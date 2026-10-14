@@ -75,8 +75,10 @@ export interface Event {
   visibility: EventVisibility;
   registration_form: FormQuestion[];
   requires_approval: boolean;
-  /** True when the viewer is a lead or core member of the organising club. */
+  /** True when the viewer is on the core team of the host or a co-host. */
   can_manage?: boolean;
+  /** Clubs running the event with its host. */
+  cohosts?: Array<{ id: string; name: string; logo_url: string | null }>;
   created_at: string;
 }
 
@@ -588,4 +590,27 @@ export interface BudgetView {
   lines: Array<{ id: string; kind: MoneyKind; category: string; note: string | null; planned_paise: number; actual_paise: number }>;
   unplanned: Array<{ kind: MoneyKind; category: string; actual_paise: number }>;
   totals: { planned_income: number; planned_expense: number; actual_income: number; actual_expense: number };
+}
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  start_time: string;
+  end_time: string;
+  venue: string | null;
+  venue_room_id: string | null;
+  is_online: boolean;
+  visibility: EventVisibility;
+  club: { id: string; name: string };
+  category: { id: string; name: string } | null;
+}
+
+export interface CohostView {
+  can_invite: boolean;
+  cohosts: Array<{
+    club: { id: string; name: string; logo_url: string | null };
+    status: "invited" | "accepted";
+    /** The viewer is on this club's core team. */
+    mine: boolean;
+  }>;
 }

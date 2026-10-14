@@ -1,3 +1,7 @@
+jest.mock('../events/event-organisers', () =>
+  jest.requireActual('../events/event-organisers.testing').fakeOrganisers(),
+);
+import { organiserTesting } from '../events/event-organisers.testing';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { FeedbackService } from './feedback.service';
@@ -48,7 +52,7 @@ describe('FeedbackService', () => {
     };
 
     mockMembershipRepo = {
-      findOne: jest.fn().mockResolvedValue({ role: 'LEAD' }),
+      findOne: jest.fn().mockResolvedValue({ role: 'lead' }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -66,6 +70,7 @@ describe('FeedbackService', () => {
         },
       ],
     }).compile();
+    organiserTesting.membershipRepo = mockMembershipRepo;
 
     service = module.get<FeedbackService>(FeedbackService);
   });

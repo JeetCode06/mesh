@@ -1,3 +1,7 @@
+jest.mock('../events/event-organisers', () =>
+  jest.requireActual('../events/event-organisers.testing').fakeOrganisers(),
+);
+import { organiserTesting } from '../events/event-organisers.testing';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -85,6 +89,7 @@ describe('VolunteersService', () => {
         { provide: InboxService, useValue: inbox },
       ],
     }).compile();
+    organiserTesting.membershipRepo = memberships;
 
     service = module.get(VolunteersService);
   });

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getCategories } from "@/lib/api/categories";
 import { getMyMemberships } from "@/lib/api/clubs";
-import { createEvent, updateEvent, type CreateEventData } from "@/lib/api/events";
+import { createEvent, getCalendar, updateEvent, type CreateEventData } from "@/lib/api/events";
 import { checkRoom, getVenues } from "@/lib/api/venues";
 import { extractErrorMessage, apiClient } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
@@ -13,6 +13,7 @@ import { TextField } from "@/components/text-field";
 import { SelectField } from "@/components/select-field";
 import { FormBuilder, cleanForm } from "@/components/form-builder";
 import type {
+  CalendarEvent,
   ApiEnvelope,
   Club,
   Event,
@@ -94,6 +95,25 @@ export function EventForm({ event }: Props) {
       })
       .catch(() => {});
   }, []);
+
+  // What else is on across campus at that time, so clubs don't clash.
+  const [alsoOn, setAlsoOn] = useState<CalendarEvent[]>([]);
+  useEffect(() => {
+    if (!form.startTime || !form.endTime) return;
+    const start = new Date(form.startTime);
+    const end = new Date(form.endTime);
+    if (!(end > start)) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      getCalendar(start, end)
+        .then((evs) => !cancelled && setAlsoOn(evs.filter((e) => e.id !== event?.id)))
+        .catch(() => {});
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [form.startTime, form.endTime, event?.id]);
 
   // Check the chosen room as soon as time and room are both known.
   useEffect(() => {
@@ -287,6 +307,20 @@ export function EventForm({ event }: Props) {
             <TextField label="Starts *" type="datetime-local" value={form.startTime} onChange={(e) => set("startTime", e.target.value)} />
             <TextField label="Ends *" type="datetime-local" value={form.endTime} onChange={(e) => set("endTime", e.target.value)} />
           </div>
+          {alsoOn.length > 0 && form.startTime && form.endTime && (
+            <div className="rounded-xl bg-surface-base px-3 py-2.5 text-xs text-text-secondary">
+              <p className="font-medium text-text-primary">Also on then</p>
+              <ul className="mt-1 space-y-0.5">
+                {alsoOn.slice(0, 5).map((e) => (
+                  <li key={e.id}>
+                    {e.title} · {e.club.name} · {formatTime(e.start_time)}
+                    {e.venue ? ` · ${e.venue}` : e.is_online ? " · online" : ""}
+                  </li>
+                ))}
+                {alsoOn.length > 5 && <li>and {alsoOn.length - 5} more</li>}
+              </ul>
+            </div>
+          )}
           <div className="flex gap-2">
             {(["room", "other", "online"] as Where[]).filter((w) => w !== "room" || rooms.length > 0).map((w) => (
               <button

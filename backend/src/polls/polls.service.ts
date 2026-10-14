@@ -1,3 +1,4 @@
+import { isEventOrganiser } from '../events/event-organisers';
 import {
   Injectable,
   NotFoundException,
@@ -53,7 +54,7 @@ export class PollsService {
     });
     if (!event) throw new NotFoundException('Event not found');
 
-    await this.assertClubLead(event.club_id, userId);
+    await this.assertOrganiser(event, userId);
     assertModuleEnabled(event.club?.settings, ClubModule.POLLS);
 
     const poll = this.pollRepo.create({
@@ -74,7 +75,7 @@ export class PollsService {
     });
     if (!event) throw new NotFoundException('Event not found');
 
-    await this.assertClubLead(event.club_id, userId);
+    await this.assertOrganiser(event, userId);
 
     await this.pollRepo.update(
       { event_id: poll.event_id, is_active: true, id: Not(pollId) },
@@ -100,7 +101,7 @@ export class PollsService {
     });
     if (!event) throw new NotFoundException('Event not found');
 
-    await this.assertClubLead(event.club_id, userId);
+    await this.assertOrganiser(event, userId);
 
     poll.is_active = false;
     const saved = await this.pollRepo.save(poll);
@@ -186,7 +187,7 @@ export class PollsService {
     const event = await this.eventRepo.findOne({ where: { id: eventId } });
     if (!event) throw new NotFoundException('Event not found');
 
-    await this.assertClubLead(event.club_id, userId);
+    await this.assertOrganiser(event, userId);
 
     const polls = await this.pollRepo.find({
       where: { event_id: eventId },
@@ -237,7 +238,7 @@ export class PollsService {
       where: { id: poll.event_id },
     });
     if (!event) throw new NotFoundException('Event not found');
-    await this.assertClubLead(event.club_id, userId);
+    await this.assertOrganiser(event, userId);
     await this.pollRepo.delete({ id: pollId });
     if (poll.is_active) {
       this.pollsGateway.broadcastPollClosed(
@@ -295,13 +296,13 @@ export class PollsService {
     };
   }
 
-  private async assertClubLead(clubId: string, userId: string): Promise<void> {
-    const membership = await this.membershipRepo.findOne({
-      where: { club_id: clubId, user_id: userId, role: In(CORE_ROLES) },
-    });
-    if (!membership) {
+  private async assertOrganiser(
+    event: { id: string; club_id: string },
+    userId: string,
+  ): Promise<void> {
+    if (!(await isEventOrganiser(this.membershipRepo.manager, event, userId))) {
       throw new ForbiddenException(
-        'Only the club leads and core team can do this.',
+        'Only the organising clubs’ leads and core team can do this.',
       );
     }
   }

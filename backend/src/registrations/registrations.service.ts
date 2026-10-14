@@ -1,3 +1,4 @@
+import { isEventOrganiser } from '../events/event-organisers';
 import {
   Injectable,
   NotFoundException,
@@ -594,7 +595,7 @@ export class RegistrationsService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!event) throw new NotFoundException('Event not found');
-      await this.assertOrganiser(manager, event.club_id, reviewerId);
+      await this.assertOrganiser(manager, event, reviewerId);
 
       const repo = manager.getRepository(Registration);
       const registration = await repo.findOne({
@@ -658,11 +659,7 @@ export class RegistrationsService {
       .getRepository(Event)
       .findOne({ where: { id: eventId } });
     if (!event) throw new NotFoundException('Event not found');
-    await this.assertOrganiser(
-      this.dataSource.manager,
-      event.club_id,
-      organiserId,
-    );
+    await this.assertOrganiser(this.dataSource.manager, event, organiserId);
 
     const registrations = await this.registrationRepo.find({
       where: { event_id: eventId },
@@ -694,15 +691,12 @@ export class RegistrationsService {
 
   private async assertOrganiser(
     manager: EntityManager,
-    clubId: string,
+    event: { id: string; club_id: string },
     userId: string,
   ): Promise<void> {
-    const membership = await manager.getRepository(ClubMembership).findOne({
-      where: { club_id: clubId, user_id: userId, role: In(CORE_ROLES) },
-    });
-    if (!membership) {
+    if (!(await isEventOrganiser(manager, event, userId))) {
       throw new ForbiddenException(
-        'Only the club leads and core team can do this',
+        'Only the organising clubs’ leads and core team can do this',
       );
     }
   }
