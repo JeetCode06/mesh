@@ -14,6 +14,7 @@ import { SelectField } from "@/components/select-field";
 import { FormBuilder, cleanForm } from "@/components/form-builder";
 import type {
   CalendarEvent,
+  EventFormat,
   ApiEnvelope,
   Club,
   Event,
@@ -27,6 +28,8 @@ import type {
 
 interface Props {
   event?: Event;
+  /** A format from the template library to start a new event from. */
+  preset?: EventFormat;
 }
 
 type Where = "room" | "other" | "online";
@@ -46,7 +49,7 @@ const formatTime = (iso: string) =>
  * Creating and editing events, in four steps. Editing a published event is
  * allowed; when its time or place changes, registrants are told.
  */
-export function EventForm({ event }: Props) {
+export function EventForm({ event, preset }: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const isEdit = Boolean(event);
@@ -63,24 +66,30 @@ export function EventForm({ event }: Props) {
   const [form, setForm] = useState({
     clubId: event?.club_id ?? "",
     title: event?.title ?? "",
-    description: event?.description ?? "",
-    categoryId: event?.category?.id ?? "",
+    description: event?.description ?? preset?.description ?? "",
+    categoryId: event?.category?.id ?? preset?.category_id ?? "",
     posterUrl: event?.poster_url ?? "",
     startTime: event?.start_time ? toLocalDatetime(event.start_time) : "",
     endTime: event?.end_time ? toLocalDatetime(event.end_time) : "",
-    where: (event?.is_online ? "online" : event?.venue_room_id ? "room" : event ? "other" : "room") as Where,
+    where: (event?.is_online || (!event && preset?.is_online)
+      ? "online"
+      : event?.venue_room_id
+        ? "room"
+        : event
+          ? "other"
+          : "room") as Where,
     venueRoomId: event?.venue_room_id ?? "",
     venue: event && !event.venue_room_id && !event.is_online ? (event.venue ?? "") : "",
     meetingLink: event?.meeting_link ?? "",
-    capacity: event?.capacity ? String(event.capacity) : "100",
-    price: event?.price ? String(Number(event.price)) : "0",
-    visibility: (event?.visibility ?? "public") as EventVisibility,
-    requiresApproval: event?.requires_approval ?? false,
-    allowTeams: event?.allow_teams ?? false,
-    maxTeamSize: event?.max_team_size ? String(event.max_team_size) : "4",
+    capacity: event?.capacity ? String(event.capacity) : preset?.capacity !== undefined ? String(preset.capacity) : "100",
+    price: event?.price ? String(Number(event.price)) : preset?.price ? String(Number(preset.price)) : "0",
+    visibility: (event?.visibility ?? preset?.visibility ?? "public") as EventVisibility,
+    requiresApproval: event?.requires_approval ?? preset?.requires_approval ?? false,
+    allowTeams: event?.allow_teams ?? preset?.allow_teams ?? false,
+    maxTeamSize: event?.max_team_size ? String(event.max_team_size) : preset?.max_team_size ? String(preset.max_team_size) : "4",
     status: (event?.status === "published" ? "published" : "draft") as "draft" | "published",
   });
-  const [questions, setQuestions] = useState<FormQuestion[]>(event?.registration_form ?? []);
+  const [questions, setQuestions] = useState<FormQuestion[]>(event?.registration_form ?? preset?.registration_form ?? []);
   const [contacts, setContacts] = useState<EventContact[]>(event?.contacts ?? []);
 
   useEffect(() => {
@@ -131,6 +140,12 @@ export function EventForm({ event }: Props) {
   }, [form.where, form.venueRoomId, form.startTime, form.endTime, event?.id]);
 
   function set<K extends keyof typeof form>(key: K, val: (typeof form)[K]) {
+    // A format knows how long the event runs: fill in the end from the start.
+    if (key === "startTime" && preset?.duration_minutes && !form.endTime && typeof val === "string" && val) {
+      const end = new Date(new Date(val).getTime() + preset.duration_minutes * 60000);
+      setForm((f) => ({ ...f, startTime: val, endTime: toLocalDatetime(end.toISOString()) }));
+      return;
+    }
     setForm((f) => ({ ...f, [key]: val }));
   }
 

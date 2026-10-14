@@ -614,3 +614,40 @@ export interface CohostView {
     mine: boolean;
   }>;
 }
+
+export type TemplateKind = "form" | "paperwork_kit" | "certificate" | "event_format";
+
+/** An event's reusable shape: everything except its title, time and place. */
+export interface EventFormat {
+  duration_minutes?: number;
+  description?: string | null;
+  capacity?: number;
+  price?: number;
+  is_online?: boolean;
+  visibility?: EventVisibility;
+  requires_approval?: boolean;
+  allow_teams?: boolean;
+  max_team_size?: number;
+  registration_form?: FormQuestion[];
+  category_id?: string | null;
+}
+
+export interface LibraryTemplate {
+  id: string;
+  kind: TemplateKind;
+  name: string;
+  description: string | null;
+  club: { id: string; name: string } | null;
+  created_at: string;
+  summary: string;
+  preview_url: string | null;
+  used_by_clubs: number;
+  /** Only when fetched one at a time. */
+  content?: {
+    questions?: FormQuestion[];
+    items?: KitItem[];
+    fields?: unknown[];
+    width?: number;
+    height?: number;
+  } & EventFormat;
+}

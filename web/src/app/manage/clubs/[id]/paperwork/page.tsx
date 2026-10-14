@@ -8,6 +8,7 @@ import { deleteKit, getClubKits, saveKit } from "@/lib/api/paperwork";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import type { KitItem, PaperworkKit } from "@/lib/api/types";
+import { publishTemplate } from "@/lib/api/library";
 
 const card = "rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)]";
 const field = "h-9 rounded-lg border border-divider bg-surface-card px-3 text-sm outline-none focus:border-primary";
@@ -77,6 +78,16 @@ export default function PaperworkKitsPage() {
     }
   }
 
+  async function share(kit: PaperworkKit) {
+    if (!confirm(`Put a copy of "${kit.name}" in the template library for other clubs to reuse?`)) return;
+    try {
+      await publishTemplate(clubId, { kind: "paperwork_kit", name: kit.name, description: kit.description ?? undefined, kit_id: kit.id });
+      toast("Shared to the template library.", "success");
+    } catch (err) {
+      toast(extractErrorMessage(err), "error");
+    }
+  }
+
   async function remove(kit: PaperworkKit) {
     if (!confirm(`Delete "${kit.name}"? Events that already used it keep their items.`)) return;
     try {
@@ -106,7 +117,8 @@ export default function PaperworkKitsPage() {
           </div>
           <p className="mt-1 text-sm text-text-secondary">
             A kit lists the signatures a kind of event needs. Add one to an event from its organiser console and every
-            item gets a due date, someone to chase it and, if you write one, a letter ready to print.
+            item gets a due date, someone to chase it and, if you write one, a letter ready to print. Kits other clubs
+            have shared are in the <Link href="/library" className="text-primary">template library</Link>.
           </p>
         </div>
 
@@ -177,10 +189,6 @@ export default function PaperworkKitsPage() {
                   + Add item
                 </button>
               )}
-              <label className="flex items-center gap-1.5 text-xs text-text-secondary">
-                <input type="checkbox" checked={draft.is_shared} onChange={(e) => setDraft({ ...draft, is_shared: e.target.checked })} />
-                Let other clubs use this kit
-              </label>
               <div className="ml-auto flex gap-2">
                 <button type="button" onClick={() => setDraft(null)} className="rounded-lg border border-divider px-4 py-2 text-xs font-semibold">Cancel</button>
                 <button
@@ -205,6 +213,7 @@ export default function PaperworkKitsPage() {
               actions={(k) => (
                 <>
                   <button type="button" onClick={() => edit(k)} className="text-xs font-medium text-primary">Edit</button>
+                  <button type="button" onClick={() => void share(k)} className="text-xs font-medium text-primary">Share</button>
                   <button type="button" onClick={() => void remove(k)} className="text-xs text-text-secondary hover:text-red-600">Delete</button>
                 </>
               )}
@@ -248,7 +257,6 @@ function KitList({
                 <div>
                   <p className="text-sm font-semibold text-text-primary">
                     {k.name}
-                    {k.is_shared && <span className="ml-2 text-xs font-normal text-text-secondary">shared</span>}
                   </p>
                   {k.description && <p className="text-xs text-text-secondary mt-0.5">{k.description}</p>}
                 </div>
