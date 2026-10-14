@@ -62,6 +62,7 @@ import { InboxModule } from './inbox/inbox.module';
 import { PaperworkModule } from './paperwork/paperwork.module';
 import { FundsModule } from './funds/funds.module';
 import { LibraryModule } from './library/library.module';
+import { IntegrationsModule } from './integrations/integrations.module';
 
 const appModules: any[] = [
   ConfigModule.forRoot({ isGlobal: true }),
@@ -161,6 +162,7 @@ const appModules: any[] = [
   PaperworkModule,
   FundsModule,
   LibraryModule,
+  IntegrationsModule,
   FirebaseModule,
   UsersModule,
   AuthModule,

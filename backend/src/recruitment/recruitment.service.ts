@@ -1,3 +1,4 @@
+import { IntegrationsService } from '../integrations/integrations.service';
 import { InboxService } from '../inbox/inbox.service';
 import {
   FormQuestion,
@@ -90,6 +91,7 @@ export class RecruitmentService {
     private readonly clubRepo: Repository<Club>,
 
     private readonly inbox: InboxService,
+    private readonly integrations: IntegrationsService,
 
     @InjectPinoLogger(RecruitmentService.name)
     private readonly logger: PinoLogger,
@@ -219,7 +221,9 @@ export class RecruitmentService {
         ),
         status: ApplicationStatus.PENDING,
       });
-      return await this.applicationRepo.save(application);
+      const saved = await this.applicationRepo.save(application);
+      void this.emitApplication(period, saved.id);
+      return saved;
     } catch (err: unknown) {
       const pg = err as { code?: string };
       if (pg.code === '23505') {
@@ -343,6 +347,38 @@ export class RecruitmentService {
       page,
       limit,
     );
+  }
+
+  /** Tells the club's webhooks about a new application. */
+  private async emitApplication(
+    period: ApplicationPeriod,
+    applicationId: string,
+  ) {
+    try {
+      const app = await this.applicationRepo.findOne({
+        where: { id: applicationId },
+        relations: ['applicant'],
+      });
+      if (!app) return;
+      await this.integrations.emit(period.club_id, 'recruitment.application', {
+        application: {
+          id: app.id,
+          status: app.status,
+          created_at: app.created_at,
+          answers: app.answers,
+        },
+        round: { id: period.id, title: period.title },
+        applicant: app.applicant
+          ? {
+              name: app.applicant.name,
+              email: app.applicant.email,
+              roll_number: app.applicant.roll_number,
+            }
+          : null,
+      });
+    } catch (err) {
+      this.logger.error({ err }, 'Could not send the recruitment webhook');
+    }
   }
 
   // ── Private helpers ───────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import { IntegrationsService } from '../integrations/integrations.service';
 import { isEventOrganiser } from '../events/event-organisers';
 import {
   Injectable,
@@ -121,6 +122,7 @@ export class RegistrationsService {
     private readonly redisService: RedisService,
     private readonly remindersService: RemindersService,
     private readonly inbox: InboxService,
+    private readonly integrations: IntegrationsService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -246,6 +248,7 @@ export class RegistrationsService {
           }),
         );
         await queryRunner.commitTransaction();
+        void this.emitRegistered(created);
         return created;
       }
 
@@ -296,7 +299,39 @@ export class RegistrationsService {
     }
 
     if (confirmed) this.afterConfirmed(confirmed.registration, confirmed.event);
+    void this.emitRegistered(created);
     return created;
+  }
+
+  /** Tells the host club's webhooks about a new registration. */
+  private async emitRegistered(created: CreateResult) {
+    if (!('id' in created)) return; // waitlisted
+    try {
+      const reg = await this.registrationRepo.findOne({
+        where: { id: created.id },
+        relations: ['event', 'user'],
+      });
+      if (!reg?.event) return;
+      await this.integrations.emit(reg.event.club_id, 'registration.created', {
+        registration: {
+          id: reg.id,
+          status: reg.status,
+          registered_at: reg.registered_at,
+          answers: reg.answers,
+          team_id: reg.team_id,
+        },
+        event: { id: reg.event.id, title: reg.event.title },
+        attendee: reg.user
+          ? {
+              name: reg.user.name,
+              email: reg.user.email,
+              roll_number: reg.user.roll_number,
+            }
+          : null,
+      });
+    } catch (err) {
+      this.logger.error('Could not send the registration webhook', err);
+    }
   }
 
   /**

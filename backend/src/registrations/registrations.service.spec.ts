@@ -1,3 +1,4 @@
+import { IntegrationsService } from '../integrations/integrations.service';
 jest.mock('../events/event-organisers', () =>
   jest.requireActual('../events/event-organisers.testing').fakeOrganisers(),
 );
@@ -213,6 +214,7 @@ describe('RegistrationsService', () => {
       providers: [
         RegistrationsService,
         { provide: InboxService, useValue: { notify: jest.fn() } },
+        { provide: IntegrationsService, useValue: { emit: jest.fn() } },
         {
           provide: getRepositoryToken(Registration),
           useValue: {

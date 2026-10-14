@@ -213,6 +213,16 @@ export default function ClubSettingsPage() {
           </p>
         </div>
 
+        <div className={card}>
+          <p className={heading}>Developers</p>
+          <p className="text-xs text-text-secondary">
+            API keys and webhooks for your club&apos;s own website, bot or dashboard.
+          </p>
+          <Link href={`/manage/clubs/${clubId}/developers`} className="text-sm font-medium text-primary">
+            Open developer settings &rarr;
+          </Link>
+        </div>
+
         <Button type="submit" loading={saving} className="w-full">Save</Button>
       </form>
     </main>

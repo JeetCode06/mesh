@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -9,7 +9,16 @@ import { getMyMemberships } from "@/lib/api/clubs";
 import { applyTemplate } from "@/lib/api/library";
 import type { EventFormat } from "@/lib/api/types";
 
+// Reading ?format= needs a Suspense boundary on a prerendered page.
 export default function NewEventPage() {
+  return (
+    <Suspense fallback={null}>
+      <NewEvent />
+    </Suspense>
+  );
+}
+
+function NewEvent() {
   const { state } = useAuth();
   const router = useRouter();
   const formatId = useSearchParams().get("format");

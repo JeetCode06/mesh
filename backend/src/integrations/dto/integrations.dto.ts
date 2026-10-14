@@ -1,0 +1,78 @@
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { Type } from 'class-transformer';
+import { API_SCOPES, WEBHOOK_EVENTS } from '../entities/integrations.entities';
+
+export class CreateApiKeyDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  name!: string;
+
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsIn(API_SCOPES as unknown as string[], { each: true })
+  scopes!: string[];
+}
+
+export class CreateWebhookDto {
+  @IsString()
+  @MaxLength(500)
+  url!: string;
+
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsIn(WEBHOOK_EVENTS as unknown as string[], { each: true })
+  events!: string[];
+}
+
+export class UpdateWebhookDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  url?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsIn(WEBHOOK_EVENTS as unknown as string[], { each: true })
+  events?: string[];
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
+export class PublicEventsQueryDto {
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @IsOptional()
+  @IsDateString()
+  to?: string;
+
+  @IsOptional()
+  @IsUUID()
+  club_id?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
+}

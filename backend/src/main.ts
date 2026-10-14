@@ -109,9 +109,15 @@ async function bootstrap(): Promise<void> {
   if (process.env.NODE_ENV !== 'production') {
     const config = new DocumentBuilder()
       .setTitle('Mesh API')
-      .setDescription('College Event Ecosystem — MVP Backend')
+      .setDescription(
+        'The Mesh API. Club developers: see the "public API" section and docs/api.md.',
+      )
       .setVersion('1.0')
       .addBearerAuth()
+      .addApiKey(
+        { type: 'apiKey', in: 'header', name: 'X-Api-Key' },
+        'club-key',
+      )
       .build();
     const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup('docs', app, document);

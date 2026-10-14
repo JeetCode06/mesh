@@ -1,3 +1,4 @@
+import { IntegrationsService } from '../integrations/integrations.service';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -75,6 +76,7 @@ describe('RecruitmentService', () => {
         { provide: getRepositoryToken(ClubMembership), useValue: memberships },
         { provide: getRepositoryToken(Club), useValue: clubs },
         { provide: InboxService, useValue: inbox },
+        { provide: IntegrationsService, useValue: { emit: jest.fn() } },
         {
           provide: `PinoLogger:${RecruitmentService.name}`,
           useValue: { warn: jest.fn(), error: jest.fn(), log: jest.fn() },

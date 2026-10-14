@@ -45,9 +45,15 @@ backend/   NestJS API (PostgreSQL, Redis/BullMQ, S3-compatible storage)
 web/       Next.js web app (TypeScript, Tailwind)
 config/    College configuration
 deploy/    Docker Compose deployment
-docs/      Architecture, self-hosting and contributor guides
+docs/      Self-hosting, the public API and webhooks, adding a module
 scripts/   Repository tooling
 ```
+
+## Documentation
+
+- [Self-hosting](docs/self-hosting.md): running Mesh for your college
+- [Public API and webhooks](docs/api.md): building a club's own site or tools on Mesh
+- [Adding a module](docs/modules.md): contributing a feature
 
 ## Running it
 

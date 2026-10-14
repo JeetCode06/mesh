@@ -1,3 +1,4 @@
+import { IntegrationsService } from '../integrations/integrations.service';
 import { isEventOrganiser } from './event-organisers';
 import { EventCohost } from './entities/event-cohost.entity';
 import {
@@ -60,7 +61,26 @@ export class EventsService {
     private usersService: UsersService,
     private venuesService: VenuesService,
     private inbox: InboxService,
+    private integrations: IntegrationsService,
   ) {}
+  /** Tells the host club's webhooks an event went live. */
+  private emitPublished(e: Event) {
+    const web = (process.env.FRONTEND_URL ?? '').replace(/\/+$/, '');
+    void this.integrations.emit(e.club_id, 'event.published', {
+      event: {
+        id: e.id,
+        title: e.title,
+        start_time: e.start_time,
+        end_time: e.end_time,
+        is_online: e.is_online,
+        venue: e.is_online ? null : e.venue,
+        price: Number(e.price),
+        visibility: e.visibility,
+        url: web ? `${web}/events/${e.id}` : null,
+      },
+    });
+  }
+
   async create(dto: CreateEventDto, userId: string): Promise<Event> {
     const startTime = new Date(dto.startTime);
     const endTime = new Date(dto.endTime);
@@ -194,6 +214,7 @@ export class EventsService {
     });
     const saved = await this.eventsRepo.save(event);
 
+    if (saved.status === EventStatus.PUBLISHED) this.emitPublished(saved);
     if (saved.status === EventStatus.PUBLISHED && clubCollege.college?.id) {
       this.notifyCollege(
         clubCollege.college.id,
@@ -836,6 +857,7 @@ export class EventsService {
     }
 
     if (!wasPublished && saved.status === EventStatus.PUBLISHED) {
+      this.emitPublished(saved);
       // Reload club relation for notification
       const full = await this.eventsRepo.findOne({
         where: { id },

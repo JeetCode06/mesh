@@ -1,3 +1,4 @@
+import { IntegrationsService } from '../integrations/integrations.service';
 import { InboxService } from '../inbox/inbox.service';
 import { VenuesService } from '../venues/venues.service';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -18,6 +19,7 @@ describe('EventsService', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: IntegrationsService, useValue: { emit: jest.fn() } },
         EventsService,
         { provide: InboxService, useValue: { notify: jest.fn() } },
         {
