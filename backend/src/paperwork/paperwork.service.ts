@@ -35,7 +35,7 @@ import { assertModuleEnabled, ClubModule } from '../clubs/club-settings';
 import { User } from '../users/entities/user.entity';
 import { CollegeConfigService } from '../college-config/college-config.service';
 import { InboxService } from '../inbox/inbox.service';
-import { publicFilesBase } from '../upload/upload.service';
+import { ownPrivateFile } from '../upload/upload.service';
 
 const DAY = 24 * 3600e3;
 /** Remind when a signature is due within this window, or overdue. */
@@ -491,14 +491,6 @@ function toView(i: EventPaperwork) {
         }
       : null,
   };
-}
-
-/** Signed copies must be files uploaded to this Mesh, not arbitrary links. */
-export function ownPrivateFile(url: string): string {
-  if (!url.startsWith(`${publicFilesBase()}private/documents/`)) {
-    throw new BadRequestException('Upload the signed copy through Mesh.');
-  }
-  return url;
 }
 
 function roleName(role: MembershipRole): string {

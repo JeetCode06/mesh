@@ -1,3 +1,4 @@
+import { MembershipRole } from './entities/club-membership.entity';
 import {
   Controller,
   Get,
@@ -194,7 +195,14 @@ export class ClubsController {
       clubId,
       req.user!.id,
     );
-    return m ? { role: m.role } : null;
+    return m
+      ? {
+          role: m.role,
+          position: m.position,
+          can_manage_funds:
+            m.role === MembershipRole.LEAD || m.can_manage_funds,
+        }
+      : null;
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })

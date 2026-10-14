@@ -29,8 +29,17 @@ import {
 import {
   ClubMembership,
   CORE_ROLES,
+  MembershipRole,
 } from '../clubs/entities/club-membership.entity';
 import { validateAnswers } from '../common/forms/form';
+import { Club } from '../clubs/entities/club.entity';
+import { ClubModule, isModuleEnabled } from '../clubs/club-settings';
+import {
+  makePaymentRef,
+  normaliseUtr,
+  UPI_HOLD_HOURS,
+  upiLink,
+} from './upi-payment';
 import { InboxService } from '../inbox/inbox.service';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
 import { UsersService } from '../users/users.service';
@@ -51,6 +60,46 @@ const qrCacheTtl = (eventEndTime: Date): number =>
   Math.max(0, Math.floor((eventEndTime.getTime() - Date.now()) / 1000));
 
 type CreateResult = Registration | { message: string; position: number };
+
+/**
+ * There is one row per person per event. Someone coming back after
+ * cancelling gets their old row back, wiped clean, rather than a second one.
+ */
+async function freshRow(
+  manager: EntityManager,
+  existing: Registration | null,
+  eventId: string,
+  userId: string,
+): Promise<Registration> {
+  const repo = manager.getRepository(Registration);
+  if (!existing) return repo.create({ event_id: eventId, user_id: userId });
+  const now = new Date();
+  // registered_at is set on insert only, so move it on explicitly.
+  await manager.query(
+    `UPDATE registrations SET registered_at = $2 WHERE id = $1`,
+    [existing.id, now],
+  );
+  return Object.assign(existing, {
+    status: RegistrationStatus.PENDING,
+    registered_at: now,
+    qr_code_hash: null,
+    qr_salt: null,
+    razorpay_order_id: null,
+    team_id: null,
+    checked_in_at: null,
+    payment_method: 'FREE',
+    price_at_registration: null,
+    payment_ref: null,
+    payment_utr: null,
+    utr_submitted_at: null,
+    payment_confirmed_at: null,
+    payment_confirmed_by: null,
+    payment_note: null,
+    answers: null,
+    form_snapshot: null,
+    reviewed_at: null,
+  } as unknown as Partial<Registration>);
+}
 
 /** Capacity 0 means unlimited. */
 const isFull = (event: Event) =>
@@ -153,7 +202,7 @@ export class RegistrationsService {
       const existing = await registrationRepo.findOne({
         where: { event_id: eventId, user_id: userId },
       });
-      if (existing) {
+      if (existing && existing.status !== RegistrationStatus.CANCELLED) {
         throw new ConflictException(
           'You are already registered for this event',
         );
@@ -184,15 +233,16 @@ export class RegistrationsService {
         ? { answers: validateAnswers(form, dto.answers), form_snapshot: form }
         : { answers: null, form_snapshot: null };
 
+      const row = () =>
+        freshRow(queryRunner.manager, existing, eventId, userId).then((r) =>
+          Object.assign(r, { team_id: teamIdForRow, ...formFields }),
+        );
+
       // Organiser approval comes first; capacity is checked on approval.
       if (event.requires_approval) {
         created = await registrationRepo.save(
-          registrationRepo.create({
-            event_id: eventId,
-            user_id: userId,
-            team_id: teamIdForRow,
+          Object.assign(await row(), {
             status: RegistrationStatus.AWAITING_APPROVAL,
-            ...formFields,
           }),
         );
         await queryRunner.commitTransaction();
@@ -225,28 +275,15 @@ export class RegistrationsService {
         const registration = await this.confirmFree(
           queryRunner.manager,
           event,
-          registrationRepo.create({
-            event_id: eventId,
-            user_id: userId,
-            team_id: teamIdForRow,
-            ...formFields,
-          }),
+          await row(),
         );
         confirmed = { registration, event };
         created = registration;
       } else {
-        // Paid events: the price is locked now so refunds and transaction
-        // amounts stay consistent if the event's price changes later.
-        created = await registrationRepo.save(
-          registrationRepo.create({
-            event_id: eventId,
-            user_id: userId,
-            team_id: teamIdForRow,
-            status: RegistrationStatus.PENDING,
-            payment_method: 'RAZORPAY',
-            price_at_registration: Number(event.price),
-            ...formFields,
-          }),
+        created = await this.beginPayment(
+          queryRunner.manager,
+          event,
+          await row(),
         );
       }
 
@@ -266,11 +303,8 @@ export class RegistrationsService {
    * Takes a seat and confirms a free registration atomically: the event's
    * counter only moves if a seat is free, inside the caller's transaction.
    */
-  private async confirmFree(
-    manager: EntityManager,
-    event: Event,
-    registration: Registration,
-  ): Promise<Registration> {
+  /** Takes a seat atomically, or refuses when the event is full. */
+  private async holdSeat(manager: EntityManager, event: Event): Promise<void> {
     const result: unknown = await manager.query(
       `UPDATE events
          SET registered_count = registered_count + 1
@@ -288,7 +322,14 @@ export class RegistrationsService {
     if (!rows || rows.length === 0) {
       throw new ConflictException('This event is full.');
     }
+  }
 
+  private async confirmFree(
+    manager: EntityManager,
+    event: Event,
+    registration: Registration,
+  ): Promise<Registration> {
+    await this.holdSeat(manager, event);
     registration.qr_salt = this.generateQrSalt();
     registration.qr_code_hash = this.generateQrHash(
       registration.user_id,
@@ -299,6 +340,187 @@ export class RegistrationsService {
     registration.status = RegistrationStatus.CONFIRMED;
     registration.payment_method = 'FREE';
     return manager.getRepository(Registration).save(registration);
+  }
+
+  /**
+   * How this club takes money: straight to its UPI ID when the funds module
+   * is on and one is set, otherwise Razorpay if this server has keys.
+   */
+  private async paymentMethodFor(
+    manager: EntityManager,
+    event: Event,
+  ): Promise<{ method: 'UPI' | 'RAZORPAY'; club: Club | null } | null> {
+    const club = await manager.getRepository(Club).findOne({
+      where: { id: event.club_id },
+      select: { id: true, name: true, settings: true },
+    });
+    if (
+      club &&
+      isModuleEnabled(club.settings, ClubModule.FUNDS) &&
+      club.settings?.upi_id
+    ) {
+      return { method: 'UPI', club };
+    }
+    if (this.configService.get<string>('RAZORPAY_KEY_ID')) {
+      return { method: 'RAZORPAY', club };
+    }
+    return null;
+  }
+
+  /**
+   * Starts payment for a paid registration. UPI payments hold the seat
+   * while the payer pays and the treasurer checks; the price is locked so
+   * later price changes don't affect what was asked for.
+   */
+  private async beginPayment(
+    manager: EntityManager,
+    event: Event,
+    registration: Registration,
+  ): Promise<Registration> {
+    const how = await this.paymentMethodFor(manager, event);
+    if (!how) {
+      throw new BadRequestException(
+        'This club hasn’t set up a way to collect payments yet. Ask the organisers.',
+      );
+    }
+    registration.price_at_registration = Number(event.price);
+    if (how.method === 'UPI') {
+      await this.holdSeat(manager, event);
+      registration.status = RegistrationStatus.PENDING_PAYMENT;
+      registration.payment_method = 'UPI';
+      registration.payment_ref = makePaymentRef();
+    } else {
+      registration.status = RegistrationStatus.PENDING;
+      registration.payment_method = 'RAZORPAY';
+    }
+    return manager.getRepository(Registration).save(registration);
+  }
+
+  /** Issues the ticket's QR. The caller saves the registration. */
+  stampTicket(registration: Registration): void {
+    registration.qr_salt = this.generateQrSalt();
+    registration.qr_code_hash = this.generateQrHash(
+      registration.id,
+      registration.user_id,
+      registration.event_id,
+      registration.qr_salt,
+    );
+    registration.status = RegistrationStatus.CONFIRMED;
+  }
+
+  /** After a ticket is confirmed outside this service (a checked payment). */
+  deliverTicket(registration: Registration, event: Event): void {
+    this.afterConfirmed(registration, event);
+  }
+
+  /** What the payer needs to pay over UPI, and where their payment stands. */
+  async getPayment(id: string, userId: string) {
+    const registration = await this.findOne(id, userId);
+    if (registration.payment_method !== 'UPI') {
+      return {
+        method: registration.payment_method,
+        status: registration.status,
+      };
+    }
+    const club = await this.dataSource.getRepository(Club).findOne({
+      where: { id: registration.event.club_id },
+      select: { id: true, name: true, settings: true },
+    });
+    const amount = Number(
+      registration.price_at_registration ?? registration.event.price,
+    );
+    const upiId = club?.settings?.upi_id ?? null;
+    const link =
+      upiId && registration.payment_ref
+        ? upiLink({
+            upiId,
+            payee: club!.name,
+            amount,
+            ref: registration.payment_ref,
+            note: registration.event.title,
+          })
+        : null;
+    const waiting = registration.status === RegistrationStatus.PENDING_PAYMENT;
+    const since = registration.reviewed_at ?? registration.registered_at;
+    return {
+      method: 'UPI',
+      status: registration.status,
+      amount,
+      payee: club?.name ?? '',
+      upi_id: upiId,
+      ref: registration.payment_ref,
+      upi_link: waiting ? link : null,
+      qr:
+        waiting && link
+          ? await QRCode.toDataURL(link, { width: 280, margin: 1 })
+          : null,
+      utr: registration.payment_utr,
+      utr_submitted_at: registration.utr_submitted_at,
+      note: registration.payment_note,
+      hold_until:
+        waiting && !registration.payment_utr
+          ? new Date(new Date(since).getTime() + UPI_HOLD_HOURS * 3600e3)
+          : null,
+    };
+  }
+
+  /** The payer reports the UPI transaction reference for the treasurer to check. */
+  async submitUtr(id: string, userId: string, raw: string) {
+    const registration = await this.findOne(id, userId);
+    if (
+      registration.payment_method !== 'UPI' ||
+      registration.status !== RegistrationStatus.PENDING_PAYMENT
+    ) {
+      throw new BadRequestException(
+        'This ticket is not waiting for a UPI payment.',
+      );
+    }
+    const utr = normaliseUtr(raw);
+    if (!utr) {
+      throw new BadRequestException(
+        'That doesn’t look like a UPI reference. It is usually 12 digits, shown as UTR or UPI Ref No.',
+      );
+    }
+    const taken = await this.registrationRepo.findOne({
+      where: { payment_utr: utr },
+      select: { id: true },
+    });
+    if (taken && taken.id !== registration.id) {
+      throw new ConflictException(
+        'That transaction has already been used for a ticket.',
+      );
+    }
+    await this.registrationRepo.update(
+      { id: registration.id },
+      { payment_utr: utr, utr_submitted_at: new Date(), payment_note: null },
+    );
+    void this.notifyTreasurers(registration.event, registration.user_id);
+    return this.getPayment(id, userId);
+  }
+
+  private async notifyTreasurers(event: Event, payerId: string) {
+    try {
+      const rows = await this.dataSource.getRepository(ClubMembership).find({
+        where: [
+          { club_id: event.club_id, role: MembershipRole.LEAD },
+          { club_id: event.club_id, can_manage_funds: true },
+        ],
+        select: { user_id: true },
+      });
+      const payer = await this.usersService.findOne(payerId);
+      await this.inbox.notify(
+        [...new Set(rows.map((r) => r.user_id))],
+        {
+          kind: 'payment_to_check',
+          title: `Payment to check: ${event.title}`,
+          body: `${payer?.name ?? 'Someone'} says they have paid. Match the UTR with your bank statement.`,
+          link: `/manage/clubs/${event.club_id}/funds`,
+        },
+        { push: false },
+      );
+    } catch (err) {
+      this.logger.error('Failed to tell treasurers about a payment', err);
+    }
   }
 
   /** Caches the QR, emails the ticket and schedules reminders. */
@@ -380,9 +602,7 @@ export class RegistrationsService {
         return saved;
       }
       // Paid: approved, now waiting for payment.
-      registration.status = RegistrationStatus.PENDING;
-      registration.price_at_registration = Number(event.price);
-      return repo.save(registration);
+      return this.beginPayment(manager, event, registration);
     });
     if (confirmed.registration && confirmed.event) {
       this.afterConfirmed(confirmed.registration, confirmed.event);
@@ -408,7 +628,8 @@ export class RegistrationsService {
         ? `You're in: ${event.title}`
         : `Not this time: ${event.title}`,
       body: approved
-        ? registration.status === RegistrationStatus.PENDING
+        ? registration.status === RegistrationStatus.PENDING ||
+          registration.status === RegistrationStatus.PENDING_PAYMENT
           ? 'Your registration was approved. Pay to confirm your seat.'
           : 'Your registration was approved. Your ticket is ready.'
         : 'The organisers could not offer you a place.',
@@ -615,7 +836,16 @@ export class RegistrationsService {
 
       const eventId = registration.event_id;
       const eventTitle = registration.event.title;
-      const wasConfirmed = registration.status === RegistrationStatus.CONFIRMED;
+      const heldForUpi =
+        registration.status === RegistrationStatus.PENDING_PAYMENT &&
+        registration.payment_method === 'UPI';
+      if (heldForUpi && registration.payment_utr) {
+        throw new BadRequestException(
+          'Your payment is being checked. Ask the organisers if you need to cancel and get a refund.',
+        );
+      }
+      const wasConfirmed =
+        registration.status === RegistrationStatus.CONFIRMED || heldForUpi;
 
       // ── Cancel pending reminder jobs BEFORE modifying the registration ────
       await this.remindersService.cancelForRegistration(id);
@@ -650,12 +880,17 @@ export class RegistrationsService {
           .getRepository(Event)
           .findOne({ where: { id: eventId } });
 
-        // Create the registration first to get a DB-generated UUID
-        const newRegistration = registrationRepo.create({
-          event_id: eventId,
-          user_id: nextInLine.user_id,
-          status: RegistrationStatus.PENDING,
+        // Save first to get the id; reuse their row if they had cancelled.
+        const previous = await registrationRepo.findOne({
+          where: { event_id: eventId, user_id: nextInLine.user_id },
         });
+        const newRegistration = await freshRow(
+          queryRunner.manager,
+          previous,
+          eventId,
+          nextInLine.user_id,
+        );
+        newRegistration.status = RegistrationStatus.PENDING;
         const savedPromotion = await registrationRepo.save(newRegistration);
 
         if (promotedEvent && Number(promotedEvent.price) === 0) {
@@ -678,6 +913,20 @@ export class RegistrationsService {
             'registered_count',
             1,
           );
+        } else if (promotedEvent) {
+          // Paid: start payment the way this club collects it. If it can't
+          // (no method set up), the row stays waiting for payment as before.
+          try {
+            await this.beginPayment(
+              queryRunner.manager,
+              promotedEvent,
+              savedPromotion,
+            );
+          } catch (err) {
+            this.logger.warn(
+              `Promoted ${savedPromotion.id} without a payment method: ${String(err)}`,
+            );
+          }
         }
 
         await waitlistRepo.remove(nextInLine);
@@ -830,8 +1079,23 @@ export class RegistrationsService {
       }
 
       // Count actual CONFIRMED registrations
+      // Seats are held by tickets (used or not) and UPI payments in progress.
       const actualCount = await this.registrationRepo.count({
-        where: { event_id: event.id, status: RegistrationStatus.CONFIRMED },
+        where: [
+          {
+            event_id: event.id,
+            status: In([
+              RegistrationStatus.CONFIRMED,
+              RegistrationStatus.ATTENDED,
+              RegistrationStatus.NO_SHOW,
+            ]),
+          },
+          {
+            event_id: event.id,
+            status: RegistrationStatus.PENDING_PAYMENT,
+            payment_method: 'UPI',
+          },
+        ],
       });
 
       if (actualCount !== event.registered_count) {
@@ -903,9 +1167,38 @@ export class RegistrationsService {
         ],
       })
       .andWhere(`registered_at < NOW() - INTERVAL '30 minutes'`)
+      .andWhere(`payment_method <> 'UPI'`)
       .execute();
 
-    const cancelled = result.affected ?? 0;
+    // UPI payers who never reported a transaction give the held seat back.
+    const upi: unknown = await this.registrationRepo.manager.query(
+      `WITH expired AS (
+         UPDATE registrations
+            SET status = $1
+          WHERE status = $2
+            AND payment_method = 'UPI'
+            AND payment_utr IS NULL
+            AND COALESCE(reviewed_at, registered_at) < NOW() - make_interval(hours => $3)
+          RETURNING event_id
+       ), released AS (
+         UPDATE events e
+            SET registered_count = GREATEST(0, e.registered_count - x.n)
+           FROM (SELECT event_id, COUNT(*)::int AS n FROM expired GROUP BY event_id) x
+          WHERE e.id = x.event_id
+          RETURNING x.n
+       )
+       SELECT COALESCE(SUM(n), 0)::int AS n FROM released`,
+      [
+        RegistrationStatus.CANCELLED,
+        RegistrationStatus.PENDING_PAYMENT,
+        UPI_HOLD_HOURS,
+      ],
+    );
+    const released = Array.isArray(upi)
+      ? Number((upi[0] as { n?: number })?.n ?? 0)
+      : 0;
+
+    const cancelled = (result.affected ?? 0) + released;
     if (cancelled > 0) {
       this.logger.log(`Expired ${cancelled} stale pending registration(s)`);
     }

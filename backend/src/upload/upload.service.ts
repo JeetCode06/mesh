@@ -48,6 +48,17 @@ export function publicFilesBase(): string {
 
 export const publicFileUrl = (key: string) => `${publicFilesBase()}${key}`;
 
+/**
+ * Links people attach (signed copies, receipts) must be private documents
+ * uploaded to this Mesh, not arbitrary URLs.
+ */
+export function ownPrivateFile(url: string): string {
+  if (!url.startsWith(`${publicFilesBase()}private/documents/`)) {
+    throw new BadRequestException('Upload the file through Mesh.');
+  }
+  return url;
+}
+
 @Injectable()
 export class UploadService implements OnModuleInit {
   private readonly s3: S3Client;

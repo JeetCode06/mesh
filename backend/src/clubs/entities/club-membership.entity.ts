@@ -66,6 +66,10 @@ export class ClubMembership {
   @Column({ type: 'varchar', length: 60, nullable: true })
   position: string | null;
 
+  /** May confirm payments and keep the club's books. Leads always can. */
+  @Column({ default: false })
+  can_manage_funds: boolean;
+
   @CreateDateColumn()
   joined_at: Date;
 

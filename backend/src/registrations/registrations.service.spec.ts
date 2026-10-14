@@ -2,6 +2,7 @@ import { InboxService } from '../inbox/inbox.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken, getDataSourceToken } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
+import { Club } from '../clubs/entities/club.entity';
 import {
   ConflictException,
   ForbiddenException,
@@ -84,12 +85,24 @@ function makeRegistration(overrides: Partial<Registration> = {}): Registration {
 
 // ── Mock QueryRunner factory ──────────────────────────────────────────────────
 
+/** Values the ConfigService mock returns; tests set RAZORPAY_KEY_ID as needed. */
+let configValues: Record<string, string | undefined> = {};
+
+/** The organising club as payment setup sees it. */
+const upiClub = {
+  id: 'club-1',
+  name: 'Robotics',
+  settings: { modules: { funds: true }, upi_id: 'robotics@okbank' },
+};
+const plainClub = { id: 'club-1', name: 'Robotics', settings: {} };
+
 function makeQueryRunner(
   event: Event | null,
   confirmedCount: number,
   existingReg: Registration | null,
   existingWaitlist: Waitlist | null,
   lastWaitlist: Waitlist | null,
+  club: object = plainClub,
 ) {
   const savedReg: Registration = makeRegistration({
     status: RegistrationStatus.PENDING,
@@ -148,6 +161,8 @@ function makeQueryRunner(
         if (entity === Registration) return registrationRepo;
         if (entity === Waitlist) return waitlistRepo;
         if (entity === ClubMembership) return membershipRepo;
+        if (entity === Club)
+          return { findOne: jest.fn().mockResolvedValue(club) };
       }),
       // Seat taken: UPDATE ... RETURNING gives [rows, affectedCount].
       query: jest.fn().mockResolvedValue([[{ id: 'event-1' }], 1]),
@@ -211,7 +226,10 @@ describe('RegistrationsService', () => {
         { provide: getDataSourceToken(), useValue: dataSource },
         {
           provide: ConfigService,
-          useValue: { getOrThrow: jest.fn().mockReturnValue(QR_SECRET) },
+          useValue: {
+            getOrThrow: jest.fn().mockReturnValue(QR_SECRET),
+            get: jest.fn((key: string) => configValues[key]),
+          },
         },
         { provide: UsersService, useValue: usersService },
         { provide: EmailService, useValue: emailService },
@@ -304,14 +322,94 @@ describe('RegistrationsService', () => {
       expect(redisService.set).toHaveBeenCalled();
     });
 
-    it('leaves paid-event registration as PENDING', async () => {
-      const qr = makeQueryRunner(
-        makeEvent({ price: 100 }),
-        0,
-        null,
-        null,
-        null,
-      );
+    describe('paid events', () => {
+      afterEach(() => (configValues = {}));
+
+      it('with a club UPI ID, holds the seat and waits for the payment', async () => {
+        const qr = makeQueryRunner(
+          makeEvent({ price: 100 }),
+          0,
+          null,
+          null,
+          null,
+          upiClub,
+        );
+        dataSource.createQueryRunner.mockReturnValue(qr);
+
+        const result = (await service.create(
+          { eventId: 'event-1' },
+          'user-1',
+        )) as Registration;
+
+        expect(result.status).toBe(RegistrationStatus.PENDING_PAYMENT);
+        expect(result.payment_method).toBe('UPI');
+        expect(result.payment_ref).toMatch(/^MSH-[A-Z2-9]{6}$/);
+        expect(Number(result.price_at_registration)).toBe(100);
+        expect(qr.manager.query).toHaveBeenCalled(); // seat held
+        expect(result.qr_code_hash).toBeFalsy();
+      });
+
+      it('without one, falls back to Razorpay when this server has keys', async () => {
+        configValues = { RAZORPAY_KEY_ID: 'rzp_test' };
+        const qr = makeQueryRunner(
+          makeEvent({ price: 100 }),
+          0,
+          null,
+          null,
+          null,
+        );
+        dataSource.createQueryRunner.mockReturnValue(qr);
+
+        const result = (await service.create(
+          { eventId: 'event-1' },
+          'user-1',
+        )) as Registration;
+
+        expect(result.status).toBe(RegistrationStatus.PENDING);
+        expect(result.payment_method).toBe('RAZORPAY');
+        expect(qr.manager.query).not.toHaveBeenCalled();
+      });
+
+      it('refuses when the club has no way to take payments', async () => {
+        const qr = makeQueryRunner(
+          makeEvent({ price: 100 }),
+          0,
+          null,
+          null,
+          null,
+        );
+        dataSource.createQueryRunner.mockReturnValue(qr);
+        await expect(
+          service.create({ eventId: 'event-1' }, 'user-1'),
+        ).rejects.toThrow('hasn’t set up a way to collect payments');
+      });
+
+      it('a UPI ID only counts when the funds module is on', async () => {
+        const qr = makeQueryRunner(
+          makeEvent({ price: 100 }),
+          0,
+          null,
+          null,
+          null,
+          {
+            ...upiClub,
+            settings: { ...upiClub.settings, modules: { funds: false } },
+          },
+        );
+        dataSource.createQueryRunner.mockReturnValue(qr);
+        await expect(
+          service.create({ eventId: 'event-1' }, 'user-1'),
+        ).rejects.toThrow(BadRequestException);
+      });
+    });
+
+    it('lets someone who cancelled register again, on the same row', async () => {
+      const cancelled = makeRegistration({
+        id: 'old-reg',
+        status: RegistrationStatus.CANCELLED,
+        payment_ref: 'MSH-OLD234',
+      } as Partial<Registration>);
+      const qr = makeQueryRunner(makeEvent(), 0, cancelled, null, null);
       dataSource.createQueryRunner.mockReturnValue(qr);
 
       const result = (await service.create(
@@ -319,8 +417,27 @@ describe('RegistrationsService', () => {
         'user-1',
       )) as Registration;
 
-      expect(result.status).toBe(RegistrationStatus.PENDING);
-      expect(result.qr_code_hash).toBeFalsy();
+      expect(result.id).toBe('old-reg');
+      expect(result.status).toBe(RegistrationStatus.CONFIRMED);
+      expect(result.payment_ref).toBeNull();
+      expect(qr.manager.query).toHaveBeenCalledWith(
+        expect.stringContaining('SET registered_at'),
+        ['old-reg', expect.any(Date)],
+      );
+    });
+
+    it('still refuses a second live registration', async () => {
+      const qr = makeQueryRunner(
+        makeEvent(),
+        0,
+        makeRegistration({ status: RegistrationStatus.CONFIRMED }),
+        null,
+        null,
+      );
+      dataSource.createQueryRunner.mockReturnValue(qr);
+      await expect(
+        service.create({ eventId: 'event-1' }, 'user-1'),
+      ).rejects.toThrow(ConflictException);
     });
 
     it('refuses events that are not published', async () => {
@@ -457,6 +574,7 @@ describe('RegistrationsService', () => {
       event?: Partial<Event>;
       registration?: Registration | null;
       organiser?: boolean;
+      club?: object;
     }) {
       const registrationRepo = {
         findOne: jest.fn().mockResolvedValue(opts.registration ?? awaiting()),
@@ -478,6 +596,11 @@ describe('RegistrationsService', () => {
                 ),
             };
           }
+          if (entity === Club) {
+            return {
+              findOne: jest.fn().mockResolvedValue(opts.club ?? plainClub),
+            };
+          }
           return registrationRepo;
         }),
         query: jest.fn().mockResolvedValue([[{ id: 'event-1' }], 1]),
@@ -496,11 +619,21 @@ describe('RegistrationsService', () => {
       expect(manager.query).toHaveBeenCalled();
     });
 
-    it('approving a paid registration leaves it waiting for payment', async () => {
+    it('approving a paid registration starts the club’s UPI payment', async () => {
+      const manager = withManager({ event: { price: 50 }, club: upiClub });
+      const result = await service.review('event-1', 'reg-1', true, 'lead-1');
+      expect(result.status).toBe(RegistrationStatus.PENDING_PAYMENT);
+      expect(result.payment_method).toBe('UPI');
+      expect(result.price_at_registration).toBe(50);
+      expect(manager.query).toHaveBeenCalled(); // seat held
+    });
+
+    it('approving a paid registration falls back to Razorpay', async () => {
+      configValues = { RAZORPAY_KEY_ID: 'rzp_test' };
       withManager({ event: { price: 50 } });
       const result = await service.review('event-1', 'reg-1', true, 'lead-1');
+      configValues = {};
       expect(result.status).toBe(RegistrationStatus.PENDING);
-      expect(result.price_at_registration).toBe(50);
     });
 
     it('rejecting frees nothing and marks it rejected', async () => {
@@ -632,7 +765,8 @@ describe('RegistrationsService', () => {
 
       // Build a mock queryRunner that handles Registration, Waitlist, AND Event repos
       const registrationRepo = {
-        findOne: jest.fn().mockResolvedValue(reg),
+        // The ticket being cancelled, then no earlier row for the promoted person.
+        findOne: jest.fn().mockResolvedValueOnce(reg).mockResolvedValue(null),
         save: jest
           .fn()
           .mockImplementation((r: any) =>

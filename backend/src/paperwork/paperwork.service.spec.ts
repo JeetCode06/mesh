@@ -1,12 +1,8 @@
 import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import {
-  dueBefore,
-  ownPrivateFile,
-  PaperworkService,
-  summarise,
-} from './paperwork.service';
+import { dueBefore, PaperworkService, summarise } from './paperwork.service';
+import { ownPrivateFile } from '../upload/upload.service';
 import { PaperworkKit } from './entities/paperwork-kit.entity';
 import {
   EventPaperwork,

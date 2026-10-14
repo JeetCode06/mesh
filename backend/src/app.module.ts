@@ -60,6 +60,7 @@ import { ConnectionsModule } from './connections/connections.module';
 import { VenuesModule } from './venues/venues.module';
 import { InboxModule } from './inbox/inbox.module';
 import { PaperworkModule } from './paperwork/paperwork.module';
+import { FundsModule } from './funds/funds.module';
 
 const appModules: any[] = [
   ConfigModule.forRoot({ isGlobal: true }),
@@ -157,6 +158,7 @@ const appModules: any[] = [
   VenuesModule,
   InboxModule,
   PaperworkModule,
+  FundsModule,
   FirebaseModule,
   UsersModule,
   AuthModule,

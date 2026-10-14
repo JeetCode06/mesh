@@ -55,7 +55,28 @@ export class Registration {
   checked_in_at!: Date;
 
   @Column({ default: 'FREE' })
-  payment_method!: string; // values: FREE, RAZORPAY
+  payment_method!: string; // FREE, RAZORPAY, or UPI (paid to the club directly)
+
+  /** Short code payers put in the UPI note so the treasurer can match it. */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  payment_ref!: string | null;
+
+  /** The UPI transaction reference (UTR) the payer reports. */
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  payment_utr!: string | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  utr_submitted_at!: Date | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  payment_confirmed_at!: Date | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  payment_confirmed_by!: string | null;
+
+  /** Why a treasurer could not find the payment, shown to the payer. */
+  @Column({ type: 'text', nullable: true })
+  payment_note!: string | null;
 
   @Column({ type: 'numeric', precision: 10, scale: 2, nullable: true })
   price_at_registration?: number; // Price locked at registration time

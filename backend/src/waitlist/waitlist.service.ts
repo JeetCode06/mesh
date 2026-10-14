@@ -46,7 +46,7 @@ export class WaitlistService {
     const existingReg = await this.registrationRepo.findOne({
       where: { event_id: eventId, user_id: userId },
     });
-    if (existingReg) {
+    if (existingReg && existingReg.status !== RegistrationStatus.CANCELLED) {
       throw new ConflictException('You are already registered for this event');
     }
 
