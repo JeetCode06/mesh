@@ -29,7 +29,6 @@ import {
 } from '../events/entities/event.entity';
 import {
   ClubMembership,
-  CORE_ROLES,
   MembershipRole,
 } from '../clubs/entities/club-membership.entity';
 import { validateAnswers } from '../common/forms/form';

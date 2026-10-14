@@ -18,10 +18,7 @@ import { plainToInstance } from 'class-transformer';
 import { Certificate } from './entities/certificate.entity';
 import { CertificateTemplate } from './entities/certificate-template.entity';
 import { Registration } from '../registrations/entities/registration.entity';
-import {
-  ClubMembership,
-  MembershipRole,
-} from '../clubs/entities/club-membership.entity';
+import { ClubMembership } from '../clubs/entities/club-membership.entity';
 import { Event } from '../events/entities/event.entity';
 import { User } from '../users/entities/user.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';

@@ -15,10 +15,7 @@ import { CreatePollDto } from './dto/create-poll.dto';
 import { CastVoteDto } from './dto/cast-vote.dto';
 import { Event } from '../events/entities/event.entity';
 import { Registration } from '../registrations/entities/registration.entity';
-import {
-  ClubMembership,
-  CORE_ROLES,
-} from '../clubs/entities/club-membership.entity';
+import { ClubMembership } from '../clubs/entities/club-membership.entity';
 import { assertModuleEnabled, ClubModule } from '../clubs/club-settings';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
 import { PollsGateway, PollResults } from './polls.gateway';

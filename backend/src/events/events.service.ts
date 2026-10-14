@@ -26,7 +26,6 @@ import {
 } from '../clubs/entities/club-membership.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
-import { UserRole } from '../users/entities/user.entity';
 import { ClubsService } from '../clubs/clubs.service';
 import { PaymentsService } from '../payments/payments.service';
 import { FirebaseService } from '../firebase/firebase.service';
