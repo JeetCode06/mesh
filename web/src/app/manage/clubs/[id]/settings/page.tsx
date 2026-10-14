@@ -209,7 +209,7 @@ export default function ClubSettingsPage() {
             placeholder="clubtreasurer@okaxis"
           />
           <p className="text-xs text-text-secondary">
-            Students pay this address directly and enter their transaction reference; your treasurer confirms payments.
+            Used when Funds is on. Students pay this address directly and enter their transaction reference; a lead or the treasurer confirms payments under Club funds.
           </p>
         </div>
 

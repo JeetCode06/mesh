@@ -8,9 +8,10 @@ import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/button";
 import { FormFields, firstMissing } from "@/components/form-fields";
+import { UpiPayPanel } from "@/components/upi-pay-panel";
 import type { Event, FormAnswers } from "@/lib/api/types";
 
-type Step = "form" | "pay" | "done";
+type Step = "form" | "pay" | "upi" | "done";
 
 /**
  * Registering for an event: answer its questions (if any), then confirm.
@@ -60,7 +61,12 @@ export function RegisterModal({ event, onClose }: { event: Event; onClose: () =>
         router.push(`/tickets/${result.id}`);
         return;
       }
-      // Paid events
+      // Paid straight to the club over UPI, checked by its treasurer.
+      if (result.status === "PENDING_PAYMENT" && result.payment_method === "UPI") {
+        setStep("upi");
+        return;
+      }
+      // Paid through Razorpay, where the server has it set up.
       const upi = await initiateUpiPayment(result.id);
       setPaymentLink(upi.payment_link);
       setStep("pay");
@@ -87,7 +93,7 @@ export function RegisterModal({ event, onClose }: { event: Event; onClose: () =>
                 ? "The organisers review each registration before confirming."
                 : isFree
                   ? "Your ticket's QR code will be in Tickets and in your email."
-                  : "You'll pay after confirming."}
+                  : "You'll pay the club after confirming."}
             </p>
             {questions.length > 0 && (
               <div className="mt-5">
@@ -111,6 +117,21 @@ export function RegisterModal({ event, onClose }: { event: Event; onClose: () =>
               <Button variant="outline" onClick={onClose} className="flex-1">Close</Button>
               <Button onClick={() => router.push(outcome.ticketId ? `/tickets/${outcome.ticketId}` : "/tickets")} className="flex-1">
                 View tickets
+              </Button>
+            </div>
+          </>
+        )}
+
+        {step === "upi" && registrationId && (
+          <>
+            <h2 className="text-[17px] font-bold text-text-primary">Pay to confirm your seat</h2>
+            <p className="mt-1.5 mb-4 text-sm text-text-secondary">
+              The money goes straight to the club. You can also finish this later from Tickets.
+            </p>
+            <UpiPayPanel registrationId={registrationId} onChange={(p) => !p && onClose()} />
+            <div className="mt-4">
+              <Button variant="outline" onClick={() => router.push(`/tickets/${registrationId}`)}>
+                Go to my ticket
               </Button>
             </div>
           </>

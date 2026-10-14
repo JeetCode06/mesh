@@ -13,6 +13,7 @@ import {
   verifyMember,
 } from "@/lib/api/clubs";
 import { extractErrorMessage } from "@/lib/api/client";
+import { setHandlesMoney } from "@/lib/api/funds";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/button";
 import { Avatar } from "@/components/avatar";
@@ -70,6 +71,19 @@ export default function ClubMembersPage() {
       await assignRole(clubId, member.user_id, role);
       setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, role } : m)));
       toast("Role updated.", "success");
+    } catch (err) {
+      toast(extractErrorMessage(err), "error");
+    } finally {
+      setActing(null);
+    }
+  }
+
+  async function changeMoney(member: ClubMember, allowed: boolean) {
+    setActing(member.id);
+    try {
+      await setHandlesMoney(clubId, member.user_id, allowed);
+      setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, can_manage_funds: allowed } : m)));
+      toast(allowed ? `${member.user?.name ?? "They"} can now handle the club's money.` : "Done.", "success");
     } catch (err) {
       toast(extractErrorMessage(err), "error");
     } finally {
@@ -157,11 +171,23 @@ export default function ClubMembersPage() {
                 >
                   {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
+                {m.role === "core" && (
+                  <label className="flex items-center gap-1.5 text-xs text-text-secondary" title="Can confirm payments, keep the ledger and pay expense claims">
+                    <input
+                      type="checkbox"
+                      checked={!!m.can_manage_funds}
+                      disabled={acting === m.id}
+                      onChange={(e) => void changeMoney(m, e.target.checked)}
+                    />
+                    Handles money
+                  </label>
+                )}
               </div>
             ))}
           </div>
           <p className="mt-2 text-xs text-text-secondary">
             You can make others leads and step down yourself, but not demote another lead. A club always keeps one lead.
+            Leads always handle the club&apos;s money; tick &ldquo;Handles money&rdquo; for a core member such as the treasurer.
           </p>
         </section>
 

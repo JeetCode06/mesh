@@ -79,8 +79,15 @@ export async function getMyMemberships(): Promise<Array<{ club: import("./types"
   return res.data.data;
 }
 
-export async function getMyMembership(clubId: string): Promise<{ role: string } | null> {
-  const res = await apiClient.get<ApiEnvelope<{ role: string } | null>>(
+export interface MyMembership {
+  role: string;
+  position?: string | null;
+  /** Leads always; core members the leads trusted with the club's money. */
+  can_manage_funds?: boolean;
+}
+
+export async function getMyMembership(clubId: string): Promise<MyMembership | null> {
+  const res = await apiClient.get<ApiEnvelope<MyMembership | null>>(
     `/clubs/${clubId}/my-membership`,
   ).catch(() => null);
   return res?.data.data ?? null;

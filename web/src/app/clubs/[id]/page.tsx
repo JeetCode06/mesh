@@ -24,6 +24,7 @@ import { EventCard } from "@/components/event-card";
 import { Avatar, VerifiedBadge } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { RecruitmentCard } from "@/components/recruitment-card";
+import { ClaimsPanel } from "@/components/funds/claims-panel";
 import type { Announcement, ClubDetail, ClubMember, Event } from "@/lib/api/types";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -45,7 +46,7 @@ export default function ClubDetailPage() {
   const [events, setEvents] = useState<Event[]>([]);
   const [following, setFollowing] = useState<boolean>(false);
   const [followerCount, setFollowerCount] = useState<number>(0);
-  const [membership, setMembership] = useState<{ role: string } | null>(null);
+  const [membership, setMembership] = useState<{ role: string; can_manage_funds?: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
   const [followLoading, setFollowLoading] = useState(false);
   const [joinLoading, setJoinLoading] = useState(false);
@@ -146,6 +147,7 @@ export default function ClubDetailPage() {
   const canPost = isLead || membership?.role === "core";
   const settings = club.settings ?? {};
   const recruitmentOn = settings.modules?.recruitment ?? true;
+  const fundsOn = settings.modules?.funds ?? false;
 
   return (
     <main className="flex-1">
@@ -214,6 +216,11 @@ export default function ClubDetailPage() {
                 {club.is_verified ? "Remove verification" : "Verify club"}
               </button>
             )}
+            {fundsOn && membership?.can_manage_funds && (
+              <Link href={`/manage/clubs/${club.id}/funds`} className="h-9 px-4 rounded-full text-sm font-semibold bg-white/10 text-white hover:bg-white/20 transition inline-flex items-center">
+                Funds
+              </Link>
+            )}
             {canPost && (settings.modules?.paperwork ?? true) && (
               <Link href={`/manage/clubs/${club.id}/paperwork`} className="h-9 px-4 rounded-full text-sm font-semibold bg-white/10 text-white hover:bg-white/20 transition inline-flex items-center">
                 Paperwork kits
@@ -277,6 +284,13 @@ export default function ClubDetailPage() {
             </div>
           )}
         </section>
+
+        {fundsOn && membership && !membership.can_manage_funds && (
+          <section>
+            <h2 className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-3">Expenses</h2>
+            <ClaimsPanel clubId={club.id} events={events.map((e) => ({ id: e.id, title: e.title }))} compact />
+          </section>
+        )}
 
         {membership && <ClubRoster clubId={club.id} />}
       </div>

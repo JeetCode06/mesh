@@ -9,6 +9,7 @@ import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/button";
 import type { Registration } from "@/lib/api/types";
+import { UpiPayPanel } from "@/components/upi-pay-panel";
 
 function formatDateTime(iso: string) {
   return new Date(iso).toLocaleDateString("en-IN", {
@@ -118,8 +119,13 @@ export default function TicketDetailPage() {
       </div>
 
       <div className="mx-auto max-w-2xl px-5 py-6 space-y-4">
+        {/* Paid to the club over UPI: pay, then send the transaction reference */}
+        {ticket.payment_method === "UPI" && ticket.status === "PENDING_PAYMENT" && (
+          <UpiPayPanel registrationId={ticket.id} onChange={(p) => !p && router.push("/tickets")} />
+        )}
+
         {/* Status banner for pending payment */}
-        {(ticket.status === "PENDING_PAYMENT" || ticket.status === "PENDING") && (
+        {ticket.payment_method !== "UPI" && (ticket.status === "PENDING_PAYMENT" || ticket.status === "PENDING") && (
           <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3.5">
             <p className="text-sm font-semibold text-amber-800">Payment pending</p>
             <p className="mt-0.5 text-xs text-amber-700">

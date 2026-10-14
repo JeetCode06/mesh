@@ -154,6 +154,7 @@ export type RegistrationStatus =
 export interface Registration {
   id: string;
   status: RegistrationStatus;
+  payment_method?: "FREE" | "RAZORPAY" | "UPI";
   registered_at: string;
   event: {
     id: string;
@@ -219,6 +220,7 @@ export interface ClubMember {
   user_id: string;
   role: ClubRole;
   position: string | null;
+  can_manage_funds?: boolean;
   joined_at: string;
   user: {
     id: string;
@@ -508,4 +510,82 @@ export interface EventPaperwork {
   can_manage: boolean;
   summary: PaperworkSummary;
   items: PaperworkItem[];
+}
+
+export interface UpiPayment {
+  method: "UPI" | "RAZORPAY" | "FREE";
+  status: RegistrationStatus;
+  amount?: number;
+  payee?: string;
+  upi_id?: string | null;
+  ref?: string | null;
+  upi_link?: string | null;
+  qr?: string | null;
+  utr?: string | null;
+  utr_submitted_at?: string | null;
+  note?: string | null;
+  hold_until?: string | null;
+}
+
+export interface FundsSummary {
+  funds_enabled: boolean;
+  upi_id: string | null;
+  income_paise: number;
+  expense_paise: number;
+  balance_paise: number;
+  payments_to_check: number;
+  payments_waiting: number;
+  reimbursements_open: number;
+}
+
+export interface PaymentToCheck {
+  id: string;
+  event: { id: string; title: string; start_time: string };
+  user: { id: string; name: string; email: string; roll_number: string | null } | null;
+  amount_paise: number;
+  ref: string | null;
+  utr: string | null;
+  utr_submitted_at: string | null;
+  note: string | null;
+  registered_at: string;
+}
+
+export type MoneyKind = "income" | "expense";
+
+export interface LedgerRow {
+  id: string;
+  kind: MoneyKind;
+  category: string;
+  amount_paise: number;
+  description: string;
+  occurred_on: string;
+  receipt_url: string | null;
+  source: "manual" | "registration" | "reimbursement";
+  event: { id: string; title: string } | null;
+  created_by: { id: string; name: string } | null;
+  created_at: string;
+}
+
+export type ClaimStatus = "pending" | "approved" | "rejected" | "paid";
+
+export interface ExpenseClaim {
+  id: string;
+  amount_paise: number;
+  category: string;
+  description: string;
+  receipt_url: string | null;
+  status: ClaimStatus;
+  decision_note: string | null;
+  decided_at: string | null;
+  paid_at: string | null;
+  created_at: string;
+  event: { id: string; title: string } | null;
+  requester: { id: string; name: string } | null;
+}
+
+export interface BudgetView {
+  can_edit: boolean;
+  lines: Array<{ id: string; kind: MoneyKind; category: string; note: string | null; planned_paise: number; actual_paise: number }>;
+  unplanned: Array<{ kind: MoneyKind; category: string; actual_paise: number }>;
+  totals: { planned_income: number; planned_expense: number; actual_income: number; actual_expense: number };
 }

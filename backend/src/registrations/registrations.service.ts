@@ -494,11 +494,28 @@ export class RegistrationsService {
       { id: registration.id },
       { payment_utr: utr, utr_submitted_at: new Date(), payment_note: null },
     );
-    void this.notifyTreasurers(registration.event, registration.user_id);
+    void this.notifyTreasurers(
+      registration.event,
+      registration.user_id,
+      (who) => ({
+        kind: 'payment_to_check',
+        title: `Payment to check: ${registration.event.title}`,
+        body: `${who} says they have paid. Match the UTR with your bank statement.`,
+      }),
+    );
     return this.getPayment(id, userId);
   }
 
-  private async notifyTreasurers(event: Event, payerId: string) {
+  /** Tells the club's leads and treasurers something about someone's money. */
+  private async notifyTreasurers(
+    event: Event,
+    payerId: string,
+    message: (payerName: string) => {
+      kind: string;
+      title: string;
+      body: string;
+    },
+  ) {
     try {
       const rows = await this.dataSource.getRepository(ClubMembership).find({
         where: [
@@ -511,9 +528,7 @@ export class RegistrationsService {
       await this.inbox.notify(
         [...new Set(rows.map((r) => r.user_id))],
         {
-          kind: 'payment_to_check',
-          title: `Payment to check: ${event.title}`,
-          body: `${payer?.name ?? 'Someone'} says they have paid. Match the UTR with your bank statement.`,
+          ...message(payer?.name ?? 'Someone'),
           link: `/manage/clubs/${event.club_id}/funds`,
         },
         { push: false },
@@ -846,6 +861,14 @@ export class RegistrationsService {
       }
       const wasConfirmed =
         registration.status === RegistrationStatus.CONFIRMED || heldForUpi;
+      // Money paid straight to the club has to be refunded by the club.
+      const refundDue =
+        registration.status === RegistrationStatus.CONFIRMED &&
+        registration.payment_method === 'UPI' &&
+        !!registration.payment_confirmed_at;
+      const paidPaise = Math.round(
+        Number(registration.price_at_registration ?? 0) * 100,
+      );
 
       // ── Cancel pending reminder jobs BEFORE modifying the registration ────
       await this.remindersService.cancelForRegistration(id);
@@ -944,6 +967,14 @@ export class RegistrationsService {
       }
 
       await queryRunner.commitTransaction();
+
+      if (refundDue) {
+        void this.notifyTreasurers(registration.event, userId, (who) => ({
+          kind: 'refund_due',
+          title: `Refund due: ${registration.event.title}`,
+          body: `${who} cancelled a ticket they paid ₹${(paidPaise / 100).toFixed(2)} for over UPI (${registration.payment_ref}). Send it back and record the refund in the ledger.`,
+        }));
+      }
 
       // S.2 FIX — invalidate QR cache after commit
       if (cancelledQrHash) {
