@@ -161,16 +161,6 @@ export class EventsController {
     return this.eventsService.findForViewer({ id }, req.user?.id);
   }
 
-  @Get(':id/attendees')
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
-  getAttendees(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Request() req: ExpressRequest,
-  ) {
-    return this.eventsService.getAttendees(id, req.user!.id);
-  }
-
   @Get(':id/is-saved')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)

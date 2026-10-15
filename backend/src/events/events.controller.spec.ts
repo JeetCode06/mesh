@@ -20,7 +20,6 @@ describe('EventsController', () => {
             findBySlug: jest.fn(),
             update: jest.fn(),
             remove: jest.fn(),
-            getAttendees: jest.fn(),
             saveEvent: jest.fn(),
             unsaveEvent: jest.fn(),
             getSavedEvents: jest.fn(),

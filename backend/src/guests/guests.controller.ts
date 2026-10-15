@@ -67,9 +67,7 @@ export class GuestsController {
 
   /**
    * JWT-protected.
-   * Club Lead membership check is enforced in GuestsService.findByEvent()
-   * — same pattern as EventsService.getAttendees(). UserRole has no CLUB_LEAD
-   * value; lead status is a MembershipRole on club_memberships, not on users.
+   * The organiser check is enforced in GuestsService.findByEvent().
    * add pagination to prevent loading all guests at once
    */
   @Get('events/:id/guests')

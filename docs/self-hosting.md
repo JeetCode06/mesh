@@ -70,12 +70,36 @@ next restart of the `backend` service.
 
 ## Backups
 
-Back up the `postgres_data` and `storage_data` volumes. For the database:
+Two things hold data: the database and the file storage (uploaded images,
+signed paperwork, certificates). Back up both, keep copies off the server, and
+try a restore once before you rely on them.
+
+Database, as a compressed dump (safe to run while Mesh is up):
 
 ```bash
-docker compose -f deploy/docker-compose.yml exec postgres \
-  pg_dump -U mesh mesh > mesh-$(date +%F).sql
+docker compose -f deploy/docker-compose.yml exec -T postgres \
+  pg_dump -U mesh -Fc mesh > mesh-$(date +%F).dump
 ```
+
+File storage, by archiving its volume (`docker volume ls` lists the names):
+
+```bash
+docker run --rm -v mesh_storage_data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/storage-$(date +%F).tar.gz -C /data .
+```
+
+A nightly cron job running both, then copying the files elsewhere (another
+machine, or any S3 bucket with `rclone`), is enough for a college instance.
+
+To restore the database into a fresh deployment, start only Postgres, then:
+
+```bash
+docker compose -f deploy/docker-compose.yml exec -T postgres \
+  pg_restore -U mesh -d mesh --clean --if-exists < mesh-2026-01-31.dump
+```
+
+Restore storage by extracting the archive into the empty volume the same way
+it was created, then start the rest of the stack.
 
 ## Licence obligations
 
