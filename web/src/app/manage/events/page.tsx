@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
 import { getManagedEvents, deleteEvent } from "@/lib/api/events";
-import { getMyMemberships } from "@/lib/api/clubs";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
-import type { Event, Club } from "@/lib/api/types";
+import type { Event } from "@/lib/api/types";
+import { getMyMemberships } from "@/lib/api/clubs";
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-IN", {
@@ -30,9 +30,10 @@ export default function ManageEventsPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [events, setEvents] = useState<Event[]>([]);
-  const [clubs, setClubs] = useState<Club[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  // Deleting is for the host club's leads; the core team and co-hosts can't.
+  const [leadOf, setLeadOf] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (state.status === "unauthenticated") router.replace("/login");
@@ -40,14 +41,12 @@ export default function ManageEventsPage() {
 
   useEffect(() => {
     if (state.status !== "authenticated") return;
-    Promise.all([
-      getManagedEvents(),
-      getMyMemberships(),
-    ]).then(([evRes, memberships]) => {
-      const leadMemberships = memberships.filter((m) => m.role === "lead" || m.role === "core");
-      setClubs(leadMemberships.map((m) => m.club));
-      setEvents(evRes);
-    }).catch(() => {})
+    getMyMemberships()
+      .then((ms) => setLeadOf(new Set(ms.filter((m) => m.role === "lead").map((m) => m.club.id))))
+      .catch(() => {});
+    getManagedEvents()
+      .then(setEvents)
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, [state]);
 
@@ -114,7 +113,7 @@ export default function ManageEventsPage() {
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-text-secondary">
-                      {event.club.name} -{formatDate(event.start_time)} -{event.registered_count} registered
+                      {event.club.name} · {formatDate(event.start_time)} · {event.registered_count} registered
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -130,13 +129,16 @@ export default function ManageEventsPage() {
                     >
                       Certificates
                     </Link>
-                    <button
-                      onClick={() => handleDelete(event.id, event.title)}
-                      disabled={deletingId === event.id}
-                      className="text-xs font-semibold text-red-500 hover:text-red-700 transition disabled:opacity-40"
-                    >
-                      Delete
-                    </button>
+                    {leadOf.has(event.club_id) && (
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(event.id, event.title)}
+                        disabled={deletingId === event.id}
+                        className="text-xs font-semibold text-red-500 hover:text-red-700 transition disabled:opacity-40"
+                      >
+                        Delete
+                      </button>
+                    )}
                   </div>
                 </div>
               );

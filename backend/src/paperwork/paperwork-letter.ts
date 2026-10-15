@@ -111,10 +111,12 @@ export function buildLetterContext(src: LetterSource): LetterContext {
 
 /** Fills in a letter template; blank runs of lines left by empty fields are tidied. */
 export function renderLetterText(template: string, ctx: LetterContext): string {
-  return compileLetter(template)(ctx)
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  const lines = compileLetter(template)(ctx)
+    .split('\n')
+    .map((line) => line.trimEnd());
+  // Keep at most one blank line in a row.
+  const tidy = lines.filter((line, i) => line !== '' || lines[i - 1] !== '');
+  return tidy.join('\n').trim();
 }
 
 /**

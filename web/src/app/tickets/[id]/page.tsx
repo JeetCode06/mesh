@@ -138,7 +138,7 @@ export default function TicketDetailPage() {
         <div className="rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] overflow-hidden divide-y divide-divider">
           <MetaRow label="Date" value={formatDateTime(ticket.event.start_time)} />
           {ticket.event.venue && <MetaRow label="Venue" value={ticket.event.venue} />}
-          <MetaRow label="Entry" value={isFree ? "Free" : `Rs.${Number(ticket.event.price).toFixed(0)}`} />
+          <MetaRow label="Entry" value={isFree ? "Free" : `₹${Number(ticket.event.price).toFixed(0)}`} />
         </div>
 
         {/* QR code */}

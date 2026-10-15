@@ -1024,10 +1024,6 @@ export class RegistrationsService {
     });
   }
 
-  findAll(): Promise<Registration[]> {
-    return this.registrationRepo.find({ relations: ['event', 'user'] });
-  }
-
   /** The caller's tickets, newest first, skipping events that were deleted. */
   async findMyTickets(
     userId: string,

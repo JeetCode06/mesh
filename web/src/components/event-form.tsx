@@ -97,7 +97,8 @@ export function EventForm({ event, preset }: Props) {
       .then(([cats, memberships, rooms]) => {
         setCategories(cats);
         setVenues(rooms);
-        const leadClubs = memberships.filter((m) => m.role === "lead").map((m) => m.club);
+        // Leads and the core team can create events for their clubs.
+        const leadClubs = memberships.filter((m) => m.role === "lead" || m.role === "core").map((m) => m.club);
         setClubs(leadClubs);
         setForm((f) => (f.clubId || leadClubs.length === 0 ? f : { ...f, clubId: leadClubs[0].id }));
         if (rooms.length === 0) setForm((f) => (f.where === "room" ? { ...f, where: "other" } : f));
@@ -386,7 +387,7 @@ export function EventForm({ event, preset }: Props) {
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <TextField label="Seats (0 = no limit)" type="number" min="0" value={form.capacity} onChange={(e) => set("capacity", e.target.value)} />
-            <TextField label="Fee in Rs. (0 = free)" type="number" min="0" step="1" value={form.price} onChange={(e) => set("price", e.target.value)} />
+            <TextField label="Fee in ₹ (0 = free)" type="number" min="0" step="1" value={form.price} onChange={(e) => set("price", e.target.value)} />
           </div>
           {chosenRoom?.capacity && Number(form.capacity) > chosenRoom.capacity && (
             <p className="text-xs text-amber-700">{chosenRoom.name} holds {chosenRoom.capacity}.</p>
@@ -433,7 +434,7 @@ export function EventForm({ event, preset }: Props) {
             {form.where === "online" ? "Online" : form.where === "room" ? (chosenRoom ? `${chosenRoom.name}, ${chosenRoom.building}` : "No room picked") : form.venue || "Place not set"}
           </p>
           <p className="text-text-secondary">
-            {Number(form.capacity) > 0 ? `${form.capacity} seats` : "No seat limit"} · {Number(form.price) > 0 ? `Rs. ${form.price}` : "Free"}
+            {Number(form.capacity) > 0 ? `${form.capacity} seats` : "No seat limit"} · {Number(form.price) > 0 ? `₹${form.price}` : "Free"}
             {form.requiresApproval ? " · needs approval" : ""}
             {form.visibility === "members" ? " · members only" : form.visibility === "link" ? " · unlisted" : ""}
           </p>

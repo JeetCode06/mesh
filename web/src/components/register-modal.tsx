@@ -86,7 +86,7 @@ export function RegisterModal({ event, onClose }: { event: Event; onClose: () =>
         {step === "form" && (
           <>
             <h2 className="text-[18px] font-bold text-text-primary">
-              {event.requires_approval ? "Apply to attend" : isFree ? "Register" : `Register · Rs.${Number(event.price).toFixed(0)}`}
+              {event.requires_approval ? "Apply to attend" : isFree ? "Register" : `Register · ₹${Number(event.price).toFixed(0)}`}
             </h2>
             <p className="mt-1.5 text-sm text-text-secondary">
               {event.requires_approval
@@ -141,7 +141,7 @@ export function RegisterModal({ event, onClose }: { event: Event; onClose: () =>
           <>
             <h2 className="text-[17px] font-bold text-text-primary">Complete your payment</h2>
             <p className="mt-1.5 text-sm text-text-secondary">
-              Pay <span className="font-semibold text-text-primary">Rs.{Number(event.price).toFixed(0)}</span> to confirm your seat.
+              Pay <span className="font-semibold text-text-primary">₹{Number(event.price).toFixed(0)}</span> to confirm your seat.
             </p>
             <div className="mt-6 flex gap-3">
               {paymentLink && (

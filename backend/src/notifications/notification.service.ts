@@ -442,6 +442,6 @@ export class NotificationService {
   }
 
   private generateNotificationId(): string {
-    return `notif_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    return `notif_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
   }
 }

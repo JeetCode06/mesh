@@ -7,15 +7,11 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
-import { Repository, DataSource, In } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { Waitlist } from '../registrations/entities/waitlist.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { Event } from '../events/entities/event.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
-import {
-  ClubMembership,
-  CORE_ROLES,
-} from '../clubs/entities/club-membership.entity';
 
 @Injectable()
 export class WaitlistService {

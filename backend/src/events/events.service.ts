@@ -1,3 +1,4 @@
+import { withoutTrailingSlash } from '../common/utils/url';
 import { IntegrationsService } from '../integrations/integrations.service';
 import { isEventOrganiser } from './event-organisers';
 import { EventCohost } from './entities/event-cohost.entity';
@@ -65,7 +66,7 @@ export class EventsService {
   ) {}
   /** Tells the host club's webhooks an event went live. */
   private emitPublished(e: Event) {
-    const web = (process.env.FRONTEND_URL ?? '').replace(/\/+$/, '');
+    const web = withoutTrailingSlash(process.env.FRONTEND_URL ?? '');
     void this.integrations.emit(e.club_id, 'event.published', {
       event: {
         id: e.id,
@@ -168,12 +169,14 @@ export class EventsService {
         where: {
           user: { id: userId },
           club: { id: dto.clubId },
-          role: MembershipRole.LEAD,
+          role: In(CORE_ROLES),
         },
         relations: ['club', 'club.college'],
       });
       if (!membership) {
-        throw new ForbiddenException('You are not a lead of this club');
+        throw new ForbiddenException(
+          'Only the club’s leads and core team can create its events.',
+        );
       }
       clubCollege = {
         id: membership.club.id,
@@ -760,28 +763,17 @@ export class EventsService {
       }
     }
 
-    // prevent reducing capacity below current registrations
-    if (dto.capacity !== undefined && dto.capacity !== null) {
-      const confirmedCount = await this.registrationRepo.count({
-        where: {
-          event_id: id,
-          status: RegistrationStatus.CONFIRMED,
-        },
-      });
-      if (dto.capacity > 0 && dto.capacity < confirmedCount) {
+    // Capacity can't drop below the seats already taken: tickets (used or
+    // not) and UPI payments in progress all hold one (registered_count).
+    if (dto.capacity !== undefined) {
+      if (dto.capacity < 0) {
+        throw new BadRequestException('capacity must be a non-negative number');
+      }
+      if (dto.capacity > 0 && dto.capacity < event.registered_count) {
         throw new BadRequestException(
-          `Cannot reduce capacity below ${confirmedCount} confirmed registrations`,
+          `${event.registered_count} seats are already taken, so capacity can't go below that.`,
         );
       }
-    }
-
-    // validate event properties for data integrity
-    if (
-      dto.capacity !== undefined &&
-      dto.capacity !== null &&
-      dto.capacity < 0
-    ) {
-      throw new BadRequestException('capacity must be a non-negative number');
     }
     if (dto.price !== undefined && dto.price < 0) {
       throw new BadRequestException('price must be a non-negative number');

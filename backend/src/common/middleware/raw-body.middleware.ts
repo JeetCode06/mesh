@@ -10,11 +10,13 @@ export class RawBodyMiddleware implements NestMiddleware {
   constructor(private readonly configService: ConfigService) {}
 
   getMaxBodySize(): number {
-    const configured = this.configService.get<number>('RAW_BODY_MAX_SIZE');
-    if (configured === undefined || configured === null) {
-      return 1024 * 1024; // Default 1MB
-    }
-    return configured;
+    // Environment values are strings; anything unusable falls back to 1 MB.
+    const configured = Number(
+      this.configService.get<string>('RAW_BODY_MAX_SIZE'),
+    );
+    return Number.isFinite(configured) && configured > 0
+      ? configured
+      : 1024 * 1024;
   }
 
   use(req: Request, res: Response, next: NextFunction) {

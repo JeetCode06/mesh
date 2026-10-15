@@ -25,7 +25,11 @@ import { useToast } from "@/components/toast";
 
 const card = "rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)]";
 const field = "h-9 rounded-lg border border-divider bg-surface-card px-3 text-sm outline-none focus:border-primary";
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000/api/v1").replace(/\/+$/, "");
+const API_BASE = (() => {
+  let base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000/api/v1";
+  while (base.endsWith("/")) base = base.slice(0, -1);
+  return base;
+})();
 const when = (d: string | null) =>
   d ? new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "never";
 

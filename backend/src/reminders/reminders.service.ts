@@ -120,7 +120,7 @@ export class RemindersService {
 
         // Persist the reminder row first so the processor can mark sent_at.
         // upsert: if the row already exists (idempotent call), update bullmqJobId.
-        const reminder = await this.reminderRepo.upsert(
+        await this.reminderRepo.upsert(
           {
             eventId,
             registrationId,

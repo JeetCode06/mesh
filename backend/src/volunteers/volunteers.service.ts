@@ -15,7 +15,6 @@ import { AssignVolunteerDto } from './dto/assign-volunteer.dto';
 import { Event } from '../events/entities/event.entity';
 import {
   ClubMembership,
-  CORE_ROLES,
   SCANNER_ROLES,
 } from '../clubs/entities/club-membership.entity';
 import { assertModuleEnabled, ClubModule } from '../clubs/club-settings';

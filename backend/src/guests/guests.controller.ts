@@ -76,7 +76,7 @@ export class GuestsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'List all guest registrations for an event (Club Lead / Admin)',
+    summary: 'List all guest registrations for an event (organisers)',
   })
   findByEvent(
     @Param('id', ParseUUIDPipe) eventId: string,

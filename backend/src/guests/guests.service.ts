@@ -20,7 +20,6 @@ import {
 } from '../clubs/entities/club-membership.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
-import { UserRole } from '../users/entities/user.entity';
 
 @Injectable()
 export class GuestsService {

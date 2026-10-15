@@ -1,3 +1,4 @@
+import { withoutTrailingSlash } from '../common/utils/url';
 import {
   Injectable,
   BadRequestException,
@@ -39,9 +40,8 @@ const DEFAULT_SIGNED_URL_TTL_SECONDS = 24 * 60 * 60; // 24 hours
 
 /** Base of links to public files served by FilesController. */
 export function publicFilesBase(): string {
-  const api = (process.env.API_PUBLIC_URL || 'http://localhost:3000').replace(
-    /\/+$/,
-    '',
+  const api = withoutTrailingSlash(
+    process.env.API_PUBLIC_URL || 'http://localhost:3000',
   );
   return `${api}/api/v1/files/`;
 }
@@ -79,12 +79,13 @@ export class UploadService implements OnModuleInit {
     this.region = configService.get<string>('AWS_REGION') || 'us-east-1';
     this.bucket = configService.getOrThrow<string>('AWS_BUCKET_NAME');
 
-    const endpoint = configService
-      .get<string>('S3_ENDPOINT')
-      ?.replace(/\/+$/, '');
+    const rawEndpoint = configService.get<string>('S3_ENDPOINT');
+    const endpoint = rawEndpoint
+      ? withoutTrailingSlash(rawEndpoint)
+      : undefined;
+    const rawPublic = configService.get<string>('S3_PUBLIC_ENDPOINT');
     const publicEndpoint =
-      configService.get<string>('S3_PUBLIC_ENDPOINT')?.replace(/\/+$/, '') ||
-      endpoint;
+      (rawPublic ? withoutTrailingSlash(rawPublic) : '') || endpoint;
     const forcePathStyle =
       configService.get<string>(
         'S3_FORCE_PATH_STYLE',
@@ -477,7 +478,7 @@ export class UploadService implements OnModuleInit {
       return urlOrKey.slice(this.objectUrlBase.length);
     }
     if (/^https?:\/\//.test(urlOrKey)) {
-      const match = urlOrKey.match(/\.amazonaws\.com\/(.+)$/);
+      const match = /\.amazonaws\.com\/(.+)$/.exec(urlOrKey);
       if (match?.[1]) return match[1];
     }
     return urlOrKey;

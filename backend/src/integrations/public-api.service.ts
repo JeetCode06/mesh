@@ -1,3 +1,4 @@
+import { withoutTrailingSlash } from '../common/utils/url';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, Repository } from 'typeorm';
@@ -11,7 +12,7 @@ import { ClubMembership } from '../clubs/entities/club-membership.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
 
-const web = () => (process.env.FRONTEND_URL ?? '').replace(/\/+$/, '');
+const web = () => withoutTrailingSlash(process.env.FRONTEND_URL ?? '');
 
 /** An event as anyone may see it: no meeting link, no registrants. */
 function publicEvent(e: Event) {

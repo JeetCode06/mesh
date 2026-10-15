@@ -42,9 +42,9 @@ export class CryptoUtil {
     const key = this.getEncryptionKey();
     const buffer = Buffer.from(encryptedData, 'base64');
 
-    const iv = buffer.slice(0, 16);
-    const authTag = buffer.slice(16, 32);
-    const ciphertext = buffer.slice(32).toString('hex');
+    const iv = buffer.subarray(0, 16);
+    const authTag = buffer.subarray(16, 32);
+    const ciphertext = buffer.subarray(32).toString('hex');
 
     const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
     decipher.setAuthTag(authTag);

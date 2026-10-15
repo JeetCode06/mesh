@@ -248,7 +248,7 @@ export class PhotosService {
 
     if (!membership || !UPLOAD_ROLES.includes(membership.role)) {
       throw new ForbiddenException(
-        'Only club volunteers, leads, or admins can upload photos.',
+        'Only the club’s volunteers, core team and leads can upload photos.',
       );
     }
   }

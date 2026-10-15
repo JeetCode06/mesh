@@ -26,7 +26,6 @@ import {
 } from '../clubs/entities/club-membership.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
-import { UserRole } from '../users/entities/user.entity';
 import { RemindersService } from '../reminders/reminders.service';
 import { RedisService } from '../redis/redis.service';
 import { CreateSeriesDto } from './dto/create-series.dto';
@@ -546,9 +545,7 @@ export class SeriesService {
       where: { club_id: clubId, user_id: userId, role: MembershipRole.LEAD },
     });
     if (!membership) {
-      throw new ForbiddenException(
-        'Only club leads or admins can perform this action',
-      );
+      throw new ForbiddenException('Only club leads can do this.');
     }
   }
 }

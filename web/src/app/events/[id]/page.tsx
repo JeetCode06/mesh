@@ -103,7 +103,7 @@ export default function EventDetailPage() {
           <div className="mt-5 rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] overflow-hidden divide-y divide-divider">
             <MetaRow label="Date" value={formatDateTime(event.start_time)} />
             <MetaRow label="Where" value={event.is_online ? "Online" : (event.venue || "To be announced")} />
-            <MetaRow label="Entry" value={isFree ? "Free" : `Rs.${Number(event.price).toFixed(0)}`} />
+            <MetaRow label="Entry" value={isFree ? "Free" : `₹${Number(event.price).toFixed(0)}`} />
             {spotsLeft !== null && (
               <MetaRow
                 label="Availability"
@@ -190,7 +190,7 @@ export default function EventDetailPage() {
         <div className="fixed bottom-0 left-0 right-0 bg-surface-card border-t border-divider px-5 py-4 flex items-center gap-4">
           <div className="flex-1">
             <p className="text-[15px] font-bold text-text-primary">
-              {isFree ? "Free entry" : `Rs.${Number(event.price).toFixed(0)}`}
+              {isFree ? "Free entry" : `₹${Number(event.price).toFixed(0)}`}
             </p>
             {spotsLeft !== null && !isSoldOut && (
               <p className="text-xs text-text-secondary">{spotsLeft} spots remaining</p>

@@ -43,7 +43,7 @@ export function EventCard({ event }: { event: Event }) {
             {event.title}
           </h2>
           <span className="shrink-0 text-xs font-semibold text-primary">
-            {isFree ? "Free" : `Rs.${Number(event.price).toFixed(0)}`}
+            {isFree ? "Free" : `₹${Number(event.price).toFixed(0)}`}
           </span>
         </div>
 
