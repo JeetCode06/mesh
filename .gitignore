@@ -9,5 +9,3 @@ coverage/
 .env.*
 !.env.example
 *.pem
-# Local forbidden-terms list for scripts/name-guard.sh. Never commit it.
-.name-guard

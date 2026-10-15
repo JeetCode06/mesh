@@ -108,5 +108,5 @@ cd backend && npm run lint && npm run build && npm test
 cd web && npm run lint && npx tsc --noEmit && npm run build
 ```
 
-Keep the commit history clean: one feature per pull request, written in plain
-language, and no names or references from other projects.
+Keep each pull request to one feature or fix, described in plain language,
+with how you tested it.

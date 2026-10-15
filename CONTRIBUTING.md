@@ -5,12 +5,8 @@ app working at every commit.
 
 ## Getting set up
 
-Follow "Running locally" in the [README](README.md). Then enable the repository
-hooks once:
-
-```bash
-git config core.hooksPath .githooks
-```
+Follow "Running it" in the [README](README.md). To add a feature, read
+[docs/modules.md](docs/modules.md) first.
 
 ## Making a change
 

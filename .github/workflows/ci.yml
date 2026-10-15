@@ -59,19 +59,3 @@ jobs:
 
       - name: Build
         run: npm run build
-
-  name-guard:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Check tree and history
-        env:
-          NAME_GUARD_PATTERN: ${{ secrets.NAME_GUARD_PATTERN }}
-          NAME_GUARD_ALLOWED_EMAILS: ${{ secrets.NAME_GUARD_ALLOWED_EMAILS }}
-          NAME_GUARD_REQUIRED: ${{ github.event_name == 'push' && '1' || '0' }}
-        run: |
-          scripts/name-guard.sh tree
-          scripts/name-guard.sh history

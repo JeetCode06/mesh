@@ -46,7 +46,6 @@ web/       Next.js web app (TypeScript, Tailwind)
 config/    College configuration
 deploy/    Docker Compose deployment
 docs/      Self-hosting, the public API and webhooks, adding a module
-scripts/   Repository tooling
 ```
 
 ## Documentation

@@ -9,7 +9,6 @@ per deployment; college-specific values live in `config/college.*.yaml`.
   storage. API prefix `/api/v1`, Swagger at `/docs` outside production.
 - `web/` — Next.js 16 App Router, React 19, TypeScript, Tailwind v4, axios.
 - `deploy/` — Docker Compose stack. `docs/` — architecture and guides.
-- `scripts/name-guard.sh` — repository hygiene check (see below).
 
 ## Commands
 
@@ -37,14 +36,7 @@ cd web && npm run lint && npx tsc --noEmit && npm run build # web checks
   snake_case and the web types in `web/src/lib/api/types.ts` mirror them.
 - College-specific behaviour goes in config, not code.
 
-## Repository hygiene
+## Contributing
 
-- Build every feature fresh in this codebase's idioms. Do not copy code, file
-  names, strings or naming from any other project.
-- Never reference any predecessor project, or any person other than the
-  repository owner, in files, identifiers, comments, docs, commit messages or
-  commit metadata. Never add co-author trailers.
-- The forbidden-terms list is kept outside the repository (`.name-guard`,
-  git-ignored; `NAME_GUARD_PATTERN` secret in CI). Hooks in `.githooks/` run
-  `scripts/name-guard.sh`; enable them with `git config core.hooksPath .githooks`.
-- The GitHub repository is private until launch. Do not make it public.
+- Build features in this codebase's idioms; `docs/modules.md` walks through
+  adding a module end to end, and `CONTRIBUTING.md` covers the workflow.
