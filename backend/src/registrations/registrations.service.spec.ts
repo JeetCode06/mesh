@@ -412,7 +412,7 @@ describe('RegistrationsService', () => {
         id: 'old-reg',
         status: RegistrationStatus.CANCELLED,
         payment_ref: 'MSH-OLD234',
-      } as Partial<Registration>);
+      });
       const qr = makeQueryRunner(makeEvent(), 0, cancelled, null, null);
       dataSource.createQueryRunner.mockReturnValue(qr);
 
@@ -670,7 +670,7 @@ describe('RegistrationsService', () => {
         status: RegistrationStatus.PENDING,
         user_id: 'user-1',
         event_id: 'event-1',
-        event: event as any,
+        event: event,
         user: { id: 'user-1' } as any,
       });
 
@@ -718,7 +718,7 @@ describe('RegistrationsService', () => {
         status: RegistrationStatus.PENDING,
         user_id: 'user-1',
         event_id: 'event-1',
-        event: event as any,
+        event: event,
         user: { id: 'user-1' } as any,
       });
 
@@ -760,7 +760,7 @@ describe('RegistrationsService', () => {
 
       const reg = makeRegistration({
         user_id: 'user-1',
-        event: makeEvent() as any,
+        event: makeEvent(),
         user: { id: 'user-1' } as any,
         qr_code_hash: 'some-hash',
       });
@@ -827,7 +827,7 @@ describe('RegistrationsService', () => {
     it("throws ForbiddenException when cancelling another user's ticket", async () => {
       const reg = makeRegistration({
         user_id: 'user-2',
-        event: makeEvent() as any,
+        event: makeEvent(),
         user: { id: 'user-2' } as any,
       });
       const qr = {
@@ -858,7 +858,7 @@ describe('RegistrationsService', () => {
       const reg = makeRegistration({
         status: RegistrationStatus.PENDING,
         user_id: 'user-1',
-        event: makeEvent() as any,
+        event: makeEvent(),
         user: { id: 'user-1' } as any,
       });
       const regRepo = (service as any).registrationRepo;
@@ -874,7 +874,7 @@ describe('RegistrationsService', () => {
         status: RegistrationStatus.CONFIRMED,
         qr_code_hash: 'abc123',
         user_id: 'user-1',
-        event: makeEvent() as any,
+        event: makeEvent(),
         user: { id: 'user-1' } as any,
       });
       const regRepo = (service as any).registrationRepo;

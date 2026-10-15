@@ -11,10 +11,7 @@ import {
 import { Club } from '../../clubs/entities/club.entity';
 
 export type TemplateKind =
-  | 'form'
-  | 'paperwork_kit'
-  | 'certificate'
-  | 'event_format';
+  'form' | 'paperwork_kit' | 'certificate' | 'event_format';
 export const TEMPLATE_KINDS: TemplateKind[] = [
   'form',
   'paperwork_kit',

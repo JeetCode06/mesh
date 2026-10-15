@@ -208,9 +208,9 @@ export class EventsService {
       allow_teams: dto.allowTeams,
       max_team_size: dto.maxTeamSize,
       status: dto.status,
-      club: { id: clubCollege.id } as any,
+      club: { id: clubCollege.id },
       college_id: clubCollege.college_id,
-      category: dto.categoryId ? ({ id: dto.categoryId } as any) : undefined,
+      category: dto.categoryId ? { id: dto.categoryId } : undefined,
       allow_guest_registration: dto.allowGuestRegistration ?? false,
     });
     const saved = await this.eventsRepo.save(event);

@@ -228,10 +228,10 @@ export class UsersService {
       department: null,
       is_verified: false,
       token_version: newTokenVersion,
-    } as any);
+    });
   }
 
   async updateInternal(id: string, data: Partial<User>): Promise<void> {
-    await this.userRepo.update(id, data as any);
+    await this.userRepo.update(id, data);
   }
 }

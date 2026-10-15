@@ -24,7 +24,7 @@ export class CreateApiKeyDto {
 
   @IsArray()
   @ArrayMaxSize(10)
-  @IsIn(API_SCOPES as unknown as string[], { each: true })
+  @IsIn(API_SCOPES, { each: true })
   scopes!: string[];
 }
 
@@ -35,7 +35,7 @@ export class CreateWebhookDto {
 
   @IsArray()
   @ArrayMaxSize(10)
-  @IsIn(WEBHOOK_EVENTS as unknown as string[], { each: true })
+  @IsIn(WEBHOOK_EVENTS, { each: true })
   events!: string[];
 }
 
@@ -48,7 +48,7 @@ export class UpdateWebhookDto {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(10)
-  @IsIn(WEBHOOK_EVENTS as unknown as string[], { each: true })
+  @IsIn(WEBHOOK_EVENTS, { each: true })
   events?: string[];
 
   @IsOptional()

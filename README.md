@@ -64,7 +64,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 # → http://localhost
 ```
 
-**Development** (requires Node.js 20+ and Docker):
+**Development** (requires Node.js 22+ and Docker):
 
 ```bash
 # API

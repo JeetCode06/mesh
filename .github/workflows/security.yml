@@ -17,20 +17,18 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: backend/package-lock.json
+          node-version: '22'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Backend audit
+        run: npm audit --audit-level=moderate
         working-directory: backend
 
-      # Informational: surfaces advisories without blocking. Tighten to a
-      # failing gate (drop continue-on-error) once known advisories are triaged.
-      - name: npm audit
-        run: npm audit --audit-level=high
-        working-directory: backend
-        continue-on-error: true
+      # Only what ships to browsers. Next's lint tooling pulls in `braces`,
+      # which has an advisory with no patched release yet; it never runs on
+      # user input.
+      - name: Web audit (runtime dependencies)
+        run: npm audit --omit=dev --audit-level=moderate
+        working-directory: web
 
   codeql:
     runs-on: ubuntu-latest
@@ -47,7 +45,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: backend/package-lock.json
 

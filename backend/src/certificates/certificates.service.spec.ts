@@ -4,7 +4,7 @@ jest.mock('../events/event-organisers', () =>
 import { organiserTesting } from '../events/event-organisers.testing';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { getQueueToken } from '@nestjs/bull';
+import { getQueueToken } from '@nestjs/bullmq';
 import { CertificatesService } from './certificates.service';
 import { Certificate } from './entities/certificate.entity';
 import { CertificateTemplate } from './entities/certificate-template.entity';

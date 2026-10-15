@@ -380,7 +380,7 @@ describe('AuthService', () => {
     const googleSays = (payload: Record<string, unknown>) =>
       jest
         .spyOn((service as any).googleClient, 'verifyIdToken')
-        .mockResolvedValue({ getPayload: () => payload } as never);
+        .mockResolvedValue({ getPayload: () => payload });
 
     beforeEach(() => {
       withConfig({ GOOGLE_CLIENT_ID: 'client-1.apps.googleusercontent.com' });

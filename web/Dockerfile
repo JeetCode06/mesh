@@ -1,11 +1,11 @@
 # --- Dependencies ---
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 
 # --- Build ---
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 # Baked in at build time. The default suits a reverse proxy that serves the
 # API under /api on the same origin (see deploy/Caddyfile).
@@ -17,7 +17,7 @@ COPY . .
 RUN npm run build
 
 # --- Run ---
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=builder /app/public ./public

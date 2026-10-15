@@ -17,7 +17,7 @@ import {
 } from '@aws-sdk/client-s3';
 import type { GetObjectCommandOutput } from '@aws-sdk/client-s3';
 import { getSignedUrl as awsGetSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { v4 as uuid } from 'uuid';
+import { randomUUID } from 'crypto';
 import * as path from 'path';
 import type { Readable } from 'stream';
 import { fileTypeFromBuffer } from 'file-type';
@@ -441,7 +441,7 @@ export class UploadService implements OnModuleInit {
     folder: string,
   ): Promise<string> {
     const ext = path.extname(originalName).toLowerCase();
-    const key = `${folder}/${uuid()}${ext}`;
+    const key = `${folder}/${randomUUID()}${ext}`;
 
     try {
       await this.s3.send(

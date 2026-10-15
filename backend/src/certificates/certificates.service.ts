@@ -384,7 +384,7 @@ export class CertificatesService
           3600,
         ),
       })),
-    ) as Promise<Certificate[]>;
+    );
   }
 
   // ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { getQueueToken } from '@nestjs/bull';
+import { getQueueToken } from '@nestjs/bullmq';
 import { RemindersService } from './reminders.service';
 import { EventReminder } from './entities/event-reminder.entity';
 import { ConfigService } from '@nestjs/config';

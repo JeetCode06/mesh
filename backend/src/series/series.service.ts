@@ -141,9 +141,7 @@ export class SeriesService {
           description: dto.description ?? undefined,
           club_id: dto.clubId,
           college_id: membership.club.college_id,
-          category: dto.categoryId
-            ? ({ id: dto.categoryId } as { id: string })
-            : undefined,
+          category: dto.categoryId ? { id: dto.categoryId } : undefined,
           start_time: session.start,
           end_time: session.end,
           venue: dto.venue,

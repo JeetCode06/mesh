@@ -23,9 +23,7 @@ interface SendCertReadyPayload {
   certUrl: string;
 }
 type EmailJobPayload =
-  | SendTicketPayload
-  | SendWelcomePayload
-  | SendCertReadyPayload;
+  SendTicketPayload | SendWelcomePayload | SendCertReadyPayload;
 
 @Processor('emails')
 export class EmailProcessor extends WorkerHost {

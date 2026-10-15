@@ -29,7 +29,7 @@ describe('IntegrationsService', () => {
   const fetchMock = jest.fn();
 
   beforeAll(() => {
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
     process.env.WEBHOOKS_ALLOW_PRIVATE = 'true';
   });
 

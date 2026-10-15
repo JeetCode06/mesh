@@ -5,6 +5,9 @@
   "author": "Satrajit Mondal <satrajitmondal06@gmail.com>",
   "private": true,
   "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\"",
@@ -28,14 +31,14 @@
     "@aws-sdk/client-s3": "^3.1000.0",
     "@aws-sdk/lib-storage": "^3.1000.0",
     "@aws-sdk/s3-request-presigner": "^3.1009.0",
-    "@nestjs-modules/mailer": "^2.0.2",
+    "@nestjs-modules/mailer": "^3.0.2",
     "@nestjs/axios": "^4.0.1",
     "@nestjs/bullmq": "^11.0.4",
     "@nestjs/common": "^11.1.14",
     "@nestjs/config": "^4.0.3",
     "@nestjs/core": "^11.1.14",
     "@nestjs/jwt": "^11.0.2",
-    "@nestjs/mapped-types": "*",
+    "@nestjs/mapped-types": "^2.1.1",
     "@nestjs/passport": "^11.0.5",
     "@nestjs/platform-express": "^11.1.14",
     "@nestjs/platform-socket.io": "^11.1.17",
@@ -55,8 +58,8 @@
     "cookie-parser": "^1.4.6",
     "docx": "^9.7.1",
     "dotenv": "^17.3.1",
-    "file-type": "^18.7.0",
-    "google-auth-library": "^9.15.1",
+    "file-type": "^22.2.0",
+    "google-auth-library": "^11.3.0",
     "handlebars": "^4.7.8",
     "he": "^1.2.0",
     "helmet": "^8.1.0",
@@ -65,7 +68,7 @@
     "joi": "^18.0.2",
     "multer": "^2.1.0",
     "nestjs-pino": "^4.6.1",
-    "nodemailer": "^8.0.1",
+    "nodemailer": "^10.1.1",
     "otplib": "^10.2.3",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
@@ -76,18 +79,16 @@
     "razorpay": "^2.9.6",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.5",
     "socket.io": "^4.8.3",
     "swagger-ui-express": "^5.0.1",
     "typeorm": "^0.3.28",
-    "uuid": "^13.0.0",
     "web-push": "^3.6.7",
     "yaml": "^2.6.1"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
     "@eslint/js": "^9.18.0",
-    "@nestjs/bull": "^11.0.4",
     "@nestjs/cli": "^11.0.16",
     "@nestjs/schematics": "^11.0.9",
     "@nestjs/testing": "^11.1.14",
@@ -98,14 +99,13 @@
     "@types/jest": "^30.0.0",
     "@types/multer": "^2.0.0",
     "@types/node": "^22.19.13",
-    "@types/nodemailer": "^7.0.11",
+    "@types/nodemailer": "^8.0.2",
     "@types/passport-jwt": "^4.0.1",
     "@types/pdfkit": "^0.17.5",
     "@types/qrcode": "^1.5.6",
     "@types/sharp": "^0.31.1",
     "@types/socket.io": "^3.0.1",
     "@types/supertest": "^6.0.2",
-    "@types/uuid": "^10.0.0",
     "@types/web-push": "^3.6.3",
     "eslint": "^9.18.0",
     "eslint-config-prettier": "^10.0.1",
@@ -129,7 +129,13 @@
     "serialize-javascript": "7.0.4",
     "glob": "11.1.0",
     "multer": "$multer",
-    "html-minifier": "npm:html-minifier-terser@7.2.0"
+    "html-minifier": "npm:html-minifier-terser@7.2.0",
+    "@istanbuljs/load-nyc-config": {
+      "js-yaml": "^4.1.1"
+    },
+    "@nestjs/swagger": {
+      "js-yaml": "^5.4.3"
+    }
   },
   "jest": {
     "moduleFileExtensions": [
@@ -157,7 +163,7 @@
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
     "transformIgnorePatterns": [
-      "node_modules/(?!(uuid|@aws-sdk|file-type)/)"
+      "node_modules/(?!(@aws-sdk|file-type)/)"
     ],
     "moduleNameMapper": {
       "^(\\.{1,2}/.*)\\.js$": "$1",
