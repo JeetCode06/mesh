@@ -9,3 +9,6 @@ coverage/
 .env.*
 !.env.example
 *.pem
+
+# API test runner log
+backend/test/api/api.log

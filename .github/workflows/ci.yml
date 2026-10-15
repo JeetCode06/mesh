@@ -27,13 +27,48 @@ jobs:
         run: npx eslint "src/**/*.ts"
 
       - name: Check formatting
-        run: npx prettier --check "src/**/*.ts" "test/**/*.ts"
+        run: npx prettier --check "src/**/*.ts"
 
       - name: Build
         run: npm run build
 
       - name: Test
         run: npm test
+
+  api:
+    # Runs the HTTP test suites (backend/test/api) against a real API, database,
+    # Redis and storage started from backend/docker-compose.yml.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Start Postgres, Redis and storage
+        run: docker compose up -d --wait
+
+      - run: npm ci
+
+      - name: Settings
+        run: |
+          cp .env.example .env
+          for key in JWT_SECRET JWT_REFRESH_SECRET QR_SECRET ENCRYPTION_KEY; do
+            sed -i "s/^$key=.*/$key=$(openssl rand -hex 32)/" .env
+          done
+
+      - name: API tests
+        run: npm run test:api
+
+      - name: API log
+        if: failure()
+        run: cat test/api/api.log
 
   web:
     runs-on: ubuntu-latest

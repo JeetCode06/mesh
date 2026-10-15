@@ -22,6 +22,19 @@ Follow "Running it" in the [README](README.md). To add a feature, read
    cd web && npm run lint && npx tsc --noEmit && npm run build
    ```
 
+   If you changed the API's behaviour, also run the HTTP test suites. They
+   start their own copy of the API on port 3100 with a throwaway database
+   (`mesh_api_test`) and Redis database 15, so your local data is untouched:
+
+   ```bash
+   cd backend && docker compose up -d && npm run test:api
+   # options: --no-build, --keep (keep the test database), or suite names:
+   npm run test:api -- --no-build funds paperwork
+   ```
+
+   Suites live in `backend/test/api/suites/`; add one for a new feature. CI
+   runs them on every pull request.
+
 4. Open a pull request describing what changed and how you tested it.
 
 ## Conventions
