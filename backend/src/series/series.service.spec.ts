@@ -39,8 +39,8 @@ describe('SeriesService', () => {
 
     const mockMembershipRepo = {
       findOne: jest.fn().mockImplementation(async (query) => {
-        // Return membership if querying for lead role
-        if (query?.where?.role === 'lead' || !query?.where?.role) {
+        // A lead of club-1, whatever roles the query asks for.
+        if (query?.where) {
           return {
             id: 'member-1',
             role: 'lead',

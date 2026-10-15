@@ -45,6 +45,14 @@ export function fakeOrganisers() {
       });
       return !!m && roles.includes(m.role);
     },
+    isEventClubMember: async (
+      manager: EntityManager,
+      event: { id: string; club_id: string },
+      userId: string,
+    ) =>
+      !!(await repoFor(manager).findOne({
+        where: { club_id: event.club_id, user_id: userId },
+      })),
     organiserClubIds: (_m: unknown, event: { club_id: string }) =>
       Promise.resolve([event.club_id]),
   };

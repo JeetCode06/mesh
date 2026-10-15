@@ -15,6 +15,7 @@ await call('DELETE', `/events/${workshop.id}/cohosts/${partner.id}`, lead);
 // Before co-hosting: the member (a volunteer in Demo Club) is not an organiser.
 check('not an organiser yet: no registrants list', (await call('GET', `/events/${workshop.id}/registrations`, member)).status === 403);
 check('cannot edit yet', (await call('PUT', `/events/${workshop.id}`, member, { description: 'x' })).status === 403);
+check('no guest list yet', (await call('GET', `/events/${workshop.id}/guests`, member)).status === 403);
 
 // ── Invite and accept
 check('partner cannot invite itself', (await call('POST', `/events/${workshop.id}/cohosts`, member, { club_id: partner.id })).status === 403);
@@ -40,6 +41,7 @@ const view = (await call('GET', `/events/${workshop.id}`, member)).data;
 check('event page lists the co-host and lets them manage', view.can_manage === true && view.cohosts.some((c) => c.name === 'Design Club'));
 check('co-host sees registrants', (await call('GET', `/events/${workshop.id}/registrations`, member)).status === 200);
 check('co-host can edit', (await call('PUT', `/events/${workshop.id}`, member, { description: 'Intro Workshop, run with the Design Club.' })).status === 200);
+check('co-host sees the guest list', (await call('GET', `/events/${workshop.id}/guests`, member)).status === 200);
 check('co-host runs polls', (await call('GET', `/events/${workshop.id}/polls`, member)).status === 200);
 check('co-host sees paperwork as organiser', (await call('GET', `/events/${workshop.id}/paperwork`, member)).data?.can_manage === true);
 check('event shows in the co-host’s managed list', (await call('GET', '/events/managed', member)).data.some((e) => e.id === workshop.id));

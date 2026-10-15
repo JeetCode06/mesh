@@ -1,5 +1,8 @@
 import { IntegrationsService } from '../integrations/integrations.service';
-import { isEventOrganiser } from '../events/event-organisers';
+import {
+  isEventClubMember,
+  isEventOrganiser,
+} from '../events/event-organisers';
 import {
   Injectable,
   NotFoundException,
@@ -191,10 +194,8 @@ export class RegistrationsService {
         throw new BadRequestException('This event has already ended.');
       }
       if (event.visibility === EventVisibility.MEMBERS) {
-        const member = await queryRunner.manager
-          .getRepository(ClubMembership)
-          .findOne({ where: { club_id: event.club_id, user_id: userId } });
-        if (!member) {
+        // Members of the host club and of co-hosting clubs.
+        if (!(await isEventClubMember(queryRunner.manager, event, userId))) {
           throw new ForbiddenException(
             'This event is open to club members only.',
           );

@@ -18,6 +18,7 @@ import {
 } from '../clubs/entities/club-membership.entity';
 import { UploadService } from '../upload/upload.service';
 import { UploadPhotoDto } from './dto/upload-photo.dto';
+import { isEventOrganiser } from '../events/event-organisers';
 
 const MAX_PHOTOS_PER_EVENT = 50;
 const THUMBNAIL_WIDTH_PX = 400;
@@ -65,7 +66,7 @@ export class PhotosService {
     }
 
     const event = await this.findEventOrFail(eventId);
-    await this.assertCanUpload(event.club_id, userId);
+    await this.assertCanUpload(event, userId);
 
     // Enforce per-event cap before touching S3
     const count = await this.photoRepo.count({ where: { event_id: eventId } });
@@ -206,16 +207,11 @@ export class PhotosService {
     if (!isUploader) {
       // Check if the caller is a club lead
       const event = await this.findEventOrFail(eventId);
-      const membership = await this.membershipRepo.findOne({
-        where: { club_id: event.club_id, user_id: userId },
-      });
-      const isClubLead =
-        membership?.role === MembershipRole.LEAD ||
-        membership?.role === MembershipRole.CORE;
-
-      if (!isClubLead) {
+      if (
+        !(await isEventOrganiser(this.membershipRepo.manager, event, userId))
+      ) {
         throw new ForbiddenException(
-          'Only the uploader or a club lead can delete this photo.',
+          'Only the uploader or the organisers can delete this photo.',
         );
       }
     }
@@ -237,18 +233,18 @@ export class PhotosService {
     return event;
   }
 
-  /**
-   * Asserts the caller is a volunteer or above in the club that owns this
-   * event.
-   */
-  private async assertCanUpload(clubId: string, userId: string): Promise<void> {
-    const membership = await this.membershipRepo.findOne({
-      where: { club_id: clubId, user_id: userId },
-    });
-
-    if (!membership || !UPLOAD_ROLES.includes(membership.role)) {
+  /** Volunteers and above in the host club or a co-host may upload. */
+  private async assertCanUpload(event: Event, userId: string): Promise<void> {
+    if (
+      !(await isEventOrganiser(
+        this.membershipRepo.manager,
+        event,
+        userId,
+        UPLOAD_ROLES,
+      ))
+    ) {
       throw new ForbiddenException(
-        'Only the club’s volunteers, core team and leads can upload photos.',
+        'Only the organisers’ volunteers, core team and leads can upload photos.',
       );
     }
   }

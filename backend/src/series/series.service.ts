@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, In } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -22,7 +22,7 @@ import {
 import { Event, EventStatus } from '../events/entities/event.entity';
 import {
   ClubMembership,
-  MembershipRole,
+  CORE_ROLES,
 } from '../clubs/entities/club-membership.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
@@ -91,12 +91,14 @@ export class SeriesService {
         where: {
           user: { id: userId },
           club: { id: dto.clubId },
-          role: MembershipRole.LEAD,
+          role: In(CORE_ROLES),
         },
         relations: ['club', 'club.college'],
       });
       if (!membership) {
-        throw new ForbiddenException('You are not a lead of this club');
+        throw new ForbiddenException(
+          'Only the club’s leads and core team can create its events.',
+        );
       }
     }
 
@@ -540,10 +542,12 @@ export class SeriesService {
     userId: string,
   ): Promise<void> {
     const membership = await this.membershipRepo.findOne({
-      where: { club_id: clubId, user_id: userId, role: MembershipRole.LEAD },
+      where: { club_id: clubId, user_id: userId, role: In(CORE_ROLES) },
     });
     if (!membership) {
-      throw new ForbiddenException('Only club leads can do this.');
+      throw new ForbiddenException(
+        'Only the club’s leads and core team can do this.',
+      );
     }
   }
 }

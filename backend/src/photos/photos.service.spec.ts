@@ -1,3 +1,7 @@
+jest.mock('../events/event-organisers', () =>
+  jest.requireActual('../events/event-organisers.testing').fakeOrganisers(),
+);
+import { organiserTesting } from '../events/event-organisers.testing';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { PhotosService } from './photos.service';
@@ -33,6 +37,7 @@ describe('PhotosService', () => {
     mockMembershipRepo = {
       findOne: jest.fn().mockResolvedValue({ id: 'member-1', role: 'lead' }),
     };
+    organiserTesting.membershipRepo = mockMembershipRepo;
 
     const mockUploadService = {
       uploadFile: jest.fn().mockResolvedValue({ key: 'photo-key' }),

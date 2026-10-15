@@ -1,6 +1,6 @@
 import { withoutTrailingSlash } from '../common/utils/url';
 import { IntegrationsService } from '../integrations/integrations.service';
-import { isEventOrganiser } from './event-organisers';
+import { isEventClubMember, isEventOrganiser } from './event-organisers';
 import { EventCohost } from './entities/event-cohost.entity';
 import {
   ConflictException,
@@ -425,13 +425,7 @@ export class EventsService {
       event.visibility === EventVisibility.MEMBERS &&
       !(
         viewerId &&
-        (isOrganiser ||
-          (await isEventOrganiser(manager, event, viewerId, [
-            MembershipRole.LEAD,
-            MembershipRole.CORE,
-            MembershipRole.VOLUNTEER,
-            MembershipRole.MEMBER,
-          ])))
+        (isOrganiser || (await isEventClubMember(manager, event, viewerId)))
       )
     ) {
       throw new NotFoundException('Event not found');

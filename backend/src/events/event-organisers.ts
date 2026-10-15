@@ -31,6 +31,20 @@ export function isEventOrganiser(
     .getExists();
 }
 
+/** Whether someone belongs, in any role, to the host club or a co-host. */
+export function isEventClubMember(
+  manager: EntityManager,
+  event: { id: string; club_id: string },
+  userId: string,
+): Promise<boolean> {
+  return isEventOrganiser(
+    manager,
+    event,
+    userId,
+    Object.values(MembershipRole),
+  );
+}
+
 /** The host club and every club that accepted co-hosting. */
 export async function organiserClubIds(
   manager: EntityManager,

@@ -14,12 +14,10 @@ import { RegisterGuestDto } from './dto/register-guest.dto';
 import { Event, EventStatus } from '../events/entities/event.entity';
 import { GuestRegistrationStatus } from '../common/enums/guest-registration-status.enum';
 import { EmailService } from '../email/email.service';
-import {
-  ClubMembership,
-  MembershipRole,
-} from '../clubs/entities/club-membership.entity';
+import { ClubMembership } from '../clubs/entities/club-membership.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
+import { isEventOrganiser } from '../events/event-organisers';
 
 @Injectable()
 export class GuestsService {
@@ -212,16 +210,11 @@ export class GuestsService {
     const event = await this.eventRepo.findOne({ where: { id: eventId } });
     if (!event) throw new NotFoundException('Event not found');
 
-    const membership = await this.membershipRepo.findOne({
-      where: {
-        user_id: requesterId,
-        club_id: event.club_id,
-        role: MembershipRole.LEAD,
-      },
-    });
-    if (!membership) {
+    if (
+      !(await isEventOrganiser(this.membershipRepo.manager, event, requesterId))
+    ) {
       throw new ForbiddenException(
-        'Only the club lead can view the guest list',
+        'Only the organisers can see the guest list.',
       );
     }
 
