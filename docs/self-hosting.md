@@ -44,6 +44,12 @@ Set at least:
 | `DB_PASSWORD`, `STORAGE_SECRET_KEY`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `QR_SECRET`, `ENCRYPTION_KEY` | each from `openssl rand -hex 32` |
 | `MAIL_*` | your SMTP account |
 
+Optional: browser notifications. Run `npx web-push generate-vapid-keys` once
+and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_EMAIL` (a contact
+address push services can reach). People then turn notifications on from
+their inbox. Keep the same keys afterwards; new keys make every browser
+subscribe again.
+
 ## 3. Start
 
 ```bash

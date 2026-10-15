@@ -7,17 +7,14 @@ import { RemindersService } from './reminders.service';
 import { ReminderProcessor } from './reminder.processor';
 import { EmailModule } from '../email/email.module';
 import { UsersModule } from '../users/users.module';
-import { NotificationsModule } from '../notifications/notifications.module';
-import { PushSubscription } from '../notifications/entities/push-subscription.entity';
 
 @Module({
   imports: [
     ConfigModule,
-    TypeOrmModule.forFeature([EventReminder, PushSubscription]),
+    TypeOrmModule.forFeature([EventReminder]),
     BullModule.registerQueue({ name: 'reminders' }),
     EmailModule,
     UsersModule,
-    NotificationsModule,
   ],
   providers: [RemindersService, ReminderProcessor],
   exports: [RemindersService],

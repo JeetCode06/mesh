@@ -27,10 +27,9 @@ export class QueueMonitorService implements OnModuleInit {
 
   constructor(
     @InjectQueue('certificates') private readonly certificatesQueue: Queue,
-    @InjectQueue('emails') private readonly emailsQueue: Queue,
     @InjectQueue('reminders') private readonly remindersQueue: Queue,
   ) {
-    this.queues = [certificatesQueue, emailsQueue, remindersQueue];
+    this.queues = [certificatesQueue, remindersQueue];
   }
 
   onModuleInit(): void {

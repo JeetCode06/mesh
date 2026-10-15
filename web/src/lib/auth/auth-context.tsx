@@ -12,6 +12,7 @@ import * as authApi from "@/lib/api/auth";
 import { getPendingMembershipConfirmations } from "@/lib/api/activity-points";
 import { extractErrorMessage } from "@/lib/api/client";
 import { tokenStorage } from "@/lib/api/token-storage";
+import { disablePush } from "@/lib/push";
 import type { User, MembershipConfirmation } from "@/lib/api/types";
 
 type AuthState =
@@ -118,6 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    // This browser should stop getting the signed-out person's notifications.
+    await disablePush().catch(() => {});
     await authApi.logout();
     setPendingMembershipConfirmations([]);
     setState({ status: "unauthenticated" });

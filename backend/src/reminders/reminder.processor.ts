@@ -7,8 +7,6 @@ import { EventReminder } from './entities/event-reminder.entity';
 import { InboxService } from '../inbox/inbox.service';
 import { EmailService } from '../email/email.service';
 import { UsersService } from '../users/users.service';
-import { WebPushService } from '../notifications/web-push.service';
-import { PushSubscription } from '../notifications/entities/push-subscription.entity';
 import type { ReminderJobPayload } from './reminders.service';
 import { ReminderType } from './entities/event-reminder.entity';
 
@@ -20,13 +18,9 @@ export class ReminderProcessor extends WorkerHost {
     @InjectRepository(EventReminder)
     private readonly reminderRepo: Repository<EventReminder>,
 
-    @InjectRepository(PushSubscription)
-    private readonly pushSubRepo: Repository<PushSubscription>,
-
     private readonly inbox: InboxService,
     private readonly emailService: EmailService,
     private readonly usersService: UsersService,
-    private readonly webPushService: WebPushService,
   ) {
     super();
   }
@@ -79,7 +73,7 @@ export class ReminderProcessor extends WorkerHost {
 
     let sent = false;
 
-    // ── Inbox ─────────────────────────────────────────────────────────────────
+    // ── Inbox (and browser push, where the user turned it on) ────────────────
     await this.inbox.notify(userId, {
       kind: 'event_reminder',
       title: pushTitle,
@@ -87,50 +81,6 @@ export class ReminderProcessor extends WorkerHost {
       link: `/tickets/${registrationId}`,
     });
     sent = true;
-
-    // ── Web Push (PWA support via VAPID) ────────────────────────
-    const pushSubscriptions = await this.pushSubRepo.find({
-      where: { user_id: userId, is_active: true },
-    });
-
-    if (pushSubscriptions.length > 0) {
-      try {
-        const result = await this.webPushService.sendNotificationToMultiple(
-          pushSubscriptions.map((sub) => ({
-            endpoint: sub.endpoint,
-            expirationTime: sub.expiration_time,
-            keys: sub.keys,
-          })),
-          {
-            title: pushTitle,
-            body: pushBody,
-            tag: `reminder-${registrationId}`,
-            data: {
-              type: 'event_reminder',
-              registrationId,
-              reminderType,
-              eventStartTime,
-            },
-          },
-        );
-        if (result.succeeded > 0) {
-          sent = true;
-          this.logger.log(
-            `Web Push reminders sent to ${result.succeeded}/${pushSubscriptions.length} ` +
-              `PWA client(s) for user ${userId}`,
-          );
-        }
-        if (result.failed > 0) {
-          this.logger.warn(
-            `Web Push failed for ${result.failed} subscription(s) for user ${userId}`,
-          );
-        }
-      } catch (err: unknown) {
-        this.logger.warn(
-          `Web Push reminder failed for user ${userId}: ${(err as Error).message}`,
-        );
-      }
-    }
 
     // ── Email ─────────────────────────────────────────────────────────────────
     // Always send email — we don't have per-user email preference yet.

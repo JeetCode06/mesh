@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Repository } from 'typeorm';
 import { InboxItem } from './entities/inbox-item.entity';
+import { PushService } from '../push/push.service';
 
 export interface InboxMessage {
   kind: string;
@@ -13,8 +14,8 @@ export interface InboxMessage {
 
 /**
  * Tells people about things that concern them: a line in their inbox and,
- * when they have a device registered, a push notification. Never throws;
- * a failed notification must not fail the action that caused it.
+ * on browsers where they turned notifications on, a push notification.
+ * Never throws; a failed notification must not fail the action that caused it.
  */
 @Injectable()
 export class InboxService {
@@ -23,6 +24,7 @@ export class InboxService {
   constructor(
     @InjectRepository(InboxItem)
     private readonly items: Repository<InboxItem>,
+    private readonly push: PushService,
   ) {}
 
   async notify(
@@ -43,7 +45,14 @@ export class InboxService {
       );
     } catch (err) {
       this.logger.error(`Failed to notify about ${message.kind}`, err as Error);
+      return;
     }
+    // Delivery to push services can be slow; don't hold up the caller.
+    void this.push.send(ids, {
+      title: message.title,
+      body: message.body,
+      link: message.link,
+    });
   }
 
   async list(userId: string, page = 1, limit = 20) {

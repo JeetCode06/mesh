@@ -29,7 +29,6 @@ import { TransactionsModule } from './transactions/transactions.module';
 import { ScanModule } from './scan/scan.module';
 import { UploadModule } from './upload/upload.module';
 import { EmailModule } from './email/email.module';
-import { NotificationsModule } from './notifications/notifications.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { TeamsModule } from './teams/teams.module';
@@ -175,7 +174,6 @@ const appModules: any[] = [
   ScanModule,
   UploadModule,
   EmailModule,
-  NotificationsModule,
   FeedbackModule,
   AnnouncementsModule,
   TeamsModule,

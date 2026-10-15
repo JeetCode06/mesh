@@ -5,11 +5,7 @@ import { QueueMonitorController } from './queue-monitor.controller';
 
 @Module({
   imports: [
-    BullModule.registerQueue(
-      { name: 'certificates' },
-      { name: 'emails' },
-      { name: 'reminders' },
-    ),
+    BullModule.registerQueue({ name: 'certificates' }, { name: 'reminders' }),
   ],
   controllers: [QueueMonitorController],
   providers: [QueueMonitorService],

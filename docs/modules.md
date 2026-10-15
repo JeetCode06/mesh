@@ -63,7 +63,9 @@ hide history.
   `upload/upload.service.ts`. URLs Mesh fetches go through
   `validateBeforeFetch()`.
 - Tell people what happened through the inbox, `InboxService.notify()`, with a
-  link to where they can act. It never throws; don't wait for it.
+  link to where they can act. It never throws; don't wait for it. Each note is
+  also pushed to browsers where the person turned notifications on, so keep
+  titles short and meaningful on their own.
 - If clubs' own systems would care, emit a webhook with
   `IntegrationsService.emit(clubId, type, data)` and document the event in
   `docs/api.md`.

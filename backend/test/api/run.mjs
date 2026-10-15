@@ -13,10 +13,12 @@
 //          <names>     only run suites whose file name contains one of these
 import 'dotenv/config';
 import { spawn, spawnSync } from 'node:child_process';
-import { createWriteStream, existsSync, readdirSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import pg from 'pg';
+import webpush from 'web-push';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const backend = join(here, '..', '..');
@@ -53,6 +55,29 @@ const run = (cmd, env) => {
   if (r.status !== 0) throw new Error(`"${cmd}" failed`);
 };
 
+/**
+ * A certificate for the stand-in push service the push suite runs, trusted
+ * only by the test API. Without openssl the suite skips its delivery checks.
+ */
+function pushCertificate() {
+  const dir = mkdtempSync(join(tmpdir(), 'mesh-push-'));
+  const r = spawnSync('openssl', [
+    'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1',
+    '-nodes', '-days', '1', '-subj', '/CN=localhost',
+    '-addext', 'subjectAltName=DNS:localhost',
+    '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem'),
+  ], { stdio: 'ignore' });
+  if (r.status !== 0) {
+    rmSync(dir, { recursive: true, force: true });
+    return null;
+  }
+  return dir;
+}
+
+const pushCertDir = pushCertificate();
+if (pushCertDir) process.env.MESH_TEST_PUSH_CERTS = pushCertDir;
+const vapid = webpush.generateVAPIDKeys();
+
 const testEnv = {
   DB_NAME,
   PORT,
@@ -63,6 +88,10 @@ const testEnv = {
   MESH_OPERATORS: 'demo.lead@nitc.ac.in',
   WEBHOOKS_ALLOW_PRIVATE: 'true',
   COLLEGE_CONFIG: process.env.COLLEGE_CONFIG ?? '../config/college.nitc.yaml',
+  VAPID_PUBLIC_KEY: vapid.publicKey,
+  VAPID_PRIVATE_KEY: vapid.privateKey,
+  VAPID_EMAIL: 'tests@mesh.local',
+  ...(pushCertDir ? { NODE_EXTRA_CA_CERTS: join(pushCertDir, 'cert.pem') } : {}),
 };
 
 let api;
@@ -115,6 +144,7 @@ try {
   console.error(`\n✗ ${err.message ?? err}`);
 } finally {
   api?.kill();
+  if (pushCertDir) rmSync(pushCertDir, { recursive: true, force: true });
   if (!flag('--keep')) await resetDatabase(false).catch(() => {});
 }
 

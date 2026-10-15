@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/auth-context";
 import { deleteInboxItem, getInbox, markRead, type InboxItem } from "@/lib/api/inbox";
+import { PushToggle } from "@/components/push-toggle";
 
 const ICONS: Record<string, string> = {
   connection_request: "👋",
@@ -17,6 +18,24 @@ const ICONS: Record<string, string> = {
   announcement: "📣",
   certificate_ready: "🏅",
   event_reported: "🚩",
+  event_reminder: "⏰",
+  club_new_event: "📅",
+  application_accepted: "🎉",
+  application_rejected: "✉️",
+  cohost_invite: "🤝",
+  cohost_accepted: "🤝",
+  paperwork_assigned: "📝",
+  paperwork_reminder: "📝",
+  payment_confirmed: "💸",
+  payment_not_found: "⚠️",
+  payment_to_check: "💸",
+  refund_due: "💸",
+  reimbursement_requested: "🧾",
+  team_invite: "👥",
+  team_joined: "👥",
+  volunteer_assigned: "🙋",
+  waitlist_promoted: "🎟️",
+  webhook_paused: "⚠️",
 };
 
 function when(iso: string) {
@@ -75,6 +94,7 @@ export default function InboxPage() {
         </div>
       </div>
       <div className="mx-auto max-w-2xl px-5 py-6">
+        {state.status === "authenticated" && <PushToggle />}
         {items === null ? (
           <div className="rounded-2xl bg-surface-card h-40 animate-pulse" />
         ) : items.length === 0 ? (
