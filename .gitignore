@@ -12,3 +12,6 @@ coverage/
 
 # API test runner log
 backend/test/api/api.log
+
+# Personal launch checklist
+TODO.local.md
