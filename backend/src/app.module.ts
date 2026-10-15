@@ -37,7 +37,6 @@ import { CertificatesModule } from './certificates/certificates.module';
 import { SeedModule } from './seed/seed.module';
 import { WaitlistModule } from './waitlist/waitlist.module';
 import { HealthModule } from './health/health.module';
-import { FirebaseModule } from './firebase/firebase.module';
 import { RawBodyMiddleware } from './common/middleware/raw-body.middleware';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { AppVersionMiddleware } from './common/middleware/app-version.middleware';
@@ -151,6 +150,8 @@ const appModules: any[] = [
       connection: {
         host: configService.get<string>('REDIS_HOST', 'localhost'),
         port: configService.get<number>('REDIS_PORT', 6379),
+        // A separate Redis database keeps queues apart when instances share a server.
+        db: Number(configService.get<string>('REDIS_DB') ?? 0),
       },
     }),
   }),
@@ -163,7 +164,6 @@ const appModules: any[] = [
   FundsModule,
   LibraryModule,
   IntegrationsModule,
-  FirebaseModule,
   UsersModule,
   AuthModule,
   EventsModule,

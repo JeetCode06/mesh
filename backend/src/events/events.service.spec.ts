@@ -10,7 +10,6 @@ import { ClubMembership } from '../clubs/entities/club-membership.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { ClubsService } from '../clubs/clubs.service';
 import { PaymentsService } from '../payments/payments.service';
-import { FirebaseService } from '../firebase/firebase.service';
 import { UsersService } from '../users/users.service';
 
 describe('EventsService', () => {
@@ -67,10 +66,6 @@ describe('EventsService', () => {
         {
           provide: PaymentsService,
           useValue: { refundByRegistrationId: jest.fn() },
-        },
-        {
-          provide: FirebaseService,
-          useValue: { sendToDevice: jest.fn(), sendToMany: jest.fn() },
         },
         {
           provide: UsersService,

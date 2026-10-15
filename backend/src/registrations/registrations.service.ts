@@ -560,14 +560,10 @@ export class RegistrationsService {
         select: { user_id: true },
       });
       const payer = await this.usersService.findOne(payerId);
-      await this.inbox.notify(
-        [...new Set(rows.map((r) => r.user_id))],
-        {
-          ...message(payer?.name ?? 'Someone'),
-          link: `/manage/clubs/${event.club_id}/funds`,
-        },
-        { push: false },
-      );
+      await this.inbox.notify([...new Set(rows.map((r) => r.user_id))], {
+        ...message(payer?.name ?? 'Someone'),
+        link: `/manage/clubs/${event.club_id}/funds`,
+      });
     } catch (err) {
       this.logger.error('Failed to tell treasurers about a payment', err);
     }

@@ -15,7 +15,6 @@ import { SeriesController } from './series.controller';
 import { RemindersModule } from '../reminders/reminders.module';
 import { UsersModule } from '../users/users.module';
 import { EmailModule } from '../email/email.module';
-import { FirebaseModule } from '../firebase/firebase.module';
 
 /**
  * SeriesModule — Event Series / Recurring Events.
@@ -24,8 +23,6 @@ import { FirebaseModule } from '../firebase/firebase.module';
  * Event, ClubMembership, Registration directly for all business logic.
  *
  * RedisService is @Global — injected in SeriesService without importing RedisModule.
- * FirebaseModule is @Global but explicitly imported per the project convention
- * established in RemindersModule and RegistrationsModule.
  */
 @Module({
   imports: [
@@ -41,9 +38,8 @@ import { FirebaseModule } from '../firebase/firebase.module';
     // it via @InjectQueue('certificates') to queue series certificate jobs.
     BullModule.registerQueue({ name: 'certificates' }),
     RemindersModule, // provides RemindersService for post-commit reminder scheduling
-    UsersModule, // provides UsersService (getFcmToken etc.)
+    UsersModule,
     EmailModule,
-    FirebaseModule,
   ],
   controllers: [SeriesController],
   providers: [SeriesService],

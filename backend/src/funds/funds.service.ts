@@ -492,7 +492,6 @@ export class FundsService {
         body: dto.description.trim(),
         link: `/manage/clubs/${clubId}/funds?tab=claims`,
       },
-      { push: false },
     );
     return saved;
   }

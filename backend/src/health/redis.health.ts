@@ -22,6 +22,7 @@ export class RedisHealthIndicator extends HealthIndicator {
     const client = new Redis({
       host,
       port,
+      db: Number(this.configService.get<string>('REDIS_DB') ?? 0),
       connectTimeout: 2000,
       commandTimeout: 2000,
       lazyConnect: true,

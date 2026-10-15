@@ -15,7 +15,6 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { UsersService } from './users.service';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { UpdateFcmTokenDto } from './dto/update-fcm-token.dto';
 import { OnboardDto } from './dto/onboard.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
@@ -37,21 +36,6 @@ export class UsersController {
   @Patch('me/onboard')
   onboard(@Req() req: Request, @Body() dto: OnboardDto) {
     return this.usersService.onboard(req.user!.id, dto);
-  }
-
-  // PATCH /users/fcm-token must be declared BEFORE PATCH /users/:id
-  // rate limit FCM token updates to prevent spam
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  @Patch('fcm-token')
-  @ApiOperation({ summary: 'Update FCM device token for push notifications' })
-  async updateFcmToken(
-    @Req() req: Request,
-    @Body() updateFcmTokenDto: UpdateFcmTokenDto,
-  ) {
-    return this.usersService.updateFcmToken(
-      req.user!.id,
-      updateFcmTokenDto.fcm_token,
-    );
   }
 
   // rate limit profile updates to prevent spam

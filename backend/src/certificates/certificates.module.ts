@@ -17,7 +17,6 @@ import { User } from '../users/entities/user.entity';
 import { UploadModule } from '../upload/upload.module';
 import { EmailModule } from '../email/email.module';
 import { UsersModule } from '../users/users.module';
-import { FirebaseModule } from '../firebase/firebase.module';
 
 @Module({
   imports: [
@@ -48,7 +47,6 @@ import { FirebaseModule } from '../firebase/firebase.module';
     UploadModule,
     EmailModule,
     UsersModule,
-    FirebaseModule,
   ],
   controllers: [CertificateVerifyController, CertificatesController],
   providers: [CertificatesService, CertificateProcessor],

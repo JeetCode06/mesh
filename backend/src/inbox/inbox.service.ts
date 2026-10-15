@@ -2,8 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Repository } from 'typeorm';
 import { InboxItem } from './entities/inbox-item.entity';
-import { UsersService } from '../users/users.service';
-import { FirebaseService } from '../firebase/firebase.service';
 
 export interface InboxMessage {
   kind: string;
@@ -25,14 +23,11 @@ export class InboxService {
   constructor(
     @InjectRepository(InboxItem)
     private readonly items: Repository<InboxItem>,
-    private readonly usersService: UsersService,
-    private readonly firebase: FirebaseService,
   ) {}
 
   async notify(
     userIds: string | string[],
     message: InboxMessage,
-    options: { push?: boolean } = { push: true },
   ): Promise<void> {
     const ids = [...new Set(Array.isArray(userIds) ? userIds : [userIds])];
     if (ids.length === 0) return;
@@ -46,20 +41,6 @@ export class InboxService {
           link: message.link ?? null,
         })),
       );
-      if (options.push !== false) {
-        const tokens = await this.usersService.findFcmTokensForUsers(ids);
-        if (tokens.length) {
-          await this.firebase.sendToMany(
-            tokens,
-            message.title,
-            message.body ?? '',
-            {
-              kind: message.kind,
-              ...(message.link ? { link: message.link } : {}),
-            },
-          );
-        }
-      }
     } catch (err) {
       this.logger.error(`Failed to notify about ${message.kind}`, err as Error);
     }

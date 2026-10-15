@@ -11,7 +11,6 @@ import { CertificateTemplate } from './entities/certificate-template.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { UploadService } from '../upload/upload.service';
 import { EmailService } from '../email/email.service';
-import { FirebaseService } from '../firebase/firebase.service';
 import { UsersService } from '../users/users.service';
 import {
   resolveVariables,
@@ -54,7 +53,6 @@ export class CertificateProcessor extends WorkerHost {
 
     private readonly uploadService: UploadService,
     private readonly emailService: EmailService,
-    private readonly firebaseService: FirebaseService,
     private readonly usersService: UsersService,
   ) {
     super();
@@ -332,15 +330,11 @@ export class CertificateProcessor extends WorkerHost {
             certUrl: signedCertUrl,
           });
 
-          void this.usersService.getFcmToken(entry.user.id).then((token) => {
-            if (token) {
-              void this.firebaseService.sendToDevice(
-                token,
-                `Your series certificate is ready! 🎖️`,
-                `You completed ${entry.sessionsAttended}/${totalSessions} sessions. Tap to download.`,
-                { certId: cert.id, type: 'certificate_ready' },
-              );
-            }
+          void this.inbox.notify(entry.user.id, {
+            kind: 'certificate_ready',
+            title: 'Your series certificate is ready',
+            body: `You completed ${entry.sessionsAttended}/${totalSessions} sessions.`,
+            link: '/profile',
           });
 
           return 'processed';
@@ -428,16 +422,12 @@ export class CertificateProcessor extends WorkerHost {
     });
     await this.certRepo.save(cert);
 
-    void this.inbox.notify(
-      user.id,
-      {
-        kind: 'certificate_ready',
-        title: `Your certificate for ${event.title} is ready`,
-        body: `Code ${certId}`,
-        link: '/profile',
-      },
-      { push: false },
-    );
+    void this.inbox.notify(user.id, {
+      kind: 'certificate_ready',
+      title: `Your certificate for ${event.title} is ready`,
+      body: `Code ${certId}`,
+      link: '/profile',
+    });
 
     const signedCertUrl = await this.uploadService.getSignedUrl(
       certificateUrl,
@@ -448,17 +438,6 @@ export class CertificateProcessor extends WorkerHost {
       name: user.name,
       eventTitle: event.title,
       certUrl: signedCertUrl,
-    });
-
-    void this.usersService.getFcmToken(user.id).then((token) => {
-      if (token) {
-        void this.firebaseService.sendToDevice(
-          token,
-          `Your certificate is ready! 🎖️`,
-          `Your certificate for ${event.title} is available. Tap to download.`,
-          { certId: cert.id, type: 'certificate_ready' },
-        );
-      }
     });
 
     // do not log user names (PII) in production

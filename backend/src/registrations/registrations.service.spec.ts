@@ -194,7 +194,6 @@ describe('RegistrationsService', () => {
         name: 'Alice',
         email: 'alice@example.com',
       }),
-      getFcmToken: jest.fn().mockResolvedValue(null),
     } as any;
     emailService = {
       sendRegistrationConfirmed: jest.fn().mockResolvedValue(undefined),

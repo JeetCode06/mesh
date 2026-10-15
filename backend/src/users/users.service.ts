@@ -224,7 +224,6 @@ export class UsersService {
       email: `deleted_${id}@removed.mesh`,
       password: '',
       roll_number: null,
-      fcm_token: null,
       refreshTokenHash: null,
       department: null,
       is_verified: false,
@@ -235,47 +234,4 @@ export class UsersService {
   async updateInternal(id: string, data: Partial<User>): Promise<void> {
     await this.userRepo.update(id, data as any);
   }
-
-  async updateFcmToken(
-    userId: string,
-    token: string,
-  ): Promise<{ message: string }> {
-    await this.userRepo.update(userId, { fcm_token: token });
-    return { message: 'FCM token updated' };
-  }
-
-  /** Push tokens for a set of users, in one query. */
-  async findFcmTokensForUsers(userIds: string[]): Promise<string[]> {
-    if (userIds.length === 0) return [];
-    const users = await this.userRepo
-      .createQueryBuilder('user')
-      .addSelect('user.fcm_token')
-      .where('user.id IN (:...userIds)', { userIds })
-      .andWhere('user.fcm_token IS NOT NULL')
-      .getMany();
-    return users.map((u) => u.fcm_token).filter((t): t is string => !!t);
-  }
-
-  async findTokensByCollegeId(collegeId: string): Promise<string[]> {
-    const users = await this.userRepo
-      .createQueryBuilder('user')
-      .addSelect('user.fcm_token')
-      .where('user.college_id = :collegeId', { collegeId })
-      .andWhere('user.fcm_token IS NOT NULL')
-      .getMany();
-
-    return users.map((u) => u.fcm_token).filter((t): t is string => t !== null);
-  }
-
-  async getFcmToken(userId: string): Promise<string | null> {
-    const user = await this.userRepo
-      .createQueryBuilder('user')
-      .addSelect('user.fcm_token')
-      .where('user.id = :userId', { userId })
-      .getOne();
-
-    return user?.fcm_token ?? null;
-  }
-
-  // accept optional collegeId to scope cohort tokens
 }

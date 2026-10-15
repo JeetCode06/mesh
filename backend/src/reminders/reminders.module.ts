@@ -5,7 +5,6 @@ import { ConfigModule } from '@nestjs/config';
 import { EventReminder } from './entities/event-reminder.entity';
 import { RemindersService } from './reminders.service';
 import { ReminderProcessor } from './reminder.processor';
-import { FirebaseModule } from '../firebase/firebase.module';
 import { EmailModule } from '../email/email.module';
 import { UsersModule } from '../users/users.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -16,7 +15,6 @@ import { PushSubscription } from '../notifications/entities/push-subscription.en
     ConfigModule,
     TypeOrmModule.forFeature([EventReminder, PushSubscription]),
     BullModule.registerQueue({ name: 'reminders' }),
-    FirebaseModule,
     EmailModule,
     UsersModule,
     NotificationsModule,

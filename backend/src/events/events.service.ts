@@ -30,7 +30,6 @@ import { Registration } from '../registrations/entities/registration.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
 import { ClubsService } from '../clubs/clubs.service';
 import { PaymentsService } from '../payments/payments.service';
-import { FirebaseService } from '../firebase/firebase.service';
 import { UsersService } from '../users/users.service';
 
 /** List views never carry the meeting link; see findForViewer. */
@@ -58,7 +57,6 @@ export class EventsService {
 
     private clubsService: ClubsService,
     private paymentsService: PaymentsService,
-    private firebaseService: FirebaseService,
     private usersService: UsersService,
     private venuesService: VenuesService,
     private inbox: InboxService,
@@ -218,22 +216,14 @@ export class EventsService {
     const saved = await this.eventsRepo.save(event);
 
     if (saved.status === EventStatus.PUBLISHED) this.emitPublished(saved);
-    if (saved.status === EventStatus.PUBLISHED && clubCollege.college?.id) {
-      this.notifyCollege(
-        clubCollege.college.id,
-        `New event: ${saved.title} 🎉`,
-        `${clubCollege.name} just posted a new event. Tap to see details.`,
-        { eventId: saved.id },
-      );
+    if (saved.status === EventStatus.PUBLISHED) {
+      this.notifyClubFollowers(saved, clubCollege.name).catch((err) => {
+        this.logger.error(
+          { err, eventId: saved.id, clubId: saved.club_id },
+          'Failed to notify club followers',
+        );
+      });
     }
-
-    // notifyClubFollowers now uses batch token fetch (see below)
-    this.notifyClubFollowers(saved, clubCollege.name).catch((err) => {
-      this.logger.error(
-        { err, eventId: saved.id, clubId: saved.club_id },
-        'Failed to notify club followers',
-      );
-    });
 
     return saved;
   }
@@ -850,19 +840,15 @@ export class EventsService {
 
     if (!wasPublished && saved.status === EventStatus.PUBLISHED) {
       this.emitPublished(saved);
-      // Reload club relation for notification
-      const full = await this.eventsRepo.findOne({
-        where: { id },
-        relations: ['club', 'club.college'],
-      });
-      if (full?.club?.college?.id) {
-        this.notifyCollege(
-          full.club.college.id,
-          `New event: ${saved.title} 🎉`,
-          `${full.club.name} just published a new event. Tap to see details.`,
-          { eventId: saved.id },
-        );
-      }
+      this.notifyClubFollowers(
+        saved,
+        event.club?.name ?? 'A club you follow',
+      ).catch((err) =>
+        this.logger.error(
+          { err, eventId: saved.id },
+          'Failed to notify club followers',
+        ),
+      );
     }
 
     return saved;
@@ -919,41 +905,6 @@ export class EventsService {
     return { message: 'Event cancelled successfully', refunded };
   }
 
-  // SUPERADMIN is permitted to fetch attendees
-  async getAttendees(eventId: string, requesterId: string) {
-    const event = await this.eventsRepo.findOne({
-      where: { id: eventId },
-      relations: ['club', 'registrations', 'registrations.user'],
-    });
-    if (!event) throw new NotFoundException('Event not found');
-
-    if (
-      !(await isEventOrganiser(this.eventsRepo.manager, event, requesterId))
-    ) {
-      throw new ForbiddenException('Only the organisers can see attendees.');
-    }
-
-    const attendees = event.registrations.filter(
-      (r) =>
-        r.status === RegistrationStatus.ATTENDED ||
-        r.status === RegistrationStatus.CONFIRMED,
-    );
-    return {
-      event: event.title,
-      total_confirmed: attendees.filter(
-        (r) => r.status === RegistrationStatus.CONFIRMED,
-      ).length,
-      total_attended: attendees.filter(
-        (r) => r.status === RegistrationStatus.ATTENDED,
-      ).length,
-      attendees: attendees.map((r) => ({
-        name: r.user.name,
-        status: r.status,
-        checked_in_at: r.checked_in_at,
-      })),
-    };
-  }
-
   /** Pushes "details changed" to everyone confirmed for the event. */
   private async notifyRegistrantsOfChange(event: Event): Promise<void> {
     try {
@@ -975,30 +926,7 @@ export class EventsService {
     }
   }
 
-  private notifyCollege(
-    collegeId: string,
-    title: string,
-    body: string,
-    data: Record<string, string>,
-  ): void {
-    this.usersService
-      .findTokensByCollegeId(collegeId)
-      .then((tokens) => {
-        if (tokens.length > 0) {
-          this.firebaseService.sendToMany(tokens, title, body, data);
-        }
-      })
-      .catch((err) => {
-        this.logger.error(
-          `Failed to fetch FCM tokens for college ${collegeId}: ${(err as Error).message}`,
-        );
-      });
-  }
-
-  /**
-   * batch FCM token fetch instead of N+1 queries.
-   * Uses findTokensByCollegeId-style batch query via user IDs.
-   */
+  /** Followers of the club hear about a new event in their inbox. */
   private async notifyClubFollowers(
     event: Event,
     clubName: string,
@@ -1007,28 +935,10 @@ export class EventsService {
       event.club_id,
     );
     if (followerUserIds.length === 0) return;
-
-    const tokens =
-      await this.usersService.findFcmTokensForUsers(followerUserIds);
-
-    if (tokens.length === 0) return;
-
-    const title = `New Event from ${clubName}`;
-    const body = event.title;
-
-    this.firebaseService.sendToMany(tokens, title, body, {
-      type: 'NEW_EVENT_FROM_FOLLOWED_CLUB',
-      eventId: event.id,
-      clubId: event.club_id,
+    await this.inbox.notify(followerUserIds, {
+      kind: 'club_new_event',
+      title: `New from ${clubName}: ${event.title}`,
+      link: `/events/${event.id}`,
     });
-
-    this.logger.log(
-      {
-        eventId: event.id,
-        clubId: event.club_id,
-        followerCount: tokens.length,
-      },
-      'FCM sent to club followers',
-    );
   }
 }

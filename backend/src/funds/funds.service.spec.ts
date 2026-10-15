@@ -241,7 +241,6 @@ describe('FundsService', () => {
       expect(inbox.notify).toHaveBeenCalledWith(
         ['lead', 'treasurer'],
         expect.objectContaining({ title: 'Expense claim: ₹250' }),
-        { push: false },
       );
     });
 

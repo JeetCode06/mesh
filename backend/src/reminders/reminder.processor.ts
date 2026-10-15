@@ -4,7 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Job } from 'bullmq';
 import { EventReminder } from './entities/event-reminder.entity';
-import { FirebaseService } from '../firebase/firebase.service';
+import { InboxService } from '../inbox/inbox.service';
 import { EmailService } from '../email/email.service';
 import { UsersService } from '../users/users.service';
 import { WebPushService } from '../notifications/web-push.service';
@@ -23,7 +23,7 @@ export class ReminderProcessor extends WorkerHost {
     @InjectRepository(PushSubscription)
     private readonly pushSubRepo: Repository<PushSubscription>,
 
-    private readonly firebaseService: FirebaseService,
+    private readonly inbox: InboxService,
     private readonly emailService: EmailService,
     private readonly usersService: UsersService,
     private readonly webPushService: WebPushService,
@@ -79,26 +79,14 @@ export class ReminderProcessor extends WorkerHost {
 
     let sent = false;
 
-    // ── FCM push ─────────────────────────────────────────────────────────────
-    const fcmToken = await this.usersService.getFcmToken(userId);
-    if (fcmToken) {
-      try {
-        await this.firebaseService.sendToDevice(fcmToken, pushTitle, pushBody, {
-          type: 'event_reminder',
-          registrationId,
-          reminderType,
-          eventStartTime,
-        });
-        sent = true;
-        this.logger.log(
-          `FCM reminder sent to user ${userId} for "${eventTitle}" (${label})`,
-        );
-      } catch (err: unknown) {
-        this.logger.warn(
-          `FCM reminder failed for user ${userId}: ${(err as Error).message}`,
-        );
-      }
-    }
+    // ── Inbox ─────────────────────────────────────────────────────────────────
+    await this.inbox.notify(userId, {
+      kind: 'event_reminder',
+      title: pushTitle,
+      body: pushBody,
+      link: `/tickets/${registrationId}`,
+    });
+    sent = true;
 
     // ── Web Push (PWA support via VAPID) ────────────────────────
     const pushSubscriptions = await this.pushSubRepo.find({

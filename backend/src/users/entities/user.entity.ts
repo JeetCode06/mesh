@@ -54,11 +54,6 @@ export class User {
   @Column({ nullable: true })
   avatar_url: string;
 
-  // Device token stored by the Flutter app on login — used for push notifications
-  // select: false — never returned in API responses
-  @Column({ type: 'varchar', nullable: true, select: false })
-  fcm_token: string | null;
-
   // 4.1 — cohort fields for Faculty Advisor routing and cohort broadcasts
   @Column({ nullable: true, type: 'varchar' })
   department: string | null;
