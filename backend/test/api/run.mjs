@@ -32,6 +32,7 @@ process.env.MESH_API_URL = `http://localhost:${PORT}/api/v1`;
 
 const { results } = await import('./lib.mjs');
 const { seed, scenario } = await import('./setup.mjs');
+const { checkSchema } = await import('./schema.mjs');
 
 const db = () =>
   new pg.Client({
@@ -78,6 +79,11 @@ const pushCertDir = pushCertificate();
 if (pushCertDir) process.env.MESH_TEST_PUSH_CERTS = pushCertDir;
 const vapid = webpush.generateVAPIDKeys();
 
+// Razorpay goes to a stand-in the Razorpay suite runs on this port.
+process.env.MESH_TEST_RAZORPAY_PORT ??= String(Number(PORT) + 1);
+process.env.MESH_TEST_RAZORPAY_KEY_SECRET = 'mesh_test_key_secret';
+process.env.MESH_TEST_RAZORPAY_WEBHOOK_SECRET = 'mesh_test_webhook_secret';
+
 const testEnv = {
   DB_NAME,
   PORT,
@@ -91,6 +97,11 @@ const testEnv = {
   VAPID_PUBLIC_KEY: vapid.publicKey,
   VAPID_PRIVATE_KEY: vapid.privateKey,
   VAPID_EMAIL: 'tests@mesh.local',
+  RAZORPAY_KEY_ID: 'rzp_test_mesh',
+  RAZORPAY_KEY_SECRET: process.env.MESH_TEST_RAZORPAY_KEY_SECRET,
+  RAZORPAY_WEBHOOK_SECRET: process.env.MESH_TEST_RAZORPAY_WEBHOOK_SECRET,
+  RAZORPAY_WEBHOOK_IPS: '',
+  RAZORPAY_API_URL: `http://localhost:${process.env.MESH_TEST_RAZORPAY_PORT}`,
   ...(pushCertDir ? { NODE_EXTRA_CA_CERTS: join(pushCertDir, 'cert.pem') } : {}),
 };
 
@@ -101,6 +112,8 @@ try {
   await resetDatabase(true);
   run('npm run migration:run', { DB_NAME });
   if (!flag('--no-build') || !existsSync(join(backend, 'dist', 'main.js'))) run('npm run build');
+  console.log('\n── schema');
+  await checkSchema(backend, DB_NAME);
 
   console.log(`▶ Starting the API on port ${PORT} (log: test/api/api.log)`);
   const log = createWriteStream(join(here, 'api.log'));

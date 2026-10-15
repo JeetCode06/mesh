@@ -742,12 +742,18 @@ export class RegistrationsService {
       const registrationRepo = queryRunner.manager.getRepository(Registration);
       const eventRepo = queryRunner.manager.getRepository(Event);
 
-      // Use pessimistic_write lock to prevent concurrent confirmation
-      const registration = await registrationRepo.findOne({
+      // Lock the row against concurrent confirmation. Postgres can't lock
+      // through the outer joins relations add, so load those after.
+      const locked = await registrationRepo.findOne({
         where: { razorpay_order_id: orderId },
-        relations: ['user', 'event'],
         lock: { mode: 'pessimistic_write' },
       });
+      const registration = locked
+        ? await registrationRepo.findOne({
+            where: { id: locked.id },
+            relations: ['user', 'event'],
+          })
+        : null;
       if (!registration) {
         await queryRunner.commitTransaction();
         return null;
@@ -886,11 +892,12 @@ export class RegistrationsService {
       }
       const wasConfirmed =
         registration.status === RegistrationStatus.CONFIRMED || heldForUpi;
-      // Money paid straight to the club has to be refunded by the club.
+      // A paid ticket's money goes back through the club's treasurers.
       const refundDue =
         registration.status === RegistrationStatus.CONFIRMED &&
-        registration.payment_method === 'UPI' &&
-        !!registration.payment_confirmed_at;
+        ((registration.payment_method === 'UPI' &&
+          !!registration.payment_confirmed_at) ||
+          registration.payment_method === 'RAZORPAY');
       const paidPaise = Math.round(
         Number(registration.price_at_registration ?? 0) * 100,
       );
@@ -997,7 +1004,10 @@ export class RegistrationsService {
         void this.notifyTreasurers(registration.event, userId, (who) => ({
           kind: 'refund_due',
           title: `Refund due: ${registration.event.title}`,
-          body: `${who} cancelled a ticket they paid ₹${(paidPaise / 100).toFixed(2)} for over UPI (${registration.payment_ref}). Send it back and record the refund in the ledger.`,
+          body:
+            registration.payment_method === 'UPI'
+              ? `${who} cancelled a ticket they paid ₹${(paidPaise / 100).toFixed(2)} for over UPI (${registration.payment_ref}). Send it back and record the refund in the ledger.`
+              : `${who} cancelled a ticket they paid ₹${(paidPaise / 100).toFixed(2)} for through Razorpay. Refund it from the Razorpay dashboard if your policy allows.`,
         }));
       }
 

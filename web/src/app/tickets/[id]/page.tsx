@@ -10,6 +10,7 @@ import { useToast } from "@/components/toast";
 import { Button } from "@/components/button";
 import type { Registration } from "@/lib/api/types";
 import { UpiPayPanel } from "@/components/upi-pay-panel";
+import { RazorpayPayButton } from "@/components/razorpay-pay-button";
 
 function formatDateTime(iso: string) {
   return new Date(iso).toLocaleDateString("en-IN", {
@@ -124,13 +125,16 @@ export default function TicketDetailPage() {
           <UpiPayPanel registrationId={ticket.id} onChange={(p) => !p && router.push("/tickets")} />
         )}
 
-        {/* Status banner for pending payment */}
-        {ticket.payment_method !== "UPI" && (ticket.status === "PENDING_PAYMENT" || ticket.status === "PENDING") && (
-          <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3.5">
-            <p className="text-sm font-semibold text-amber-800">Payment pending</p>
-            <p className="mt-0.5 text-xs text-amber-700">
-              Your spot is reserved. Complete payment to confirm your registration.
-            </p>
+        {/* Paid through Razorpay */}
+        {ticket.payment_method === "RAZORPAY" && ticket.status === "PENDING" && (
+          <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3.5 flex items-center gap-3">
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-amber-800">Payment pending</p>
+              <p className="mt-0.5 text-xs text-amber-700">
+                Pay within 30 minutes of registering to get your seat; after that the registration lapses.
+              </p>
+            </div>
+            <RazorpayPayButton registrationId={ticket.id} onPaid={() => window.location.reload()} />
           </div>
         )}
 

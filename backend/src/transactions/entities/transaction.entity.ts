@@ -23,8 +23,9 @@ export class Transaction {
   @Column({ type: 'decimal', precision: 10, scale: 2 })
   amount: number;
 
-  @Column({ nullable: true })
-  gateway_txn_id: string; // Razorpay payment ID
+  /** Razorpay payment id; unique, so a payment is recorded once. */
+  @Column({ nullable: true, unique: true })
+  gateway_txn_id: string;
 
   // track Razorpay refund ID to prevent duplicate refunds
   @Column({ nullable: true, unique: true })

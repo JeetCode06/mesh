@@ -3,7 +3,6 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { RegistrationsService } from '../registrations/registrations.service';
-import { UPIService } from '../payments/upi.service';
 import { EmailService } from '../email/email.service';
 
 /**
@@ -18,7 +17,6 @@ export class SchedulerService {
 
   constructor(
     private readonly registrationsService: RegistrationsService,
-    private readonly upiService: UPIService,
     private readonly emailService: EmailService,
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
@@ -38,18 +36,6 @@ export class SchedulerService {
       await this.registrationsService.expireStalePendingRegistrations();
     } catch (err: unknown) {
       this.logger.error('Stale pending-registration expiry job failed', err);
-    }
-  }
-
-  @Cron(CronExpression.EVERY_10_MINUTES)
-  async handleUpiTransactionExpiry(): Promise<void> {
-    try {
-      const expired = await this.upiService.cleanupExpiredTransactions();
-      if (expired > 0) {
-        this.logger.log(`Expired ${expired} stale Razorpay-UPI transaction(s)`);
-      }
-    } catch (err: unknown) {
-      this.logger.error('Razorpay-UPI transaction expiry job failed', err);
     }
   }
 

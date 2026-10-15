@@ -50,6 +50,14 @@ address push services can reach). People then turn notifications on from
 their inbox. Keep the same keys afterwards; new keys make every browser
 subscribe again.
 
+Optional: online payments through Razorpay. Most clubs take money straight
+to their own UPI ID (set in club settings) and need nothing here. For clubs
+without one, a Razorpay account lets them take cards, UPI and netbanking: set
+`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`, and in
+the Razorpay dashboard add a webhook to
+`https://<your domain>/api/v1/payments/razorpay/webhook` for
+`payment.captured`. Razorpay needs a registered business to go live.
+
 ## 3. Start
 
 ```bash

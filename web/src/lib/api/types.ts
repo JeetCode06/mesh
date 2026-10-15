@@ -170,22 +170,6 @@ export interface Registration {
   };
 }
 
-export interface UPIInitiateResult {
-  transaction_id: string;
-  payment_link: string;
-  order_id: string;
-  amount: number;
-  expires_at: string;
-  status: "PENDING" | "CONFIRMED";
-}
-
-export interface UPIStatusResult {
-  transaction_id: string;
-  status: string;
-  message: string;
-  confirmed_at?: string;
-}
-
 export type ClubModule =
   | "recruitment"
   | "polls"

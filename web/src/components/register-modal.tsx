@@ -2,13 +2,13 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { initiateUpiPayment } from "@/lib/api/registrations";
 import { registerForEvent } from "@/lib/api/events";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/button";
 import { FormFields, firstMissing } from "@/components/form-fields";
 import { UpiPayPanel } from "@/components/upi-pay-panel";
+import { RazorpayPayButton } from "@/components/razorpay-pay-button";
 import type { Event, FormAnswers } from "@/lib/api/types";
 
 type Step = "form" | "pay" | "upi" | "done";
@@ -28,7 +28,6 @@ export function RegisterModal({ event, onClose }: { event: Event; onClose: () =>
   const [answers, setAnswers] = useState<FormAnswers>({});
   const [loading, setLoading] = useState(false);
   const [outcome, setOutcome] = useState<{ title: string; body: string; ticketId?: string } | null>(null);
-  const [paymentLink, setPaymentLink] = useState<string | null>(null);
   const [registrationId, setRegistrationId] = useState<string | null>(null);
   const inflight = useRef(false);
 
@@ -67,8 +66,6 @@ export function RegisterModal({ event, onClose }: { event: Event; onClose: () =>
         return;
       }
       // Paid through Razorpay, where the server has it set up.
-      const upi = await initiateUpiPayment(result.id);
-      setPaymentLink(upi.payment_link);
       setStep("pay");
     } catch (err) {
       toast(extractErrorMessage(err), "error");
@@ -141,17 +138,20 @@ export function RegisterModal({ event, onClose }: { event: Event; onClose: () =>
           <>
             <h2 className="text-[17px] font-bold text-text-primary">Complete your payment</h2>
             <p className="mt-1.5 text-sm text-text-secondary">
-              Pay <span className="font-semibold text-text-primary">₹{Number(event.price).toFixed(0)}</span> to confirm your seat.
+              Pay <span className="font-semibold text-text-primary">₹{Number(event.price).toFixed(0)}</span> by card, UPI or
+              netbanking within 30 minutes to get your seat.
             </p>
             <div className="mt-6 flex gap-3">
-              {paymentLink && (
-                <Button variant="outline" onClick={() => window.open(paymentLink, "_blank", "noopener,noreferrer")} className="flex-1">
-                  Open payment page
-                </Button>
-              )}
-              <Button onClick={() => router.push(registrationId ? `/tickets/${registrationId}` : "/tickets")} className="flex-1">
-                View my ticket
+              <Button variant="outline" onClick={() => router.push(registrationId ? `/tickets/${registrationId}` : "/tickets")} className="flex-1">
+                Later
               </Button>
+              {registrationId && (
+                <RazorpayPayButton
+                  registrationId={registrationId}
+                  onPaid={() => router.push(`/tickets/${registrationId}`)}
+                  className="flex-1"
+                />
+              )}
             </div>
           </>
         )}

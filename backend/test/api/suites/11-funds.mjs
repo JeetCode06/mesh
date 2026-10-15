@@ -21,8 +21,10 @@ for (const tok of [lead, member]) {
 // ── Without any payment set up
 const club0 = (await call('GET', `/clubs/${demo.id}`, lead)).data;
 await call('PATCH', `/clubs/${demo.id}/settings`, lead, { ...club0.settings, upi_id: undefined, modules: { ...club0.settings.modules, funds: false } });
+// The test server has Razorpay keys, so a club without a UPI ID falls back to it.
 const none = await call('POST', '/registrations', member, { eventId: hack.id });
-check('paid events refuse when the club has no payment method', none.status === 400, `(${none.status}) ${JSON.stringify(none.data?.message ?? none.data).slice(0, 90)}`);
+check('without a UPI ID, paid events go through the server’s Razorpay', none.status === 201 && none.data.payment_method === 'RAZORPAY' && none.data.status === 'PENDING', `(${none.status}) ${JSON.stringify(none.data).slice(0, 90)}`);
+await call('DELETE', `/registrations/${none.data.id}`, member);
 
 // ── Turn on funds with a UPI ID
 const set = await call('PATCH', `/clubs/${demo.id}/settings`, lead, { ...club0.settings, upi_id: 'democlub@okaxis', modules: { ...club0.settings.modules, funds: true } });

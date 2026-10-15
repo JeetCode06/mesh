@@ -22,8 +22,8 @@ export function getCorrelationId(): string | undefined {
 /**
  * CorrelationIdMiddleware
  *
- * Runs first on every request (registered before RawBodyMiddleware and
- * bodyParser in AppModule.configure()). Responsibilities:
+ * Runs first on every request (registered first in AppModule.configure()).
+ * Responsibilities:
  *
  * 1. Honour an incoming X-Request-ID header from an upstream proxy or the
  *    Flutter client (allows end-to-end tracing across services).

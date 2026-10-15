@@ -11,7 +11,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
-import * as bodyParser from 'body-parser';
 import { randomUUID } from 'crypto';
 import type { IncomingMessage } from 'http';
 import type { ServerResponse } from 'http';
@@ -36,7 +35,6 @@ import { CertificatesModule } from './certificates/certificates.module';
 import { SeedModule } from './seed/seed.module';
 import { WaitlistModule } from './waitlist/waitlist.module';
 import { HealthModule } from './health/health.module';
-import { RawBodyMiddleware } from './common/middleware/raw-body.middleware';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { AppVersionMiddleware } from './common/middleware/app-version.middleware';
 import { ActivityPointsModule } from './activity-points/activity-points.module';
@@ -214,24 +212,9 @@ export class AppModule implements NestModule {
     consumer
       .apply(AppVersionMiddleware)
       .exclude(
-        { path: 'payments/webhook', method: RequestMethod.POST },
+        { path: 'payments/razorpay/webhook', method: RequestMethod.POST },
         { path: 'operators/(.*)', method: RequestMethod.ALL },
       )
-      .forRoutes({ path: '*path', method: RequestMethod.ALL });
-
-    consumer
-      .apply(RawBodyMiddleware)
-      .forRoutes({ path: 'payments/webhook', method: RequestMethod.POST });
-
-    consumer
-      .apply(
-        bodyParser.json({
-          verify: (req: any) => {
-            if (req._rawBodyParsed) throw new Error('skip');
-          },
-        }),
-      )
-      .exclude({ path: 'payments/webhook', method: RequestMethod.POST })
       .forRoutes({ path: '*path', method: RequestMethod.ALL });
   }
 }

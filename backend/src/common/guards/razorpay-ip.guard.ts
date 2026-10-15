@@ -11,7 +11,7 @@ import type { Request } from 'express';
 /**
  * S.7 — RazorpayIpGuard
  *
- * Defence-in-depth for POST /payments/webhook. The HMAC signature check is the
+ * Defence-in-depth for POST /payments/razorpay/webhook. The HMAC signature check is the
  * primary security control; this guard is a secondary layer that rejects
  * requests that don't originate from Razorpay's published IP ranges before the
  * HMAC computation is even attempted.

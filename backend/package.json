@@ -51,7 +51,6 @@
     "@nestjs/websockets": "^11.1.17",
     "@sentry/node": "^10.42.0",
     "bcrypt": "^6.0.0",
-    "body-parser": "^2.2.2",
     "bullmq": "^5.70.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.4",

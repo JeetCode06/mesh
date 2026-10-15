@@ -29,7 +29,17 @@ async function bootstrap(): Promise<void> {
 
   // limit request payload size to prevent DoS attacks
   // 10 MB limit for JSON/form data, 50 MB for file uploads
-  app.use(express.json({ limit: '10mb' }));
+  app.use(
+    express.json({
+      limit: '10mb',
+      // Razorpay signs the exact bytes it sends, so keep them for the webhook.
+      verify: (req: express.Request & { rawBody?: Buffer }, _res, buf) => {
+        if (req.originalUrl.endsWith('/payments/razorpay/webhook')) {
+          req.rawBody = buf;
+        }
+      },
+    }),
+  );
   app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
   app.useLogger(app.get(Logger));

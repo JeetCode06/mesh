@@ -30,6 +30,7 @@ const ICONS: Record<string, string> = {
   payment_not_found: "⚠️",
   payment_to_check: "💸",
   refund_due: "💸",
+  payment_refunded: "💸",
   reimbursement_requested: "🧾",
   team_invite: "👥",
   team_joined: "👥",
