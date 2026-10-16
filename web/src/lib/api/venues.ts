@@ -17,3 +17,9 @@ export async function checkRoom(
   });
   return res.data.data;
 }
+
+/** Adds a room at your college (club leads and core teams); the building is created if new. */
+export async function addRoom(input: { building: string; name: string; capacity?: number }): Promise<{ id: string }> {
+  const res = await apiClient.post<ApiEnvelope<{ id: string }>>("/venues/rooms", input);
+  return res.data.data;
+}

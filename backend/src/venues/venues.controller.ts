@@ -1,8 +1,15 @@
 import {
   BadRequestException,
+  Body,
   Controller,
+  Delete,
+  ForbiddenException,
   Get,
+  HttpCode,
+  HttpStatus,
+  Param,
   ParseUUIDPipe,
+  Post,
   Query,
   Req,
   UseGuards,
@@ -12,6 +19,8 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { VenuesService } from './venues.service';
 import { CollegesService } from '../colleges/colleges.service';
+import { OperatorGuard } from '../operators/operator.guard';
+import { AddRoomDto } from './dto/add-room.dto';
 
 @ApiTags('Venues')
 @ApiBearerAuth()
@@ -28,6 +37,24 @@ export class VenuesController {
   async list(@Req() req: Request) {
     const college = await this.colleges.forUser(req.user!.id);
     return this.venues.list(college?.id ?? null);
+  }
+
+  @Post('rooms')
+  @ApiOperation({ summary: "Add a room at the caller's college (organisers)" })
+  async addRoom(@Req() req: Request, @Body() dto: AddRoomDto) {
+    const college = await this.colleges.forUser(req.user!.id);
+    if (!college) {
+      throw new ForbiddenException('Rooms belong to a college.');
+    }
+    return this.venues.addRoom(college.id, req.user!.id, dto);
+  }
+
+  @Delete('rooms/:roomId')
+  @UseGuards(OperatorGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Remove a room added by mistake (operators)' })
+  async removeRoom(@Param('roomId', ParseUUIDPipe) roomId: string) {
+    await this.venues.removeRoom(roomId);
   }
 
   @Get('availability')

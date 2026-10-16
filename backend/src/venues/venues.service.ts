@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
 import { VenueBuilding, VenueRoom } from './entities/venue.entity';
@@ -36,6 +41,66 @@ export class VenuesService {
       b.rooms.sort((x, y) => x.name.localeCompare(y.name));
     }
     return buildings;
+  }
+
+  /**
+   * Adds a room (and its building, if new) at a college. Organisers there
+   * keep the list current; a college added by students starts with none.
+   */
+  async addRoom(
+    collegeId: string,
+    userId: string,
+    dto: { building: string; name: string; capacity?: number },
+  ): Promise<VenueRoom> {
+    await this.assertOrganiserAt(collegeId, userId);
+    const buildingName = dto.building.trim();
+    const roomName = dto.name.trim();
+    let building = await this.buildings.findOne({
+      where: { college_id: collegeId, name: buildingName },
+      withDeleted: true,
+    });
+    if (!building) {
+      building = await this.buildings.save(
+        this.buildings.create({ college_id: collegeId, name: buildingName }),
+      );
+    } else if (building.deleted_at) {
+      await this.buildings.restore(building.id);
+    }
+    const existing = await this.rooms.findOne({
+      where: { building_id: building.id, name: roomName },
+    });
+    if (existing) {
+      throw new ConflictException(`${buildingName} already has ${roomName}.`);
+    }
+    const room = await this.rooms.save(
+      this.rooms.create({
+        building_id: building.id,
+        name: roomName,
+        capacity: dto.capacity ?? null,
+      }),
+    );
+    return this.findRoom(room.id);
+  }
+
+  /** Operators remove rooms added by mistake; events keep their history. */
+  async removeRoom(id: string): Promise<void> {
+    await this.findRoom(id);
+    await this.rooms.softDelete(id);
+  }
+
+  /** Leads and core team of any club at the college. */
+  private async assertOrganiserAt(collegeId: string, userId: string) {
+    const rows: unknown[] = await this.rooms.query(
+      `SELECT 1 FROM club_memberships m JOIN clubs c ON c.id = m.club_id
+        WHERE m.user_id = $1 AND c.college_id = $2 AND m.deleted_at IS NULL
+          AND m.role IN ('lead', 'core') LIMIT 1`,
+      [userId, collegeId],
+    );
+    if (rows.length === 0) {
+      throw new ForbiddenException(
+        "Rooms are added by the leads and core teams of your college's clubs.",
+      );
+    }
   }
 
   async findRoom(id: string): Promise<VenueRoom> {

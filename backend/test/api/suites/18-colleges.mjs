@@ -103,3 +103,17 @@ const pub = (await call('GET', `/public/events?college=${added.slug}`)).data;
 check('so does the public API', pub.length === 1 && pub[0].college?.slug === added.slug);
 const publicClub = (await call('GET', `/clubs/${club.data.id}`)).data;
 check('a club page names its college, publicly only', publicClub.college?.slug === added.slug && !('settings' in publicClub.college));
+
+// ── Students keep their college's room list
+const roomBody = { building: 'Main Block', name: 'Seminar Hall 1', capacity: 120 };
+const newRoom = await call('POST', '/venues/rooms', firstAgain, roomBody);
+check('a club lead adds a room at their college', newRoom.status === 201 && newRoom.data.name === 'Seminar Hall 1', `(${newRoom.status})`);
+check('a student who runs no club cannot', (await call('POST', '/venues/rooms', second.token, { ...roomBody, name: 'Lab 2' })).status === 403);
+check('the same room twice is refused', (await call('POST', '/venues/rooms', firstAgain, roomBody)).status === 409);
+const listed = (await call('GET', '/venues', second.token)).data;
+check('everyone at the college sees it', listed[0]?.name === 'Main Block' && listed[0].rooms.some((r) => r.id === newRoom.data.id));
+check("other colleges don't", !(await call('GET', '/venues', operator)).data.some((b) => b.rooms.some((r) => r.id === newRoom.data.id)));
+const booked = await call('POST', '/events', firstAgain, { ...base, title: 'Seminar', startTime: at(21, 10), endTime: at(21, 12), venueRoomId: newRoom.data.id });
+check('and it can be booked', booked.status === 201 && booked.data.venue?.includes('Seminar Hall 1'), `(${booked.status}) ${booked.data?.venue}`);
+check('only operators remove rooms', (await call('DELETE', `/venues/rooms/${newRoom.data.id}`, firstAgain)).status === 403);
+check('operators can', (await call('DELETE', `/venues/rooms/${newRoom.data.id}`, operator)).status === 204);

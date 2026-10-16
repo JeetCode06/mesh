@@ -27,6 +27,7 @@ import type {
 } from "@/lib/api/types";
 import { Switch } from "@/components/switch";
 import { useMeta } from "@/lib/meta/meta-context";
+import { AddRoom } from "@/components/add-room";
 
 interface Props {
   event?: Event;
@@ -358,7 +359,7 @@ export function EventForm({ event, preset }: Props) {
             </div>
           )}
           <div className="flex gap-2">
-            {(["room", "other", "online"] as Where[]).filter((w) => w !== "room" || rooms.length > 0).map((w) => (
+            {(["room", "other", "online"] as Where[]).map((w) => (
               <button
                 key={w}
                 type="button"
@@ -389,6 +390,14 @@ export function EventForm({ event, preset }: Props) {
               {clashes && clashes.length === 0 && form.venueRoomId && (
                 <p className="text-xs text-emerald-700">Free at that time.</p>
               )}
+              <AddRoom
+                buildings={venues}
+                onAdded={(roomId) => {
+                  void getVenues()
+                    .then(setVenues)
+                    .then(() => set("venueRoomId", roomId));
+                }}
+              />
             </>
           )}
           {form.where === "other" && (
