@@ -9,6 +9,8 @@ import { getEvent, getEventRegistrations } from "@/lib/api/events";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/button";
 import type { ApiEnvelope, Event } from "@/lib/api/types";
+import { getCertificateFonts, type CertificateFontInfo } from "@/lib/api/certificates";
+import { certificateFont, certificateFontFamily, loadCertificateFont } from "@/lib/certificate-fonts";
 
 /** Mirrors the backend's CertificateField; positions are in image pixels. */
 interface CertField {
@@ -20,6 +22,8 @@ interface CertField {
   align: "left" | "center" | "right";
   bold: boolean;
   width: number;
+  /** A key from GET /certificate-fonts; Helvetica when missing. */
+  font?: string;
 }
 
 const VARIABLES: Array<{ value: string; label: string }> = [
@@ -33,7 +37,7 @@ const VARIABLES: Array<{ value: string; label: string }> = [
   { value: "year", label: "Year" },
 ];
 
-const FONT = (f: CertField, size = f.fontSize) => `${f.bold ? "bold " : ""}${size}px Helvetica, Arial, sans-serif`;
+const FONT = (f: CertField, size = f.fontSize) => certificateFont(f.font, f.bold, size);
 
 export default function CertificateDesignerPage() {
   const { state } = useAuth();
@@ -54,6 +58,26 @@ export default function CertificateDesignerPage() {
   const stageRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ index: number; dx: number; dy: number } | null>(null);
   const [stageWidth, setStageWidth] = useState(0);
+  const [fonts, setFonts] = useState<CertificateFontInfo[]>([]);
+  // Bumped as fonts arrive, so text is measured again in the real font.
+  const [fontsReady, setFontsReady] = useState(0);
+
+  useEffect(() => {
+    getCertificateFonts()
+      .then((list) => {
+        setFonts(list);
+        // Regular weights for the picker; each shows its name in itself.
+        void Promise.all(list.map((font) => loadCertificateFont(font))).then(() => setFontsReady((n) => n + 1));
+      })
+      .catch(() => {});
+  }, []);
+
+  // Bold weights as fields ask for them (not on every drag).
+  const boldFonts = [...new Set(fields.filter((fd) => fd.bold).map((fd) => fd.font ?? "helvetica"))].sort().join(",");
+  useEffect(() => {
+    const wanted = boldFonts ? boldFonts.split(",").map((key) => fonts.find((ft) => ft.key === key)) : [];
+    void Promise.all(wanted.map((ft) => (ft ? loadCertificateFont(ft, true) : undefined))).then(() => setFontsReady((n) => n + 1));
+  }, [boldFonts, fonts]);
 
   // Text on the canvas is drawn at the size it will have in the PDF.
   useEffect(() => {
@@ -124,7 +148,9 @@ export default function CertificateDesignerPage() {
       if (ctx.measureText(samples[f.variable] ?? "").width > f.width) out.add(i);
     });
     return out;
-  }, [fields, samples]);
+    // fontsReady: measure again once the real fonts have loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fields, samples, fontsReady]);
 
   function update(i: number, patch: Partial<CertField>) {
     setFields((prev) => prev.map((f, j) => (j === i ? { ...f, ...patch } : f)));
@@ -314,8 +340,39 @@ export default function CertificateDesignerPage() {
                     <button key={a} type="button" onClick={() => update(selected, { align: a })} className={`h-9 flex-1 rounded-lg border text-xs capitalize ${f.align === a ? "border-primary text-primary" : "border-divider text-text-secondary"}`}>{a}</button>
                   ))}
                 </div>
+                {fonts.length > 0 && (
+                  <div>
+                    <p className="text-xs text-text-secondary">Font</p>
+                    <div className="mt-1 grid max-h-56 grid-cols-1 gap-1 overflow-y-auto pr-1">
+                      {fonts.map((ft) => {
+                        const active = (f.font ?? "helvetica") === ft.key;
+                        return (
+                          <button
+                            key={ft.key}
+                            type="button"
+                            title={ft.description}
+                            onClick={() => update(selected, { font: ft.key, bold: ft.bold ? f.bold : false })}
+                            className={`flex items-baseline justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left ${active ? "border-primary bg-primary/5" : "border-divider hover:border-primary/40"}`}
+                          >
+                            <span className="truncate text-[15px] text-text-primary" style={{ fontFamily: certificateFontFamily(ft.key) }}>
+                              {ft.label}
+                            </span>
+                            <span className="shrink-0 text-[10px] text-text-secondary">{ft.description}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 <label className="flex items-center gap-2 text-xs text-text-secondary">
-                  <input type="checkbox" checked={f.bold} onChange={(e) => update(selected, { bold: e.target.checked })} /> Bold
+                  <input
+                    type="checkbox"
+                    checked={f.bold}
+                    disabled={fonts.find((ft) => ft.key === (f.font ?? "helvetica"))?.bold === false}
+                    onChange={(e) => update(selected, { bold: e.target.checked })}
+                  />{" "}
+                  Bold
+                  {fonts.find((ft) => ft.key === (f.font ?? "helvetica"))?.bold === false && <span>(this font has no bold)</span>}
                 </label>
                 {overflowing.has(selected) && (
                   <p className="text-xs text-red-600">The longest text does not fit; widen the box or lower the size.</p>

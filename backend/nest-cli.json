@@ -4,7 +4,7 @@
   "sourceRoot": "src",
   "compilerOptions": {
     "deleteOutDir": true,
-    "assets": ["email/templates/**/*"],
+    "assets": ["email/templates/**/*", "certificates/fonts/**/*"],
     "watchAssets": true
   }
 }

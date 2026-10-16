@@ -17,6 +17,7 @@ import { User } from '../users/entities/user.entity';
 import { UploadModule } from '../upload/upload.module';
 import { EmailModule } from '../email/email.module';
 import { UsersModule } from '../users/users.module';
+import { CertificateFontsController } from './certificate-fonts.controller';
 
 @Module({
   imports: [
@@ -48,7 +49,11 @@ import { UsersModule } from '../users/users.module';
     EmailModule,
     UsersModule,
   ],
-  controllers: [CertificateVerifyController, CertificatesController],
+  controllers: [
+    CertificateVerifyController,
+    CertificatesController,
+    CertificateFontsController,
+  ],
   providers: [CertificatesService, CertificateProcessor],
   exports: [CertificatesService],
 })

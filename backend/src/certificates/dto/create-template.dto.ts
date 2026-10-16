@@ -14,6 +14,7 @@ import {
   ArrayMaxSize,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { CERTIFICATE_FONT_KEYS } from '../certificate-fonts';
 
 /** What a certificate field can show; see resolveVariables. */
 export const CERTIFICATE_VARIABLES = [
@@ -60,6 +61,12 @@ export class CertificateFieldDto {
   @IsBoolean()
   @IsOptional()
   bold?: boolean;
+
+  @IsIn(CERTIFICATE_FONT_KEYS, {
+    message: `font must be one of: ${CERTIFICATE_FONT_KEYS.join(', ')}`,
+  })
+  @IsOptional()
+  font?: string;
 
   @IsNumber()
   @Min(1)

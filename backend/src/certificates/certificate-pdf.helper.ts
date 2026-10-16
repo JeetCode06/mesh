@@ -1,4 +1,5 @@
 import { CertificateField } from './entities/certificate-template.entity';
+import { pdfFont } from './certificate-fonts';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const PDFDocument = require('pdfkit') as typeof import('pdfkit');
@@ -84,7 +85,7 @@ export function generateCertificatePdf(
       }
 
       doc
-        .font(field.bold ? 'Helvetica-Bold' : 'Helvetica')
+        .font(pdfFont(field.font, field.bold ?? false))
         .fontSize(field.fontSize)
         .fillColor(field.color ?? '#000000')
         .text(value, field.x, field.y, textOptions);

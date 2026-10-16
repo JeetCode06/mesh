@@ -19,6 +19,7 @@ export interface CertificateField {
   color?: string; // hex string, default '#000000'
   align?: 'left' | 'center' | 'right';
   bold?: boolean;
+  font?: string; // a key from certificate-fonts.ts; default Helvetica
   width?: number; // text box width in px — required for center/right align
 }
 

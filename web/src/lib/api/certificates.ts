@@ -16,7 +16,8 @@ export interface MyCertificate {
   verification_code: string | null;
   revoked: boolean;
   issued_at: string;
-  registration: { event: { id: string; title: string; start_time: string } };
+  /** The event can be missing if it was deleted. */
+  registration: { event: { id: string; title: string; start_time: string } | null } | null;
 }
 
 export async function getMyCertificates(): Promise<MyCertificate[]> {
@@ -33,4 +34,24 @@ export async function downloadCertificate(id: string, name: string): Promise<voi
   a.download = `${name.replace(/[^a-z0-9]+/gi, "_")}_certificate.pdf`;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** A font certificate text can use; bundled fonts come with file names. */
+export interface CertificateFontInfo {
+  key: string;
+  label: string;
+  description: string;
+  bold: boolean;
+  built_in: boolean;
+  files: { regular: string; bold: string } | null;
+}
+
+export async function getCertificateFonts(): Promise<CertificateFontInfo[]> {
+  const res = await apiClient.get<ApiEnvelope<CertificateFontInfo[]>>("/certificate-fonts");
+  return res.data.data;
+}
+
+/** Where the browser loads a bundled font file from. */
+export function certificateFontUrl(file: string): string {
+  return `${apiClient.defaults.baseURL}/certificate-fonts/${file}`;
 }
