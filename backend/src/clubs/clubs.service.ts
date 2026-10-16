@@ -89,13 +89,30 @@ export class ClubsService {
     }
   }
 
-  findAll(page = 1, limit = 20): Promise<PaginatedResult<Club>> {
-    return paginateRepository(
+  /** Clubs, alphabetically; `college` (a slug) narrows to one college. */
+  async findAll(
+    page = 1,
+    limit = 20,
+    college?: string,
+  ): Promise<PaginatedResult<Club>> {
+    const result = await paginateRepository(
       this.clubRepo,
-      { order: { name: 'ASC' } },
+      {
+        where: college ? { college: { slug: college } } : {},
+        relations: ['college'],
+        order: { name: 'ASC' },
+      },
       page,
       limit,
     );
+    // Only what's needed to say which college a club is at.
+    for (const club of result.data) {
+      if (club.college) {
+        const { id, slug, short_name, name } = club.college;
+        club.college = { id, slug, short_name, name } as typeof club.college;
+      }
+    }
+    return result;
   }
 
   async findOne(id: string): Promise<Club> {

@@ -7,6 +7,7 @@ import {
   Min,
   Max,
   MaxLength,
+  Matches,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -19,6 +20,11 @@ export class QueryEventsDto {
   @IsOptional()
   @IsUUID()
   club_id?: string;
+
+  /** A college's slug: only that college's events. Omit for every college. */
+  @IsOptional()
+  @Matches(/^[a-z0-9-]{1,40}$/)
+  college?: string;
 
   @IsOptional()
   @IsString()

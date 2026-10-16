@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { Event } from "@/lib/api/types";
 import { formatDate, formatTime } from "@/lib/format";
 
-export function EventCard({ event }: { event: Event }) {
+/** `showCollege`: name the college too, for lists that span colleges. */
+export function EventCard({ event, showCollege = false }: { event: Event; showCollege?: boolean }) {
   const isFree = Number(event.price) === 0;
 
   return (
@@ -32,7 +33,10 @@ export function EventCard({ event }: { event: Event }) {
           </span>
         </div>
 
-        <p className="mt-1 text-xs font-medium text-text-secondary">{event.club.name}</p>
+        <p className="mt-1 text-xs font-medium text-text-secondary">
+          {event.club.name}
+          {showCollege && event.club.college && <span className="text-text-secondary/70"> · {event.club.college.short_name}</span>}
+        </p>
 
         <div className="mt-3 flex items-center gap-4 text-xs text-text-secondary">
           <span>{formatDate(event.start_time)} - {formatTime(event.start_time)}</span>

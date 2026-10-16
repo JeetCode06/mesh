@@ -11,6 +11,7 @@ import { Club } from '../clubs/entities/club.entity';
 import { ClubMembership } from '../clubs/entities/club-membership.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
+import { College } from '../colleges/entities/college.entity';
 
 const web = () => withoutTrailingSlash(process.env.FRONTEND_URL ?? '');
 
@@ -32,8 +33,13 @@ function publicEvent(e: Event) {
     visibility: e.visibility,
     category: e.category ? e.category.name : null,
     club: e.club ? { id: e.club.id, name: e.club.name } : { id: e.club_id },
+    college: publicCollege(e.club?.college),
     url: web() ? `${web()}/events/${e.id}` : null,
   };
+}
+
+function publicCollege(c: College | undefined | null) {
+  return c ? { slug: c.slug, short_name: c.short_name, name: c.name } : null;
 }
 
 function publicClub(c: Club) {
@@ -46,6 +52,7 @@ function publicClub(c: Club) {
     verified: c.is_verified,
     tagline: s.tagline ?? null,
     links: s.links ?? [],
+    college: publicCollege(c.college),
     url: web() ? `${web()}/clubs/${c.id}` : null,
   };
 }
@@ -71,11 +78,13 @@ export class PublicApiService {
     from?: string;
     to?: string;
     club_id?: string;
+    college?: string;
     limit?: number;
   }) {
     const qb = this.eventRepo
       .createQueryBuilder('e')
       .leftJoinAndSelect('e.club', 'club')
+      .leftJoinAndSelect('club.college', 'college')
       .leftJoinAndSelect('e.category', 'category')
       .where('e.status = :published', { published: EventStatus.PUBLISHED })
       .andWhere('e.visibility = :public', { public: EventVisibility.PUBLIC })
@@ -85,6 +94,8 @@ export class PublicApiService {
       .orderBy('e.start_time', 'ASC')
       .take(Math.min(Math.max(q.limit ?? 50, 1), 200));
     if (q.to) qb.andWhere('e.start_time <= :to', { to: new Date(q.to) });
+    if (q.college)
+      qb.andWhere('college.slug = :college', { college: q.college });
     if (q.club_id) {
       qb.andWhere(
         `(e.club_id = :club OR e.id IN (SELECT c.event_id FROM event_cohosts c WHERE c.club_id = :club AND c.status = 'accepted'))`,
@@ -102,14 +113,16 @@ export class PublicApiService {
         status: Not(EventStatus.DRAFT),
         visibility: In([EventVisibility.PUBLIC, EventVisibility.LINK]),
       },
-      relations: ['club', 'category'],
+      relations: ['club', 'club.college', 'category'],
     });
     if (!e) throw new NotFoundException('Event not found');
     return publicEvent(e);
   }
 
-  async clubs() {
+  async clubs(college?: string) {
     const clubs = await this.clubRepo.find({
+      where: college ? { college: { slug: college } } : {},
+      relations: ['college'],
       order: { name: 'ASC' },
       take: 500,
     });
@@ -117,7 +130,10 @@ export class PublicApiService {
   }
 
   async club(id: string) {
-    const c = await this.clubRepo.findOne({ where: { id } });
+    const c = await this.clubRepo.findOne({
+      where: { id },
+      relations: ['college'],
+    });
     if (!c) throw new NotFoundException('Club not found');
     return {
       ...publicClub(c),

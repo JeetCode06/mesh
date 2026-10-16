@@ -4,23 +4,30 @@ import {
   Get,
   ParseUUIDPipe,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { VenuesService } from './venues.service';
+import { CollegesService } from '../colleges/colleges.service';
 
 @ApiTags('Venues')
 @ApiBearerAuth()
 @Controller('venues')
 @UseGuards(JwtAuthGuard)
 export class VenuesController {
-  constructor(private readonly venues: VenuesService) {}
+  constructor(
+    private readonly venues: VenuesService,
+    private readonly colleges: CollegesService,
+  ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Buildings and rooms from the college config' })
-  list() {
-    return this.venues.list();
+  @ApiOperation({ summary: "Buildings and rooms at the caller's college" })
+  async list(@Req() req: Request) {
+    const college = await this.colleges.forUser(req.user!.id);
+    return this.venues.list(college?.id ?? null);
   }
 
   @Get('availability')

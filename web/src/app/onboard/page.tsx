@@ -37,11 +37,13 @@ export default function OnboardPage() {
     if (state.status === "unauthenticated") router.replace("/login");
   }, [state.status, onboarded, router]);
 
+  // Clubs to follow come from the student's own college.
+  const collegeSlug = meta?.college?.slug;
   useEffect(() => {
     if (state.status !== "authenticated") return;
     getCategories().catch(() => []).then(setCategories);
-    getClubs(1, 50).then((r) => setClubs(r.data)).catch(() => []);
-  }, [state.status]);
+    getClubs(1, 50, collegeSlug).then((r) => setClubs(r.data)).catch(() => []);
+  }, [state.status, collegeSlug]);
 
   if (state.status !== "authenticated") {
     return (

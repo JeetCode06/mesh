@@ -5,10 +5,12 @@ import type { Event } from "./types";
 export async function getClubs(
   page = 1,
   limit = 30,
+  /** A college's slug; leave out for every college. */
+  college?: string,
 ): Promise<PaginatedResult<Club>> {
   const res = await apiClient.get<ApiEnvelope<PaginatedResult<Club>>>(
     "/clubs",
-    { params: { page, limit } },
+    { params: { page, limit, ...(college ? { college } : {}) } },
   );
   return res.data.data;
 }

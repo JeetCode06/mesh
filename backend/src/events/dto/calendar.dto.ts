@@ -1,4 +1,4 @@
-import { IsDateString } from 'class-validator';
+import { IsDateString, IsOptional, Matches } from 'class-validator';
 
 export class CalendarQueryDto {
   @IsDateString()
@@ -6,4 +6,9 @@ export class CalendarQueryDto {
 
   @IsDateString()
   to!: string;
+
+  /** A college's slug: only that college's events. Omit for every college. */
+  @IsOptional()
+  @Matches(/^[a-z0-9-]{1,40}$/)
+  college?: string;
 }

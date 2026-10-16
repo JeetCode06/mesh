@@ -60,6 +60,7 @@ export class EventsController {
       new Date(q.from),
       new Date(q.to),
       req.user?.id,
+      q.college,
     );
   }
 

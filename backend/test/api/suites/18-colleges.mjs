@@ -70,3 +70,36 @@ check('an operator can', (await call('PATCH', `/operators/colleges/${added.id}`,
 const club = await call('POST', '/clubs', firstAgain, { name: `Robotics ${stamp}`, description: 'Robots.' });
 check('a student starts a club in the new college', club.status === 201 && club.data.college_id === added.id, `(${club.status})`);
 check('the public college page', (await call('GET', `/colleges/${added.slug}`)).data?.city === 'Kochi');
+
+// ── Lists by college
+const at = (days, hour) => {
+  const d = new Date(Date.now() + days * 86400e3);
+  d.setHours(hour, 0, 0, 0);
+  return d.toISOString();
+};
+const clubsHere = (await call('GET', `/clubs?college=${added.slug}`)).data.data;
+check('clubs filter by college', clubsHere.length === 1 && clubsHere[0].college?.slug === added.slug, `(${clubsHere.length})`);
+check('and leave out other colleges', !(await call('GET', '/clubs?college=nitc&limit=100')).data.data.some((c) => c.college_id === added.id));
+check('a club in a list says its college, and nothing private', clubsHere[0].college && !('settings' in clubsHere[0].college));
+
+check('a new college has no rooms yet', (await call('GET', '/venues', firstAgain)).data.length === 0);
+const nitcRooms = (await call('GET', '/venues', operator)).data;
+const nitcRoom = nitcRooms[0]?.rooms?.[0];
+check('NITC lists its own rooms', !!nitcRoom);
+const base = { clubId: club.data.id, title: 'Line follower open', startTime: at(20, 10), endTime: at(20, 13), capacity: 50, status: 'published' };
+const borrowed = await call('POST', '/events', firstAgain, { ...base, venueRoomId: nitcRoom.id });
+check("a club can't book another college's room", borrowed.status === 400 && /own college/.test(borrowed.data?.message ?? ''), `(${borrowed.status})`);
+const event = await call('POST', '/events', firstAgain, { ...base, venue: 'Main lawn' });
+check('it can use a place by name', event.status === 201, `(${event.status})`);
+
+const theirs = (await call('GET', `/events?college=${added.slug}`)).data.data;
+check('events filter by college', theirs.length === 1 && theirs[0].id === event.data.id && theirs[0].club.college?.slug === added.slug);
+check('and other colleges leave it out', !(await call('GET', '/events?college=nitc&limit=100')).data.data.some((e) => e.id === event.data.id));
+const everywhere = (await call('GET', '/events?limit=100')).data.data;
+check('every college together includes it', everywhere.some((e) => e.id === event.data.id));
+const cal = (await call('GET', `/events/calendar?from=${at(19, 0)}&to=${at(22, 0)}&college=${added.slug}`)).data;
+check('the calendar filters by college too', cal.length === 1 && cal[0].college?.slug === added.slug, `(${cal.length})`);
+const pub = (await call('GET', `/public/events?college=${added.slug}`)).data;
+check('so does the public API', pub.length === 1 && pub[0].college?.slug === added.slug);
+const publicClub = (await call('GET', `/clubs/${club.data.id}`)).data;
+check('a club page names its college, publicly only', publicClub.college?.slug === added.slug && !('settings' in publicClub.college));

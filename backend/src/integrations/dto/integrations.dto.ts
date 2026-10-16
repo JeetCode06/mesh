@@ -12,6 +12,7 @@ import {
   Max,
   MaxLength,
   Min,
+  Matches,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { API_SCOPES, WEBHOOK_EVENTS } from '../entities/integrations.entities';
@@ -69,10 +70,22 @@ export class PublicEventsQueryDto {
   @IsUUID()
   club_id?: string;
 
+  /** A college's slug, e.g. "nitc". */
+  @IsOptional()
+  @Matches(/^[a-z0-9-]{1,40}$/)
+  college?: string;
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(200)
   limit?: number;
+}
+
+export class PublicClubsQueryDto {
+  /** A college's slug, e.g. "nitc". */
+  @IsOptional()
+  @Matches(/^[a-z0-9-]{1,40}$/)
+  college?: string;
 }

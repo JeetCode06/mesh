@@ -176,6 +176,11 @@ export default function ClubDetailPage() {
                 <h1 className="text-[22px] font-bold text-white leading-tight">{club.name}</h1>
                 {club.is_verified && <VerifiedBadge />}
               </div>
+              {club.college && (
+                <Link href={`/c/${club.college.slug}`} className="mt-0.5 inline-block text-xs font-medium text-white/60 hover:text-white">
+                  {club.college.name ?? club.college.short_name}
+                </Link>
+              )}
               {settings.tagline && <p className="mt-0.5 text-sm text-white/70">{settings.tagline}</p>}
               <p className="mt-0.5 text-sm text-white/50">{followerCount} follower{followerCount !== 1 ? "s" : ""}</p>
             </div>

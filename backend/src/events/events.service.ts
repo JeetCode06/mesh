@@ -79,6 +79,9 @@ function checkNewEvent(dto: CreateEventDto): void {
   }
 }
 
+/** The college details shown beside events and clubs from many colleges. */
+const COLLEGE_FIELDS = ['id', 'slug', 'short_name', 'name'] as const;
+
 /** Where an event's status may go next. */
 const STATUS_TRANSITIONS: Record<EventStatus, EventStatus[]> = {
   [EventStatus.DRAFT]: [EventStatus.PUBLISHED],
@@ -195,6 +198,7 @@ export class EventsService {
       startTime,
       endTime,
       null,
+      club.college_id,
     );
 
     const event = this.eventsRepo.create({
@@ -241,6 +245,8 @@ export class EventsService {
       .createQueryBuilder('event')
       .leftJoinAndSelect('event.category', 'category')
       .leftJoinAndSelect('event.club', 'club')
+      .leftJoin('club.college', 'college')
+      .addSelect(COLLEGE_FIELDS.map((f) => `college.${f}`))
       .where('event.status = :status', { status: EventStatus.PUBLISHED })
       .andWhere('event.visibility = :visibility', {
         visibility: EventVisibility.PUBLIC,
@@ -254,6 +260,9 @@ export class EventsService {
             WHERE c.club_id = :club_id AND c.status = 'accepted'))`,
         { club_id },
       );
+    }
+    if (query.college) {
+      qb.andWhere('college.slug = :college', { college: query.college });
     }
     if (category)
       qb.andWhere('category.name ILIKE :category', {
@@ -315,7 +324,7 @@ export class EventsService {
    * can see what else is on before picking a date. Members-only events show
    * to members of the clubs running them; unlisted ones never show.
    */
-  async calendar(from: Date, to: Date, viewerId?: string) {
+  async calendar(from: Date, to: Date, viewerId?: string, college?: string) {
     if (!(to > from))
       throw new BadRequestException('"to" must be after "from".');
     if (to.getTime() - from.getTime() > 92 * 24 * 3600e3) {
@@ -332,11 +341,14 @@ export class EventsService {
     const qb = this.eventsRepo
       .createQueryBuilder('e')
       .innerJoinAndSelect('e.club', 'club')
+      .leftJoin('club.college', 'college')
+      .addSelect(COLLEGE_FIELDS.map((f) => `college.${f}`))
       .leftJoinAndSelect('e.category', 'category')
       .where('e.status = :published', { published: EventStatus.PUBLISHED })
       .andWhere('e.start_time < :to AND e.end_time > :from', { from, to })
       .orderBy('e.start_time', 'ASC')
       .take(500);
+    if (college) qb.andWhere('college.slug = :college', { college });
     if (myClubs.length) {
       qb.andWhere(
         `(e.visibility = :public OR (e.visibility = :members AND (e.club_id IN (:...mine) OR e.id IN (
@@ -361,6 +373,9 @@ export class EventsService {
       is_online: e.is_online,
       visibility: e.visibility,
       club: { id: e.club.id, name: e.club.name },
+      college: e.club.college
+        ? { slug: e.club.college.slug, short_name: e.club.college.short_name }
+        : null,
       category: e.category
         ? { id: e.category.id, name: e.category.name }
         : null,
@@ -488,6 +503,7 @@ export class EventsService {
     start: Date,
     end: Date,
     eventId: string | null,
+    collegeId: string,
   ): Promise<{
     is_online: boolean;
     meeting_link: string | null;
@@ -504,6 +520,9 @@ export class EventsService {
     }
     if (dto.venueRoomId) {
       const room = await this.venuesService.findRoom(dto.venueRoomId);
+      if (room.building?.college_id !== collegeId) {
+        throw new BadRequestException('Pick a room at your own college.');
+      }
       const clashes = await this.venuesService.clashes(
         room.id,
         start,
@@ -712,6 +731,7 @@ export class EventsService {
           event.start_time,
           event.end_time,
           event.id,
+          event.college_id,
         ),
       );
     }

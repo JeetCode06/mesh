@@ -39,6 +39,8 @@ export interface EventClub {
   name: string;
   logo_url: string | null;
   settings?: ClubSettings;
+  /** Present in lists that span colleges. */
+  college?: CollegeRef | null;
 }
 
 export interface EventCategory {
@@ -188,12 +190,22 @@ export interface ClubSettings {
   upi_id?: string;
 }
 
+/** Which college something is at, as lists show it. */
+export interface CollegeRef {
+  id?: string;
+  slug: string;
+  short_name: string;
+  name?: string;
+}
+
 export interface Club {
   id: string;
   name: string;
   description: string | null;
   logo_url: string | null;
   college_id: string;
+  /** Present in lists that span colleges. */
+  college?: CollegeRef | null;
   is_verified: boolean;
   settings: ClubSettings;
   created_at: string;
@@ -586,6 +598,7 @@ export interface CalendarEvent {
   is_online: boolean;
   visibility: EventVisibility;
   club: { id: string; name: string };
+  college: CollegeRef | null;
   category: { id: string; name: string } | null;
 }
 

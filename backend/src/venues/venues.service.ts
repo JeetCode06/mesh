@@ -24,9 +24,11 @@ export class VenuesService {
     private readonly events: Repository<Event>,
   ) {}
 
-  /** Buildings with their rooms, alphabetically. */
-  async list(): Promise<VenueBuilding[]> {
+  /** A college's buildings with their rooms, alphabetically. */
+  async list(collegeId: string | null): Promise<VenueBuilding[]> {
+    if (!collegeId) return [];
     const buildings = await this.buildings.find({
+      where: { college_id: collegeId },
       relations: ['rooms'],
       order: { name: 'ASC' },
     });

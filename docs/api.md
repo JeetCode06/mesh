@@ -24,10 +24,11 @@ The base URL is your deployment's API, for example
 
 | Method and path | Returns |
 | --- | --- |
-| `GET /public/events` | Upcoming published public events across clubs. Query: `from`, `to` (ISO dates), `club_id`, `limit` (1–200, default 50). |
+| `GET /public/events` | Upcoming published public events across clubs and colleges. Query: `from`, `to` (ISO dates), `club_id`, `college` (a college's slug, e.g. `nitc`), `limit` (1–200, default 50). Each event says which `college` it's at. |
 | `GET /public/events/:id` | One published event, public or unlisted. |
-| `GET /public/clubs` | Every club, with its tagline, links and verified badge. |
+| `GET /public/clubs` | Every club, with its tagline, links, verified badge and college. Query: `college` (slug). |
 | `GET /public/clubs/:id` | One club and its upcoming public events. |
+| `GET /colleges` | Colleges on this Mesh (`q` searches names). `GET /colleges/:slug` for one. |
 
 An event looks like this:
 

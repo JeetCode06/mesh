@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { getCalendar } from "@/lib/api/events";
 import type { CalendarEvent } from "@/lib/api/types";
+import { CollegeScopeSwitch } from "@/components/college-scope-switch";
+import { useCollegeScope } from "@/lib/college-scope";
 
 const card = "rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)]";
 
@@ -24,13 +26,15 @@ export default function CalendarPage() {
   const [offset, setOffset] = useState(0);
   const [events, setEvents] = useState<CalendarEvent[] | null>(null);
   const [today, setToday] = useState("");
+  const scope = useCollegeScope();
 
   const from = useMemo(() => monthStart(offset), [offset]);
   const to = useMemo(() => monthStart(offset + 1), [offset]);
 
   useEffect(() => {
+    if (!scope.ready) return;
     let cancelled = false;
-    getCalendar(from, to)
+    getCalendar(from, to, scope.slug)
       .then((evs) => {
         if (cancelled) return;
         setToday(dayKey(new Date()));
@@ -40,7 +44,7 @@ export default function CalendarPage() {
     return () => {
       cancelled = true;
     };
-  }, [from, to]);
+  }, [from, to, scope.ready, scope.slug]);
 
   // Group by the day each event starts.
   const days = useMemo(() => {
@@ -75,7 +79,14 @@ export default function CalendarPage() {
             </button>
           </div>
         </div>
-        <p className="text-sm text-text-secondary -mt-3">Every club&apos;s events in one place. Check here before picking a date.</p>
+        <div className="-mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-text-secondary">
+            {scope.all ? "Events across colleges." : "Every club's events in one place. Check here before picking a date."}
+          </p>
+          {scope.mine && (
+            <CollegeScopeSwitch tone="light" mineLabel={scope.mine.short_name} all={scope.all} onChange={scope.choose} />
+          )}
+        </div>
 
         {events === null && <div className={`${card} h-40 animate-pulse`} />}
         {events && days.length === 0 && (
@@ -98,6 +109,7 @@ export default function CalendarPage() {
                     <span className="block text-sm font-medium text-text-primary truncate">{e.title}</span>
                     <span className="block text-xs text-text-secondary truncate">
                       {e.club.name}
+                      {scope.all && e.college ? ` · ${e.college.short_name}` : ""}
                       {e.venue ? ` · ${e.venue}` : e.is_online ? " · online" : ""}
                       {e.visibility === "members" ? " · members only" : ""}
                     </span>

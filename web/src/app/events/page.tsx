@@ -6,6 +6,8 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { getEvents, type EventsQuery } from "@/lib/api/events";
 import { getFollowedClubs } from "@/lib/api/clubs";
 import { EventCard } from "@/components/event-card";
+import { CollegeScopeSwitch } from "@/components/college-scope-switch";
+import { useCollegeScope } from "@/lib/college-scope";
 import type { Event } from "@/lib/api/types";
 
 const TIMEFRAMES = [
@@ -26,6 +28,7 @@ export default function EventsPage() {
   const [loading, setLoading] = useState(true);
   const [timeframe, setTimeframe] = useState<Timeframe>(undefined);
   const [search, setSearch] = useState("");
+  const scope = useCollegeScope();
 
   useEffect(() => {
     if (state.status === "unauthenticated") router.replace("/login");
@@ -39,12 +42,12 @@ export default function EventsPage() {
   }, [state.status]);
 
   useEffect(() => {
-    if (state.status !== "authenticated") return;
-    getEvents({ timeframe, limit: 50 })
+    if (state.status !== "authenticated" || !scope.ready) return;
+    getEvents({ timeframe, limit: 50, college: scope.slug })
       .then((result) => setEvents(result.data))
       .catch(() => setEvents([]))
       .finally(() => setLoading(false));
-  }, [state.status, timeframe]);
+  }, [state.status, timeframe, scope.ready, scope.slug]);
 
   const filtered = useMemo(() => {
     if (!search.trim()) return events;
@@ -69,8 +72,24 @@ export default function EventsPage() {
       {/* Page header */}
       <div className="bg-navy px-5 pt-7 pb-5">
         <div className="mx-auto max-w-2xl">
-          <h1 className="text-[26px] font-bold text-white leading-tight tracking-tight">Events</h1>
-          <p className="mt-1 text-sm text-white/50">What&apos;s happening on campus</p>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h1 className="text-[26px] font-bold text-white leading-tight tracking-tight">Events</h1>
+              <p className="mt-1 text-sm text-white/50">
+                {scope.all ? "What's happening across colleges" : `What's happening at ${scope.mine?.short_name}`}
+              </p>
+            </div>
+            {scope.mine && (
+              <CollegeScopeSwitch
+                mineLabel={scope.mine.short_name}
+                all={scope.all}
+                onChange={(all) => {
+                  setLoading(true);
+                  scope.choose(all);
+                }}
+              />
+            )}
+          </div>
 
           {/* Timeframe filter */}
           <div className="mt-5 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
@@ -134,7 +153,7 @@ export default function EventsPage() {
                 </p>
                 <div className="flex flex-col gap-4">
                   {forYou.map((event) => (
-                    <EventCard key={event.id} event={event} />
+                    <EventCard key={event.id} event={event} showCollege={scope.all} />
                   ))}
                 </div>
               </section>
@@ -147,7 +166,7 @@ export default function EventsPage() {
               )}
               <div className="flex flex-col gap-4">
                 {allOthers.map((event) => (
-                  <EventCard key={event.id} event={event} />
+                  <EventCard key={event.id} event={event} showCollege={scope.all} />
                 ))}
               </div>
             </section>

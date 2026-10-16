@@ -32,6 +32,7 @@ import {
 import {
   CreateApiKeyDto,
   CreateWebhookDto,
+  PublicClubsQueryDto,
   PublicEventsQueryDto,
   UpdateWebhookDto,
 } from './dto/integrations.dto';
@@ -146,8 +147,8 @@ export class PublicApiController {
   }
 
   @Get('clubs')
-  clubs() {
-    return this.api.clubs();
+  clubs(@Query() q: PublicClubsQueryDto) {
+    return this.api.clubs(q.college);
   }
 
   @Get('clubs/:id')

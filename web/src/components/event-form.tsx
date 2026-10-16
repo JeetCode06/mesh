@@ -26,6 +26,7 @@ import type {
   VenueBuilding,
 } from "@/lib/api/types";
 import { Switch } from "@/components/switch";
+import { useMeta } from "@/lib/meta/meta-context";
 
 interface Props {
   event?: Event;
@@ -143,6 +144,7 @@ export function EventForm({ event, preset }: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const isEdit = Boolean(event);
+  const collegeSlug = useMeta()?.college?.slug;
 
   const [step, setStep] = useState(0);
   const [categories, setCategories] = useState<EventCategory[]>([]);
@@ -180,7 +182,8 @@ export function EventForm({ event, preset }: Props) {
     if (!(end > start)) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      getCalendar(start, end)
+      // Only this college's events can clash.
+      getCalendar(start, end, collegeSlug)
         .then((evs) => !cancelled && setAlsoOn(evs.filter((e) => e.id !== event?.id)))
         .catch(() => {});
     }, 400);
@@ -188,7 +191,7 @@ export function EventForm({ event, preset }: Props) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [form.startTime, form.endTime, event?.id]);
+  }, [form.startTime, form.endTime, event?.id, collegeSlug]);
 
   // Check the chosen room as soon as time and room are both known.
   useEffect(() => {

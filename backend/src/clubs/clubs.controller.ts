@@ -36,12 +36,18 @@ export class ClubsController {
   // paginated
   @Get()
   @UseGuards(OptionalJwtAuthGuard)
-  findAll(@Query('page') page?: string, @Query('limit') limit?: string) {
+  findAll(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('college') college?: string,
+  ) {
     // cap clubs list limit to prevent timeout attacks
     const parsedLimit = limit ? parseInt(limit, 10) : 20;
     const safeLimit = Math.min(Math.max(1, parsedLimit), 100);
+    const slug =
+      college && /^[a-z0-9-]{1,40}$/.test(college) ? college : undefined;
 
-    return this.clubsService.findAll(Number(page) || 1, safeLimit);
+    return this.clubsService.findAll(Number(page) || 1, safeLimit, slug);
   }
 
   // MUST appear before @Get(':clubId')
@@ -68,7 +74,19 @@ export class ClubsController {
   @Get(':clubId')
   @UseGuards(OptionalJwtAuthGuard)
   async findOne(@Param('clubId', ParseUUIDPipe) clubId: string) {
-    return this.clubsService.findOne(clubId);
+    const club = await this.clubsService.findOne(clubId);
+    // Only the public part of the college.
+    if (club.college) {
+      const { id, slug, short_name, name, is_verified } = club.college;
+      club.college = {
+        id,
+        slug,
+        short_name,
+        name,
+        is_verified,
+      } as typeof club.college;
+    }
+    return club;
   }
 
   @Get(':clubId/members')

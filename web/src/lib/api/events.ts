@@ -6,6 +6,8 @@ export interface EventsQuery {
   limit?: number;
   timeframe?: "today" | "this_week" | "this_month" | "upcoming";
   category?: string;
+  /** A college's slug; leave out for every college. */
+  college?: string;
 }
 
 export async function getEvents(query: EventsQuery = {}): Promise<PaginatedResult<Event>> {
@@ -14,6 +16,7 @@ export async function getEvents(query: EventsQuery = {}): Promise<PaginatedResul
   if (query.limit) params.set("limit", String(query.limit));
   if (query.timeframe) params.set("timeframe", query.timeframe);
   if (query.category) params.set("category", query.category);
+  if (query.college) params.set("college", query.college);
 
   const response = await apiClient.get<ApiEnvelope<PaginatedResult<Event>>>(
     `/events?${params.toString()}`,
@@ -97,9 +100,9 @@ export async function getManagedEvents(): Promise<Event[]> {
 
 // ── Shared calendar and co-hosting ──
 
-export async function getCalendar(from: Date, to: Date): Promise<CalendarEvent[]> {
+export async function getCalendar(from: Date, to: Date, college?: string): Promise<CalendarEvent[]> {
   const res = await apiClient.get<ApiEnvelope<CalendarEvent[]>>("/events/calendar", {
-    params: { from: from.toISOString(), to: to.toISOString() },
+    params: { from: from.toISOString(), to: to.toISOString(), ...(college ? { college } : {}) },
   });
   return res.data.data;
 }
