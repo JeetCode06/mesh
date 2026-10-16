@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Req,
   UseGuards,
@@ -19,6 +20,8 @@ import { OperatorsService } from './operators.service';
 import { ClubsService } from '../clubs/clubs.service';
 import { ReportsService } from './reports.service';
 import { SetClubVerifiedDto } from '../clubs/dto/club-settings.dto';
+import { CollegesService } from '../colleges/colleges.service';
+import { UpdateCollegeDto } from '../colleges/dto/update-college.dto';
 
 @ApiTags('operators')
 @ApiBearerAuth()
@@ -29,6 +32,7 @@ export class OperatorsController {
     private readonly operators: OperatorsService,
     private readonly clubs: ClubsService,
     private readonly reports: ReportsService,
+    private readonly colleges: CollegesService,
   ) {}
 
   @Get('me')
@@ -46,6 +50,38 @@ export class OperatorsController {
     @Body() dto: SetClubVerifiedDto,
   ) {
     return this.clubs.setVerified(clubId, dto.verified);
+  }
+
+  @Get('colleges')
+  @UseGuards(OperatorGuard)
+  @ApiOperation({ summary: 'Colleges, unverified first, with how many joined' })
+  listColleges() {
+    return this.colleges.listForReview();
+  }
+
+  @Post('colleges/:collegeId/verify')
+  @UseGuards(OperatorGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Mark a college as verified, or remove the mark' })
+  verifyCollege(
+    @Param('collegeId', ParseUUIDPipe) collegeId: string,
+    @Body() dto: SetClubVerifiedDto,
+  ) {
+    return this.colleges.setVerified(collegeId, dto.verified);
+  }
+
+  @Patch('colleges/:collegeId')
+  @UseGuards(OperatorGuard)
+  @ApiOperation({ summary: "Fix a college's name or place" })
+  updateCollege(
+    @Param('collegeId', ParseUUIDPipe) collegeId: string,
+    @Body() dto: UpdateCollegeDto,
+    @Req() req: Request,
+  ) {
+    return this.colleges.updateDetails(collegeId, dto, {
+      userId: req.user!.id,
+      isOperator: true,
+    });
   }
 
   @Get('reports')

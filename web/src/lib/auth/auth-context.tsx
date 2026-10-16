@@ -9,8 +9,9 @@ import {
   type ReactNode,
 } from "react";
 import * as authApi from "@/lib/api/auth";
+import type { NewCollegeInput } from "@/lib/api/auth";
 import { getPendingMembershipConfirmations } from "@/lib/api/activity-points";
-import { extractErrorMessage } from "@/lib/api/client";
+import { extractErrorCode, extractErrorMessage } from "@/lib/api/client";
 import { tokenStorage } from "@/lib/api/token-storage";
 import { disablePush } from "@/lib/push";
 import type { User, MembershipConfirmation } from "@/lib/api/types";
@@ -19,13 +20,20 @@ type AuthState =
   | { status: "loading" }
   | { status: "authenticated"; user: User }
   | { status: "unauthenticated" }
-  | { status: "error"; message: string };
+  /** `code` is the API's error code, e.g. COLLEGE_NOT_FOUND. */
+  | { status: "error"; message: string; code?: string };
 
 interface AuthContextValue {
   state: AuthState;
   login: (email: string, password: string) => Promise<void>;
-  loginWithGoogle: (credential: string) => Promise<void>;
-  signUp: (input: { name: string; email: string; password: string; rollNumber?: string }) => Promise<void>;
+  loginWithGoogle: (credential: string, college?: NewCollegeInput) => Promise<void>;
+  signUp: (input: {
+    name: string;
+    email: string;
+    password: string;
+    rollNumber?: string;
+    college?: NewCollegeInput;
+  }) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   pendingMembershipConfirmations: MembershipConfirmation[];
@@ -90,7 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void checkMembershipConfirmations();
       }
     } catch (error) {
-      setState({ status: "error", message: extractErrorMessage(error) });
+      setState({ status: "error", message: extractErrorMessage(error), code: extractErrorCode(error) });
     }
   }, [checkMembershipConfirmations]);
 
@@ -100,12 +108,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const loginWithGoogle = useCallback(
-    (credential: string) => startSession(() => authApi.loginWithGoogle(credential)),
+    (credential: string, college?: NewCollegeInput) =>
+      startSession(() => authApi.loginWithGoogle(credential, college)),
     [startSession],
   );
 
   const signUp = useCallback(
-    async (input: { name: string; email: string; password: string; rollNumber?: string }) => {
+    async (input: { name: string; email: string; password: string; rollNumber?: string; college?: NewCollegeInput }) => {
       setState({ status: "loading" });
       try {
         await authApi.signUp(input);
@@ -113,7 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const user = await authApi.getMe();
         setState({ status: "authenticated", user });
       } catch (error) {
-        setState({ status: "error", message: extractErrorMessage(error) });
+        setState({ status: "error", message: extractErrorMessage(error), code: extractErrorCode(error) });
       }
     },
     [],

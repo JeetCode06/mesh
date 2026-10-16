@@ -8,6 +8,7 @@ import { useMeta } from "@/lib/meta/meta-context";
 import { TextField } from "@/components/text-field";
 import { Button } from "@/components/button";
 import { GoogleSignInButton } from "@/components/google-sign-in-button";
+import { AddCollegeForm } from "@/components/add-college-form";
 
 export default function LoginPage() {
   const { state, login, loginWithGoogle } = useAuth();
@@ -15,6 +16,9 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // Kept so sign-in can be retried once a new college has been described.
+  const [credential, setCredential] = useState<string | null>(null);
+  const [backFromCollege, setBackFromCollege] = useState(false);
 
   useEffect(() => {
     if (state.status === "authenticated") router.replace("/dashboard");
@@ -26,9 +30,26 @@ export default function LoginPage() {
   }
 
   const loading = state.status === "loading";
+  const needsCollege =
+    !backFromCollege && credential !== null && state.status === "error" && state.code === "COLLEGE_NOT_FOUND";
   const googleClientId = meta?.auth.google_client_id ?? null;
   const passwordEnabled = meta?.auth.password_enabled ?? true;
   const collegeName = meta?.college?.short_name;
+
+  if (needsCollege && credential) {
+    return (
+      <main className="flex flex-1 items-center justify-center px-5 py-12">
+        <div className="w-full max-w-sm">
+          <AddCollegeForm
+            domain={googleEmailDomain(credential)}
+            loading={loading}
+            onSubmit={(college) => void loginWithGoogle(credential, college)}
+            onCancel={() => setBackFromCollege(true)}
+          />
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="flex flex-1 items-center justify-center px-5 py-12">
@@ -46,7 +67,11 @@ export default function LoginPage() {
               clientId={googleClientId}
               // A Mesh set up for one college narrows Google to its domain.
               hostedDomain={meta?.college?.email_domains[0]}
-              onCredential={(credential) => void loginWithGoogle(credential)}
+              onCredential={(c) => {
+                setCredential(c);
+                setBackFromCollege(false);
+                void loginWithGoogle(c);
+              }}
             />
           </div>
         )}
@@ -109,4 +134,15 @@ export default function LoginPage() {
       </div>
     </main>
   );
+}
+
+/** The email domain inside a Google ID token, to show who's adding which college. */
+function googleEmailDomain(token: string): string | null {
+  try {
+    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(part + "=".repeat((4 - (part.length % 4)) % 4))) as { email?: string };
+    return payload.email?.split("@")[1]?.toLowerCase() ?? null;
+  } catch {
+    return null;
+  }
 }

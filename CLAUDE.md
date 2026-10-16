@@ -1,9 +1,10 @@
 # Mesh
 
 Open-source (AGPL-3.0) platform college clubs use to run themselves, growing
-into one network of colleges across India (`docs/vision.md`). Today a deployment
-serves one college from `config/college.*.yaml`; many colleges on one Mesh is
-the next step, so treat college-specific values as per-college data.
+into one network of colleges across India (`docs/vision.md`). One Mesh holds
+many colleges (`backend/src/colleges/`): students join by email domain, and a
+college can be imported from `config/college.*.yaml`. College-specific values
+are per-college data; ask `CollegesService` which college applies.
 
 ## Layout
 

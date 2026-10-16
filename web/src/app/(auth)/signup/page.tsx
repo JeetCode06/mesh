@@ -7,6 +7,8 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { TextField } from "@/components/text-field";
 import { Button } from "@/components/button";
 import { useMeta } from "@/lib/meta/meta-context";
+import { AddCollegeForm } from "@/components/add-college-form";
+import type { NewCollegeInput } from "@/lib/api/auth";
 
 export default function SignUpPage() {
   const { state, signUp } = useAuth();
@@ -21,12 +23,21 @@ export default function SignUpPage() {
     if (state.status === "authenticated") router.replace("/dashboard");
   }, [state.status, router]);
 
+  // Back from the "Add your college" step, to edit the email.
+  const [editing, setEditing] = useState(false);
+
+  function submit(college?: NewCollegeInput) {
+    setEditing(false);
+    void signUp({ name, email, password, rollNumber: rollNumber || undefined, college });
+  }
+
   function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    void signUp({ name, email, password, rollNumber: rollNumber || undefined });
+    submit();
   }
 
   const loading = state.status === "loading";
+  const needsCollege = !editing && state.status === "error" && state.code === "COLLEGE_NOT_FOUND";
 
   // Deployments can turn passwords off and use Google sign-in only.
   if (meta && !meta.auth.password_enabled) {
@@ -42,6 +53,21 @@ export default function SignUpPage() {
           <Link href="/login" className="mt-6 inline-block font-medium text-primary">
             Go to sign in
           </Link>
+        </div>
+      </main>
+    );
+  }
+
+  if (needsCollege) {
+    return (
+      <main className="flex flex-1 items-center justify-center px-5 py-12">
+        <div className="w-full max-w-sm">
+          <AddCollegeForm
+            domain={email.split("@")[1]?.toLowerCase() ?? null}
+            loading={loading}
+            onSubmit={(college) => submit(college)}
+            onCancel={() => setEditing(true)}
+          />
         </div>
       </main>
     );
@@ -98,7 +124,7 @@ export default function SignUpPage() {
             onChange={(e) => setRollNumber(e.target.value)}
           />
 
-          {state.status === "error" && (
+          {state.status === "error" && state.code !== "COLLEGE_NOT_FOUND" && (
             <p className="text-sm text-red-600" role="alert">
               {state.message}
             </p>

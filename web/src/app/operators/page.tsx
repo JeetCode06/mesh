@@ -8,10 +8,11 @@ import { amOperator } from "@/lib/api/operators";
 import { getOpenReports, resolveReport, type OpenReport } from "@/lib/api/inbox";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
+import { CollegesReview } from "@/components/colleges-review";
 
 /**
- * For the people who run this deployment (MESH_OPERATORS): open reports.
- * Clubs are verified from each club's own page.
+ * For the people who run this deployment (MESH_OPERATORS): colleges students
+ * have added, and open reports. Clubs are verified from each club's own page.
  */
 export default function OperatorsPage() {
   const { state } = useAuth();
@@ -44,10 +45,12 @@ export default function OperatorsPage() {
       <div className="bg-navy px-5 pt-7 pb-5">
         <div className="mx-auto max-w-2xl">
           <h1 className="text-[26px] font-bold text-white leading-tight tracking-tight">Operators</h1>
-          <p className="mt-1 text-sm text-white/50">Reports from people using Mesh. Verify clubs from their club page.</p>
+          <p className="mt-1 text-sm text-white/50">New colleges and reports. Verify clubs from their club page.</p>
         </div>
       </div>
       <div className="mx-auto max-w-2xl px-5 py-6 space-y-3">
+        {reports !== null && <CollegesReview />}
+        <h2 className="pt-2 text-sm font-semibold text-text-primary">Reports</h2>
         {reports === null ? (
           <div className="rounded-2xl bg-surface-card h-32 animate-pulse" />
         ) : reports.length === 0 ? (

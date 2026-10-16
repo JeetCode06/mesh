@@ -1,8 +1,12 @@
 # Self-hosting Mesh
 
-One Mesh deployment serves one college. Everything runs in Docker Compose on a
-single machine: PostgreSQL, Redis, S3-compatible file storage (SeaweedFS), the
-API, the web app and Caddy in front.
+A Mesh deployment can serve one college or many. The college in your config
+file is set up on every start; students from other colleges can join too, and
+the first one from each adds their college (operators then verify it). To keep
+a deployment to one college, use Google sign-in restricted to that college's
+domain. Everything runs in Docker Compose on a single machine: PostgreSQL,
+Redis, S3-compatible file storage (SeaweedFS), the API, the web app and Caddy
+in front.
 
 ## Requirements
 

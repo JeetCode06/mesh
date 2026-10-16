@@ -51,6 +51,18 @@ export class User {
   @Column({ nullable: true })
   college_id: string;
 
+  /**
+   * The college a password sign-up described because Mesh didn't know it
+   * yet; created when the email is verified. Never sent to clients.
+   */
+  @Column({ type: 'jsonb', nullable: true, select: false })
+  pending_college: {
+    name: string;
+    short_name: string;
+    city: string;
+    state: string;
+  } | null;
+
   @Column({ nullable: true })
   avatar_url: string;
 

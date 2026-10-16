@@ -57,6 +57,13 @@ apiClient.interceptors.response.use(
   },
 );
 
+/** The API's machine-readable error code (e.g. COLLEGE_NOT_FOUND), if any. */
+export function extractErrorCode(error: unknown): string | undefined {
+  if (!axios.isAxiosError(error)) return undefined;
+  const data = error.response?.data as { errorCode?: string } | undefined;
+  return data?.errorCode;
+}
+
 export function extractErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const data = error.response?.data as { message?: string | string[] } | undefined;

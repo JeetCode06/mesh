@@ -13,8 +13,10 @@ signing, by whom, by when, with the letter already written.
 Mesh is growing into one network for colleges across India: students sign in
 with their college email, and clubs can open events to other colleges and run
 them together. Where it's headed is in [docs/vision.md](docs/vision.md).
-Today a deployment serves one college, set up from a single config file;
-support for many colleges on one Mesh is the next step.
+One Mesh can hold many colleges: the first student from a college adds it
+when they sign in, and everyone else with an email there joins it. A college
+can also be set up from a config file with its venues, rules and paperwork
+kits.
 
 > **Status:** under active development. The feature list below is the target
 > for the first release; see the issue tracker for what is done.

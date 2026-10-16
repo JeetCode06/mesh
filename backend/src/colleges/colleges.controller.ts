@@ -1,11 +1,18 @@
 import {
+  Body,
   Controller,
   Get,
   NotFoundException,
   Param,
+  Patch,
   Query,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { UpdateCollegeDto } from './dto/update-college.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Repository } from 'typeorm';
 import { College } from './entities/college.entity';
@@ -46,6 +53,26 @@ export class CollegesController {
       take: Math.min(Math.max(Number(limit) || 50, 1), 100),
     });
     return rows.map(publicCollege);
+  }
+
+  @Patch(':slug')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Fix the details of a college you added (until it is verified)',
+  })
+  async update(
+    @Param('slug') slug: string,
+    @Body() dto: UpdateCollegeDto,
+    @Req() req: Request,
+  ) {
+    const college = await this.colleges.bySlug(slug);
+    if (!college) throw new NotFoundException('College not found');
+    await this.colleges.updateDetails(college.id, dto, {
+      userId: req.user!.id,
+      isOperator: false,
+    });
+    return publicCollege((await this.colleges.bySlug(slug))!);
   }
 
   @Get(':slug')

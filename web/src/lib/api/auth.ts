@@ -2,17 +2,27 @@ import { apiClient } from "./client";
 import { tokenStorage } from "./token-storage";
 import type { ApiEnvelope, AuthResponse, User } from "./types";
 
+/** A college Mesh doesn't know yet, described by the first student from it. */
+export interface NewCollegeInput {
+  name: string;
+  short_name: string;
+  city: string;
+  state: string;
+}
+
 export async function signUp(input: {
   name: string;
   email: string;
   password: string;
   rollNumber?: string;
+  college?: NewCollegeInput;
 }): Promise<void> {
   await apiClient.post("/auth/signup", {
     name: input.name,
     email: input.email,
     password: input.password,
     ...(input.rollNumber ? { roll_number: input.rollNumber } : {}),
+    ...(input.college ? { college: input.college } : {}),
   });
 }
 
@@ -31,8 +41,11 @@ export async function login(input: { email: string; password: string }): Promise
 }
 
 /** Signs in with the ID token Google Identity Services hands the page. */
-export async function loginWithGoogle(credential: string): Promise<void> {
-  const response = await apiClient.post<ApiEnvelope<SignInResult>>("/auth/google", { credential });
+export async function loginWithGoogle(credential: string, college?: NewCollegeInput): Promise<void> {
+  const response = await apiClient.post<ApiEnvelope<SignInResult>>("/auth/google", {
+    credential,
+    ...(college ? { college } : {}),
+  });
   saveSession(response.data.data);
 }
 

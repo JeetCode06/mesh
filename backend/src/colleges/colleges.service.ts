@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -17,6 +18,8 @@ import { CollegeDomain } from './entities/college-domain.entity';
 import { CollegeConfig } from './college-config.schema';
 import { CollegeConfigError, parseCollegeConfig } from './college-import';
 import { settingsOf } from './college-settings';
+import { NewCollegeDto } from './dto/new-college.dto';
+import { UpdateCollegeDto } from './dto/update-college.dto';
 
 /**
  * A college as the rest of Mesh needs it. The field names match the college
@@ -138,6 +141,120 @@ export class CollegesService implements OnApplicationBootstrap {
     if (!domain) return null;
     const row = await this.domains.findOne({ where: { domain } });
     return row ? this.profile(row.college_id) : null;
+  }
+
+  /**
+   * Adds a college for an email domain on a student's word. It starts
+   * unverified; operators confirm it. If the domain was claimed meanwhile,
+   * that college is returned instead.
+   */
+  async addForDomain(
+    domain: string,
+    details: NewCollegeDto,
+    createdBy: string | null,
+  ): Promise<CollegeProfile> {
+    const taken = await this.domains.findOne({ where: { domain } });
+    if (taken) return this.profile(taken.college_id);
+    const college = await this.colleges.save(
+      this.colleges.create({
+        name: details.name.trim(),
+        short_name: details.short_name.trim(),
+        city: details.city.trim(),
+        state: details.state.trim(),
+        slug: await this.freeSlug(details.short_name),
+        domain_suffix: domain,
+        is_verified: false,
+        settings: {},
+        created_by: createdBy,
+      }),
+    );
+    try {
+      await this.domains.insert({ domain, college_id: college.id });
+    } catch {
+      // Someone added the same domain at the same moment; theirs stands.
+      await this.colleges.delete(college.id);
+      const winner = await this.domains.findOneOrFail({ where: { domain } });
+      return this.profile(winner.college_id);
+    }
+    this.logger.log(`A student added "${college.name}" (${domain})`);
+    return this.profile(college.id);
+  }
+
+  /** Records who added a college, if nobody is recorded yet. */
+  async setCreatorIfUnset(collegeId: string, userId: string): Promise<void> {
+    await this.colleges.update(
+      { id: collegeId, created_by: IsNull() },
+      { created_by: userId },
+    );
+  }
+
+  /** Colleges for operators to look over: unverified first, newest first. */
+  async listForReview() {
+    const rows: Array<
+      College & { student_count: string; club_count: string; domains: string }
+    > = await this.colleges.query(`
+      SELECT c.*,
+        (SELECT count(*) FROM users u WHERE u.college_id = c.id) AS student_count,
+        (SELECT count(*) FROM clubs k WHERE k.college_id = c.id AND k.deleted_at IS NULL) AS club_count,
+        (SELECT string_agg(d.domain, ', ') FROM college_domains d WHERE d.college_id = c.id) AS domains
+      FROM colleges c
+      ORDER BY c.is_verified ASC, c.created_at DESC
+      LIMIT 200`);
+    return rows.map((c) => ({
+      id: c.id,
+      slug: c.slug,
+      name: c.name,
+      short_name: c.short_name,
+      city: c.city,
+      state: c.state,
+      domains: c.domains ?? '',
+      is_verified: c.is_verified,
+      students: Number(c.student_count),
+      clubs: Number(c.club_count),
+      created_at: c.created_at,
+    }));
+  }
+
+  async setVerified(collegeId: string, verified: boolean) {
+    await this.mustExist(collegeId);
+    await this.colleges.update(collegeId, { is_verified: verified });
+    this.cache.delete(collegeId);
+    return this.profile(collegeId);
+  }
+
+  /**
+   * Fixes a college's name or place. Operators can always; the student who
+   * added it can until it's verified.
+   */
+  async updateDetails(
+    collegeId: string,
+    dto: UpdateCollegeDto,
+    by: { userId: string; isOperator: boolean },
+  ) {
+    const college = await this.mustExist(collegeId);
+    const isAdder = college.created_by === by.userId && !college.is_verified;
+    if (!by.isOperator && !isAdder) {
+      throw new ForbiddenException(
+        'Only the student who added this college can change it, until it is verified.',
+      );
+    }
+    const changes: Partial<College> = {};
+    if (dto.name !== undefined) changes.name = dto.name.trim();
+    if (dto.short_name !== undefined)
+      changes.short_name = dto.short_name.trim();
+    if (dto.city !== undefined) changes.city = dto.city.trim();
+    if (dto.state !== undefined) changes.state = dto.state.trim();
+    if (Object.keys(changes).length) {
+      await this.colleges.update(collegeId, changes);
+    }
+    this.cache.delete(collegeId);
+    return this.profile(collegeId);
+  }
+
+  private async mustExist(collegeId: string): Promise<College> {
+    const college = await this.colleges.findOneBy({ id: collegeId });
+    if (!college) throw new NotFoundException('College not found');
+    return college;
   }
 
   async bySlug(slug: string): Promise<College | null> {

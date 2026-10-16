@@ -52,6 +52,7 @@ export class AuthController {
       dto.email,
       dto.password,
       dto.roll_number,
+      dto.college,
     );
   }
 
@@ -72,7 +73,11 @@ export class AuthController {
     @Body() dto: GoogleSignInDto,
     @Request() req: ExpressRequest,
   ): Promise<unknown> {
-    return this.authService.signInWithGoogle(dto.credential, req.ip);
+    return this.authService.signInWithGoogle(
+      dto.credential,
+      req.ip,
+      dto.college,
+    );
   }
 
   @UseGuards(AuthGuard('jwt-pending'))

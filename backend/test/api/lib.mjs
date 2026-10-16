@@ -56,3 +56,24 @@ export function raw(path, token) {
     headers: token ? { authorization: `Bearer ${token}` } : {},
   });
 }
+
+/**
+ * Reads the test database directly, for what a person would get by email
+ * (sign-up codes). Only for checks the API deliberately doesn't expose.
+ */
+export async function dbQuery(sql, params = []) {
+  const { default: pg } = await import('pg');
+  const client = new pg.Client({
+    host: process.env.DB_HOST ?? 'localhost',
+    port: Number(process.env.DB_PORT ?? 5432),
+    user: process.env.DB_USERNAME ?? 'postgres',
+    password: process.env.DB_PASSWORD ?? 'postgres',
+    database: process.env.MESH_TEST_DB ?? 'mesh_api_test',
+  });
+  await client.connect();
+  try {
+    return (await client.query(sql, params)).rows;
+  } finally {
+    await client.end();
+  }
+}

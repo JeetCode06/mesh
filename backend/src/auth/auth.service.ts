@@ -27,6 +27,10 @@ import { PasswordHistory } from './entities/password-history.entity';
 import { TotpService } from './totp.service';
 import { CryptoUtil } from '../common/utils/crypto.util';
 import { parseRollNumber } from '../common/utils/parse-roll-number';
+import { NewCollegeDto } from '../colleges/dto/new-college.dto';
+import { isPersonalDomain } from '../colleges/personal-domains';
+import { MeshException } from '../common/exceptions/mesh.exception';
+import { ErrorCode } from '../common/errors/error-codes.enum';
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MIN = 15;
@@ -89,6 +93,7 @@ export class AuthService {
     email: string,
     pass: string,
     rollNumber?: string,
+    newCollege?: NewCollegeDto,
   ): Promise<Record<string, unknown>> {
     this.assertPasswordAuthEnabled();
     // validate password complexity before processing
@@ -97,21 +102,21 @@ export class AuthService {
     const existingUser = await this.usersService.findByEmail(email);
     if (existingUser) throw new ConflictException('Email already registered.');
 
+    // A college Mesh doesn't know yet is created once the email is verified.
     const college = await this.colleges.forEmail(email);
-    if (!college) {
-      throw new ForbiddenException('Sign up with your college email address.');
-    }
+    if (!college) assertCanAddCollege(email, newCollege);
 
     const hashedPassword = await bcrypt.hash(pass, 12);
 
-    const parsed = parseRollNumber(email, college.roll_number_pattern);
+    const parsed = parseRollNumber(email, college?.roll_number_pattern);
 
     const newUser = await this.usersService.create({
       name,
       email,
       password: hashedPassword,
       role: UserRole.STUDENT,
-      college_id: college.id,
+      college_id: college?.id,
+      pending_college: college ? null : { ...newCollege! },
       ...(rollNumber
         ? { roll_number: rollNumber }
         : parsed
@@ -276,6 +281,7 @@ export class AuthService {
   async signInWithGoogle(
     credential: string,
     ip?: string,
+    newCollege?: NewCollegeDto,
   ): Promise<Record<string, unknown>> {
     const audience = this.googleClientIds;
     if (audience.length === 0) {
@@ -298,10 +304,14 @@ export class AuthService {
     const email = payload.email.toLowerCase();
     let user = await this.usersService.findByEmail(email);
     if (!user) {
-      const college = await this.colleges.forEmail(email);
+      // Google has verified the address, so a new college can be added now.
+      let college = await this.colleges.forEmail(email);
       if (!college) {
-        throw new ForbiddenException(
-          'Sign in with your college Google account.',
+        assertCanAddCollege(email, newCollege);
+        college = await this.colleges.addForDomain(
+          emailDomain(email),
+          newCollege!,
+          null,
         );
       }
       const parsed = parseRollNumber(email, college.roll_number_pattern);
@@ -331,10 +341,14 @@ export class AuthService {
         before: null,
         after: { method: 'google', ip: ip ?? null },
       });
+      if (!college.is_verified) {
+        await this.colleges.setCreatorIfUnset(college.id, user.id);
+      }
     } else if (!user.is_verified) {
       // Google has verified the address, which is all OTP verification does.
       await this.usersService.updateInternal(user.id, { is_verified: true });
       user.is_verified = true;
+      await this.joinPendingCollege(user.id, email);
     }
 
     return this.completeSignIn(user, 'google', ip);
@@ -536,7 +550,25 @@ export class AuthService {
 
     await this.usersService.updateInternal(userId, { is_verified: true });
     await this.verificationTokenRepo.delete({ user_id: userId });
+    const user = await this.usersService.findOne(userId);
+    if (user) await this.joinPendingCollege(userId, user.email);
     return { message: 'Email verified successfully.' };
+  }
+
+  /**
+   * Once a password sign-up's email is verified, the college they described
+   * is created (or, if someone added it meanwhile, joined).
+   */
+  private async joinPendingCollege(userId: string, email: string) {
+    const pending = await this.usersService.pendingCollege(userId);
+    if (!pending) return;
+    const college =
+      (await this.colleges.forEmail(email)) ??
+      (await this.colleges.addForDomain(emailDomain(email), pending, userId));
+    await this.usersService.updateInternal(userId, {
+      college_id: college.id,
+      pending_college: null,
+    });
   }
 
   async resendVerification(userId: string): Promise<{ message: string }> {
@@ -753,5 +785,29 @@ export class AuthService {
     });
     await this.verificationTokenRepo.save(token);
     void this.emailService.sendVerificationEmail(email, { name, otp });
+  }
+}
+
+function emailDomain(email: string): string {
+  return email.split('@').pop()!.trim().toLowerCase();
+}
+
+/**
+ * Whether a student may add their college: never for personal addresses, and
+ * only once they've described it (the web app asks when it sees this error).
+ */
+function assertCanAddCollege(email: string, details?: NewCollegeDto): void {
+  const domain = emailDomain(email);
+  if (isPersonalDomain(domain)) {
+    throw new ForbiddenException(
+      'Use your college email. Personal addresses can register for events as guests.',
+    );
+  }
+  if (!details) {
+    throw new MeshException(
+      ErrorCode.COLLEGE_NOT_FOUND,
+      `Mesh doesn't know ${domain} yet. Add your college to continue.`,
+      HttpStatus.UNPROCESSABLE_ENTITY,
+    );
   }
 }

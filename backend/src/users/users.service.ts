@@ -250,4 +250,14 @@ export class UsersService {
   async updateInternal(id: string, data: Partial<User>): Promise<void> {
     await this.userRepo.update(id, data);
   }
+
+  /** The college a password sign-up described, until they're placed in it. */
+  async pendingCollege(id: string): Promise<User['pending_college']> {
+    const row = await this.userRepo
+      .createQueryBuilder('u')
+      .select(['u.id', 'u.pending_college', 'u.college_id'])
+      .where('u.id = :id', { id })
+      .getOne();
+    return row && !row.college_id ? row.pending_college : null;
+  }
 }

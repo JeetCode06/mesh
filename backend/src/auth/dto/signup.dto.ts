@@ -7,6 +7,9 @@ import {
   IsOptional,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { ValidateNested } from 'class-validator';
+import { NewCollegeDto } from '../../colleges/dto/new-college.dto';
 
 export class SignUpDto {
   @ApiProperty({ example: 'Riya Sharma' })
@@ -34,4 +37,11 @@ export class SignUpDto {
   @IsOptional()
   @MaxLength(20)
   roll_number?: string;
+
+  /** Only when Mesh doesn't know the email's college yet. */
+  @ApiProperty({ type: NewCollegeDto, required: false })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => NewCollegeDto)
+  college?: NewCollegeDto;
 }

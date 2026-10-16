@@ -37,6 +37,16 @@ export function fakeColleges(
       ),
     ),
     bySlug: jest.fn().mockResolvedValue(null),
+    addForDomain: jest.fn((domain: string, details: { name: string }) =>
+      Promise.resolve({
+        ...profile,
+        id: 'college-new',
+        name: details.name,
+        email_domains: [domain],
+        is_verified: false,
+      }),
+    ),
+    setCreatorIfUnset: jest.fn().mockResolvedValue(undefined),
     bootCollegeId: profile.id,
   };
 }

@@ -45,6 +45,7 @@ describe('AuthService', () => {
       findOne: jest.fn(),
       update: jest.fn(),
       updateInternal: jest.fn(),
+      pendingCollege: jest.fn().mockResolvedValue(null),
     };
 
     mockCollegeConfig = fakeColleges({
@@ -190,23 +191,65 @@ describe('AuthService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('rejects signup for an unregistered college domain', async () => {
-      mockUsersService.findByEmail.mockResolvedValue(null);
-      mockCollegeConfig.forEmail.mockResolvedValue(null);
+    describe('from a college Mesh does not know yet', () => {
+      const newCollege = {
+        name: 'Unknown College of Engineering',
+        short_name: 'UCE',
+        city: 'Thrissur',
+        state: 'Kerala',
+      };
+      beforeEach(() => {
+        mockUsersService.findByEmail.mockResolvedValue(null);
+        mockCollegeConfig.forEmail.mockResolvedValue(null);
+        mockUsersService.create.mockImplementation((data: object) =>
+          Promise.resolve({ id: 'user-5', ...data }),
+        );
+      });
 
-      await expect(
-        service.signUp(
+      it('asks the student to add their college', async () => {
+        await expect(
+          service.signUp(
+            'Test User',
+            'student@unknown-college.edu',
+            'Password123!strong',
+          ),
+        ).rejects.toMatchObject({ errorCode: 'COLLEGE_NOT_FOUND' });
+      });
+
+      it('never treats a personal address as a college', async () => {
+        await expect(
+          service.signUp(
+            'Test User',
+            'someone@gmail.com',
+            'Password123!strong',
+            undefined,
+            newCollege,
+          ),
+        ).rejects.toThrow(ForbiddenException);
+      });
+
+      it('holds the college until the email is verified', async () => {
+        await service.signUp(
           'Test User',
           'student@unknown-college.edu',
           'Password123!strong',
-        ),
-      ).rejects.toThrow(ForbiddenException);
+          undefined,
+          newCollege,
+        );
+        expect(mockUsersService.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            college_id: undefined,
+            pending_college: newCollege,
+          }),
+        );
+        expect(mockCollegeConfig.addForDomain).not.toHaveBeenCalled();
+      });
     });
   });
 
   describe('signIn', () => {
     it('returns access and refresh tokens on success', async () => {
-      const passwordHash = await bcrypt.hash('Password123!strong', 12);
+      const passwordHash = await bcrypt.hash('Password123!strong', 4); // cheap cost; compare works the same
       mockUsersService.findByEmailWithPassword.mockResolvedValue({
         id: 'user-1',
         email: 'test@example.com',
@@ -236,7 +279,7 @@ describe('AuthService', () => {
     });
 
     it('rejects an incorrect password with UnauthorizedException', async () => {
-      const passwordHash = await bcrypt.hash('Password123!strong', 12);
+      const passwordHash = await bcrypt.hash('Password123!strong', 4); // cheap cost; compare works the same
       mockUsersService.findByEmailWithPassword.mockResolvedValue({
         id: 'user-1',
         email: 'test@example.com',
@@ -439,6 +482,36 @@ describe('AuthService', () => {
       expect(result).toHaveProperty('access_token');
     });
 
+    it('adds a new college straight away, since Google verified the email', async () => {
+      googleSays({ email: 'first@newcollege.ac.in', email_verified: true });
+      mockUsersService.findByEmail.mockResolvedValue(null);
+      mockCollegeConfig.forEmail.mockResolvedValue(null);
+      mockUsersService.create.mockImplementation((data: object) =>
+        Promise.resolve({ id: 'user-7', token_version: 0, ...data }),
+      );
+      const college = {
+        name: 'New College',
+        short_name: 'NC',
+        city: 'Pune',
+        state: 'Maharashtra',
+      };
+
+      await service.signInWithGoogle('token', undefined, college);
+
+      expect(mockCollegeConfig.addForDomain).toHaveBeenCalledWith(
+        'newcollege.ac.in',
+        college,
+        null,
+      );
+      expect(mockUsersService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ college_id: 'college-new' }),
+      );
+      expect(mockCollegeConfig.setCreatorIfUnset).toHaveBeenCalledWith(
+        'college-new',
+        'user-7',
+      );
+    });
+
     it('signs in an existing account and marks it verified', async () => {
       googleSays({ email: 'old@test.edu', email_verified: true });
       mockUsersService.findByEmail.mockResolvedValue({
@@ -472,6 +545,64 @@ describe('AuthService', () => {
       await expect(
         service.signUp('A', 'a@test.edu', 'Str0ng-Passw0rd!'),
       ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('verifyEmail', () => {
+    beforeEach(() => {
+      mockVerificationTokenRepo.findOne.mockResolvedValue({
+        token: '123456',
+        expires_at: new Date(Date.now() + 60_000),
+      });
+      mockUsersService.findOne.mockResolvedValue({
+        id: 'user-5',
+        email: 'student@unknown-college.edu',
+      });
+    });
+
+    it('adds the college a sign-up described, then places them in it', async () => {
+      const details = {
+        name: 'Unknown College of Engineering',
+        short_name: 'UCE',
+        city: 'Thrissur',
+        state: 'Kerala',
+      };
+      mockUsersService.pendingCollege.mockResolvedValue(details);
+      mockCollegeConfig.forEmail.mockResolvedValue(null);
+
+      await service.verifyEmail('user-5', '123456');
+
+      expect(mockCollegeConfig.addForDomain).toHaveBeenCalledWith(
+        'unknown-college.edu',
+        details,
+        'user-5',
+      );
+      expect(mockUsersService.updateInternal).toHaveBeenCalledWith('user-5', {
+        college_id: 'college-new',
+        pending_college: null,
+      });
+    });
+
+    it('joins the college if someone else added it meanwhile', async () => {
+      mockUsersService.pendingCollege.mockResolvedValue({
+        name: 'x',
+        short_name: 'x',
+        city: 'x',
+        state: 'x',
+      });
+      // forEmail finds the college now (fakeColleges knows example.edu).
+      mockUsersService.findOne.mockResolvedValue({
+        id: 'user-5',
+        email: 'student@example.com',
+      });
+
+      await service.verifyEmail('user-5', '123456');
+
+      expect(mockCollegeConfig.addForDomain).not.toHaveBeenCalled();
+      expect(mockUsersService.updateInternal).toHaveBeenCalledWith('user-5', {
+        college_id: 'college-1',
+        pending_college: null,
+      });
     });
   });
 });
