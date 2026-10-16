@@ -38,6 +38,95 @@ const withoutMeetingLink = (event: Event): Event => ({
   meeting_link: null,
 });
 
+const HOUR = 60 * 60 * 1000;
+
+/** Limits on a new event's time, size and price. */
+function checkNewEvent(dto: CreateEventDto): void {
+  const start = new Date(dto.startTime).getTime();
+  const end = new Date(dto.endTime).getTime();
+  const now = Date.now();
+  if (end <= start)
+    throw new BadRequestException('endTime must be after startTime');
+  if (start < now)
+    throw new BadRequestException('startTime must be in the future');
+  // Far-future events are almost always typos or noise.
+  if (start - now > 365 * 24 * HOUR) {
+    throw new BadRequestException(
+      'Events cannot be scheduled more than 1 year in advance',
+    );
+  }
+  if (end - start < HOUR / 4) {
+    throw new BadRequestException('Event duration must be at least 15 minutes');
+  }
+  if (end - start > 7 * 24 * HOUR) {
+    throw new BadRequestException('Event duration cannot exceed 7 days');
+  }
+  const capacity = dto.capacity ?? 0;
+  if (capacity < 0)
+    throw new BadRequestException('capacity cannot be negative');
+  if (capacity > 100000) {
+    throw new BadRequestException('capacity cannot exceed 100,000');
+  }
+  const price = dto.price ?? 0;
+  if (price < 0) {
+    throw new BadRequestException('price must be a non-negative number');
+  }
+  if (price > 1000000) {
+    throw new BadRequestException('price cannot exceed 1,000,000');
+  }
+  if ((dto.maxTeamSize ?? 0) < 0) {
+    throw new BadRequestException('maxTeamSize cannot be negative');
+  }
+}
+
+/** Where an event's status may go next. */
+const STATUS_TRANSITIONS: Record<EventStatus, EventStatus[]> = {
+  [EventStatus.DRAFT]: [EventStatus.PUBLISHED],
+  [EventStatus.PUBLISHED]: [EventStatus.CANCELLED, EventStatus.COMPLETED],
+  [EventStatus.CANCELLED]: [],
+  [EventStatus.COMPLETED]: [],
+};
+
+/** Copies the fields an edit sets onto the event; placement is separate. */
+function applyEventChanges(event: Event, dto: UpdateEventDto): void {
+  // `!== undefined`, not truthiness: 0 and false are real values here.
+  if (dto.startTime !== undefined) event.start_time = new Date(dto.startTime);
+  if (dto.endTime !== undefined) event.end_time = new Date(dto.endTime);
+  if (dto.deepLinkSlug !== undefined) event.deep_link_slug = dto.deepLinkSlug;
+  if (dto.posterUrl !== undefined) event.poster_url = dto.posterUrl;
+  if (dto.allowTeams !== undefined) event.allow_teams = dto.allowTeams;
+  if (dto.maxTeamSize !== undefined) event.max_team_size = dto.maxTeamSize;
+  if (dto.title !== undefined) event.title = dto.title;
+  if (dto.description !== undefined) event.description = dto.description;
+  if (dto.capacity !== undefined) event.capacity = dto.capacity;
+  if (dto.contacts !== undefined) event.contacts = dto.contacts;
+  if (dto.visibility !== undefined) event.visibility = dto.visibility;
+  if (dto.requiresApproval !== undefined) {
+    event.requires_approval = dto.requiresApproval;
+  }
+  if (dto.registrationForm !== undefined) {
+    // Earlier registrations keep the questions they answered.
+    event.registration_form = validateForm(dto.registrationForm);
+  }
+  if (dto.price !== undefined) event.price = dto.price;
+  if (dto.status !== undefined) event.status = dto.status;
+  if (dto.allowGuestRegistration !== undefined) {
+    event.allow_guest_registration = dto.allowGuestRegistration;
+  }
+}
+
+/** Whether an edit touches when or where the event happens. */
+function placementChanged(dto: UpdateEventDto): boolean {
+  return [
+    dto.isOnline,
+    dto.venueRoomId,
+    dto.venue,
+    dto.meetingLink,
+    dto.startTime,
+    dto.endTime,
+  ].some((v) => v !== undefined);
+}
+
 @Injectable()
 export class EventsService {
   private readonly logger = new Logger(EventsService.name);
@@ -81,108 +170,25 @@ export class EventsService {
   }
 
   async create(dto: CreateEventDto, userId: string): Promise<Event> {
+    checkNewEvent(dto);
     const startTime = new Date(dto.startTime);
     const endTime = new Date(dto.endTime);
-    const now = new Date();
+    if (dto.deepLinkSlug) await this.checkSlug(dto.deepLinkSlug, null);
 
-    if (endTime <= startTime) {
-      throw new BadRequestException('endTime must be after startTime');
-    }
-    if (startTime < now) {
-      throw new BadRequestException('startTime must be in the future');
-    }
-
-    // prevent events scheduled too far in the future (prevent spam/noise)
-    const maxFutureMs = 365 * 24 * 60 * 60 * 1000; // 1 year
-    if (startTime.getTime() - now.getTime() > maxFutureMs) {
-      throw new BadRequestException(
-        'Events cannot be scheduled more than 1 year in advance',
+    const membership = await this.membershipRepo.findOne({
+      where: {
+        user: { id: userId },
+        club: { id: dto.clubId },
+        role: In(CORE_ROLES),
+      },
+      relations: ['club'],
+    });
+    if (!membership) {
+      throw new ForbiddenException(
+        'Only the club’s leads and core team can create its events.',
       );
     }
-
-    // ensure event duration is reasonable
-    const durationMs = endTime.getTime() - startTime.getTime();
-    if (durationMs < 15 * 60 * 1000) {
-      // 15 minutes minimum
-      throw new BadRequestException(
-        'Event duration must be at least 15 minutes',
-      );
-    }
-    if (durationMs > 7 * 24 * 60 * 60 * 1000) {
-      // 7 days maximum
-      throw new BadRequestException('Event duration cannot exceed 7 days');
-    }
-
-    // validate event properties for data integrity
-    if (dto.capacity !== undefined && dto.capacity !== null) {
-      if (dto.capacity < 0) {
-        throw new BadRequestException('capacity cannot be negative');
-      }
-      if (dto.capacity > 100000) {
-        throw new BadRequestException('capacity cannot exceed 100,000');
-      }
-    }
-    if (dto.price && dto.price < 0) {
-      throw new BadRequestException('price must be a non-negative number');
-    }
-    if (dto.price && dto.price > 1000000) {
-      throw new BadRequestException('price cannot exceed 1,000,000');
-    }
-    if (dto.maxTeamSize && dto.maxTeamSize <= 0) {
-      throw new BadRequestException('maxTeamSize must be greater than 0');
-    }
-
-    // validate deep_link_slug uniqueness (case-insensitive) and format
-    if (dto.deepLinkSlug) {
-      if (!/^[a-z0-9_-]+$/.test(dto.deepLinkSlug)) {
-        throw new BadRequestException(
-          'deep_link_slug must contain only lowercase letters, numbers, underscores, and hyphens',
-        );
-      }
-      // case-insensitive slug uniqueness check
-      const existing = await this.eventsRepo.findOne({
-        where: {
-          deep_link_slug: dto.deepLinkSlug.toLowerCase(),
-          deleted_at: IsNull(),
-        },
-      });
-      if (existing) {
-        throw new BadRequestException(
-          'This slug is already in use. Please choose a different one.',
-        );
-      }
-    }
-
-    let clubCollege:
-      | {
-          id: string;
-          college_id: string;
-          name: string;
-          college?: { id: string };
-        }
-      | undefined;
-
-    {
-      const membership = await this.membershipRepo.findOne({
-        where: {
-          user: { id: userId },
-          club: { id: dto.clubId },
-          role: In(CORE_ROLES),
-        },
-        relations: ['club', 'club.college'],
-      });
-      if (!membership) {
-        throw new ForbiddenException(
-          'Only the club’s leads and core team can create its events.',
-        );
-      }
-      clubCollege = {
-        id: membership.club.id,
-        college_id: membership.club.college_id,
-        name: membership.club.name,
-        college: membership.club.college,
-      };
-    }
+    const club = membership.club;
 
     const placement = await this.resolvePlacement(
       dto,
@@ -208,8 +214,8 @@ export class EventsService {
       allow_teams: dto.allowTeams,
       max_team_size: dto.maxTeamSize,
       status: dto.status,
-      club: { id: clubCollege.id },
-      college_id: clubCollege.college_id,
+      club: { id: club.id },
+      college_id: club.college_id,
       category: dto.categoryId ? { id: dto.categoryId } : undefined,
       allow_guest_registration: dto.allowGuestRegistration ?? false,
     });
@@ -217,7 +223,7 @@ export class EventsService {
 
     if (saved.status === EventStatus.PUBLISHED) this.emitPublished(saved);
     if (saved.status === EventStatus.PUBLISHED) {
-      this.notifyClubFollowers(saved, clubCollege.name).catch((err) => {
+      this.notifyClubFollowers(saved, club.name).catch((err) => {
         this.logger.error(
           { err, eventId: saved.id, clubId: saved.club_id },
           'Failed to notify club followers',
@@ -674,27 +680,13 @@ export class EventsService {
     userId: string,
   ): Promise<Event> {
     const event = await this.findOne(id, userId);
-
     if (!(await isEventOrganiser(this.eventsRepo.manager, event, userId))) {
       throw new ForbiddenException(
         'Only the organising clubs’ leads and core team can edit this event.',
       );
     }
+    await this.checkEdit(event, dto);
 
-    if (dto.endTime && dto.startTime) {
-      if (new Date(dto.endTime) <= new Date(dto.startTime)) {
-        throw new BadRequestException('endTime must be after startTime');
-      }
-    }
-
-    if (
-      event.status === EventStatus.CANCELLED ||
-      event.status === EventStatus.COMPLETED
-    ) {
-      throw new BadRequestException(
-        `This event is ${event.status} and can no longer be edited.`,
-      );
-    }
     const wasPublished = event.status === EventStatus.PUBLISHED;
     const before = {
       start: event.start_time.getTime(),
@@ -703,50 +695,79 @@ export class EventsService {
       online: event.is_online,
     };
 
-    // prevent invalid status transitions
-    if (dto.status !== undefined && dto.status !== event.status) {
-      const validTransitions: { [key in EventStatus]: EventStatus[] } = {
-        [EventStatus.DRAFT]: [EventStatus.PUBLISHED],
-        [EventStatus.PUBLISHED]: [EventStatus.CANCELLED, EventStatus.COMPLETED],
-        [EventStatus.CANCELLED]: [], // no transitions from cancelled
-        [EventStatus.COMPLETED]: [], // no transitions from completed
-      };
+    applyEventChanges(event, dto);
+    if (placementChanged(dto)) {
+      Object.assign(
+        event,
+        await this.resolvePlacement(
+          {
+            isOnline: dto.isOnline ?? event.is_online,
+            meetingLink: dto.meetingLink ?? event.meeting_link ?? undefined,
+            venueRoomId:
+              dto.venueRoomId === undefined
+                ? event.venue_room_id
+                : dto.venueRoomId,
+            venue: dto.venue ?? event.venue,
+          },
+          event.start_time,
+          event.end_time,
+          event.id,
+        ),
+      );
+    }
 
-      if (!validTransitions[event.status]?.includes(dto.status)) {
+    const saved = await this.eventsRepo.save(event);
+
+    // Registrants hear about changes to when and where it happens.
+    const moved =
+      before.start !== saved.start_time.getTime() ||
+      before.end !== saved.end_time.getTime() ||
+      before.venue !== saved.venue ||
+      before.online !== saved.is_online;
+    if (wasPublished && saved.status === EventStatus.PUBLISHED && moved) {
+      void this.notifyRegistrantsOfChange(saved);
+    }
+    if (!wasPublished && saved.status === EventStatus.PUBLISHED) {
+      this.emitPublished(saved);
+      this.notifyClubFollowers(
+        saved,
+        event.club?.name ?? 'A club you follow',
+      ).catch((err) =>
+        this.logger.error(
+          { err, eventId: saved.id },
+          'Failed to notify club followers',
+        ),
+      );
+    }
+    return saved;
+  }
+
+  /** Everything an edit must satisfy before anything changes. */
+  private async checkEdit(event: Event, dto: UpdateEventDto): Promise<void> {
+    if (
+      event.status === EventStatus.CANCELLED ||
+      event.status === EventStatus.COMPLETED
+    ) {
+      throw new BadRequestException(
+        `This event is ${event.status} and can no longer be edited.`,
+      );
+    }
+    if (
+      dto.endTime &&
+      dto.startTime &&
+      new Date(dto.endTime) <= new Date(dto.startTime)
+    ) {
+      throw new BadRequestException('endTime must be after startTime');
+    }
+    if (dto.status !== undefined && dto.status !== event.status) {
+      const allowed = STATUS_TRANSITIONS[event.status];
+      if (!allowed.includes(dto.status)) {
         throw new BadRequestException(
           `Cannot transition from ${event.status} to ${dto.status}. ` +
-            `Valid transitions: ${validTransitions[event.status]?.join(', ') || 'none'}`,
+            `Valid transitions: ${allowed.join(', ') || 'none'}`,
         );
       }
     }
-
-    // validate deep_link_slug uniqueness (case-insensitive) and format on update
-    if (dto.deepLinkSlug !== undefined) {
-      if (dto.deepLinkSlug && !/^[a-z0-9_-]+$/.test(dto.deepLinkSlug)) {
-        throw new BadRequestException(
-          'deep_link_slug must contain only lowercase letters, numbers, underscores, and hyphens',
-        );
-      }
-      if (
-        dto.deepLinkSlug &&
-        dto.deepLinkSlug.toLowerCase() !==
-          (event.deep_link_slug ?? '').toLowerCase()
-      ) {
-        // case-insensitive slug uniqueness check
-        const existing = await this.eventsRepo.findOne({
-          where: {
-            deep_link_slug: dto.deepLinkSlug.toLowerCase(),
-            deleted_at: IsNull(),
-          },
-        });
-        if (existing) {
-          throw new BadRequestException(
-            'This slug is already in use. Please choose a different one.',
-          );
-        }
-      }
-    }
-
     // Capacity can't drop below the seats already taken: tickets (used or
     // not) and UPI payments in progress all hold one (registered_count).
     if (dto.capacity !== undefined) {
@@ -765,87 +786,27 @@ export class EventsService {
     if (dto.maxTeamSize !== undefined && dto.maxTeamSize < 0) {
       throw new BadRequestException('maxTeamSize must be non-negative');
     }
+    if (dto.deepLinkSlug) {
+      await this.checkSlug(dto.deepLinkSlug, event.deep_link_slug);
+    }
+  }
 
-    // use !== undefined instead of truthiness check for fields that
-    // can legitimately be 0 (capacity, maxTeamSize, price)
-    if (dto.startTime !== undefined) event.start_time = new Date(dto.startTime);
-    if (dto.endTime !== undefined) event.end_time = new Date(dto.endTime);
-    if (dto.deepLinkSlug !== undefined) event.deep_link_slug = dto.deepLinkSlug;
-    if (dto.posterUrl !== undefined) event.poster_url = dto.posterUrl;
-    if (dto.allowTeams !== undefined) event.allow_teams = dto.allowTeams;
-    if (dto.maxTeamSize !== undefined) event.max_team_size = dto.maxTeamSize;
-    if (dto.title !== undefined) event.title = dto.title;
-    if (dto.description !== undefined) event.description = dto.description;
-    if (dto.capacity !== undefined) event.capacity = dto.capacity;
-    const placementChanged =
-      dto.isOnline !== undefined ||
-      dto.venueRoomId !== undefined ||
-      dto.venue !== undefined ||
-      dto.meetingLink !== undefined ||
-      dto.startTime !== undefined ||
-      dto.endTime !== undefined;
-    if (placementChanged) {
-      Object.assign(
-        event,
-        await this.resolvePlacement(
-          {
-            isOnline: dto.isOnline ?? event.is_online,
-            meetingLink: dto.meetingLink ?? event.meeting_link ?? undefined,
-            venueRoomId:
-              dto.venueRoomId === undefined
-                ? event.venue_room_id
-                : dto.venueRoomId,
-            venue: dto.venue ?? event.venue,
-          },
-          new Date(dto.startTime ?? event.start_time),
-          new Date(dto.endTime ?? event.end_time),
-          event.id,
-        ),
+  /** A new link slug must be well formed and unused (ignoring case). */
+  private async checkSlug(slug: string, current: string | null) {
+    if (!/^[a-z0-9_-]+$/.test(slug)) {
+      throw new BadRequestException(
+        'deep_link_slug must contain only lowercase letters, numbers, underscores, and hyphens',
       );
     }
-    if (dto.contacts !== undefined) event.contacts = dto.contacts;
-    if (dto.visibility !== undefined) event.visibility = dto.visibility;
-    if (dto.requiresApproval !== undefined) {
-      event.requires_approval = dto.requiresApproval;
-    }
-    if (dto.registrationForm !== undefined) {
-      // Earlier registrations keep the questions they answered.
-      event.registration_form = validateForm(dto.registrationForm);
-    }
-    if (dto.price !== undefined) event.price = dto.price;
-    if (dto.status !== undefined) event.status = dto.status;
-    if (dto.allowGuestRegistration !== undefined) {
-      event.allow_guest_registration = dto.allowGuestRegistration;
-    }
-
-    const saved = await this.eventsRepo.save(event);
-
-    // Registrants hear about changes to when and where it happens.
-    if (
-      wasPublished &&
-      saved.status === EventStatus.PUBLISHED &&
-      (before.start !== saved.start_time.getTime() ||
-        before.end !== saved.end_time.getTime() ||
-        before.venue !== saved.venue ||
-        before.online !== saved.is_online)
-    ) {
-      void this.notifyRegistrantsOfChange(saved);
-    }
-
-    if (!wasPublished && saved.status === EventStatus.PUBLISHED) {
-      this.emitPublished(saved);
-      this.notifyClubFollowers(
-        saved,
-        event.club?.name ?? 'A club you follow',
-      ).catch((err) =>
-        this.logger.error(
-          { err, eventId: saved.id },
-          'Failed to notify club followers',
-        ),
+    if (slug.toLowerCase() === (current ?? '').toLowerCase()) return;
+    const existing = await this.eventsRepo.findOne({
+      where: { deep_link_slug: slug.toLowerCase(), deleted_at: IsNull() },
+    });
+    if (existing) {
+      throw new BadRequestException(
+        'This slug is already in use. Please choose a different one.',
       );
     }
-
-    return saved;
   }
   async remove(
     id: string,

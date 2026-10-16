@@ -49,6 +49,32 @@ const ASSIGNEE_FIELDS = new Set(['status', 'notes', 'signed_scan_url']);
 
 type Access = { membership: ClubMembership; organiser: boolean };
 
+/** Copies an edit's plain fields onto the item. */
+function applyItemChanges(item: EventPaperwork, dto: UpdatePaperworkDto) {
+  if (dto.title !== undefined) item.title = dto.title.trim();
+  if (dto.signer !== undefined) item.signer = dto.signer.trim();
+  if (dto.mandatory !== undefined) item.mandatory = dto.mandatory;
+  if (dto.due_at !== undefined) {
+    item.due_at = dto.due_at ? new Date(dto.due_at) : null;
+    item.last_reminded_at = null;
+  }
+  if (dto.notes !== undefined) item.notes = dto.notes?.trim() || null;
+  if (dto.letter_template !== undefined) {
+    item.letter_template = dto.letter_template
+      ? validateLetter(dto.letter_template)
+      : null;
+  }
+  if (dto.signed_scan_url !== undefined) {
+    item.signed_scan_url = dto.signed_scan_url
+      ? ownPrivateFile(dto.signed_scan_url)
+      : null;
+  }
+  if (dto.status !== undefined && dto.status !== item.status) {
+    item.status = dto.status;
+    item.signed_at = dto.status === PaperworkStatus.SIGNED ? new Date() : null;
+  }
+}
+
 @Injectable()
 export class PaperworkService {
   constructor(
@@ -208,49 +234,8 @@ export class PaperworkService {
       );
     }
 
-    if (dto.title !== undefined) item.title = dto.title.trim();
-    if (dto.signer !== undefined) item.signer = dto.signer.trim();
-    if (dto.mandatory !== undefined) item.mandatory = dto.mandatory;
-    if (dto.due_at !== undefined) {
-      item.due_at = dto.due_at ? new Date(dto.due_at) : null;
-      item.last_reminded_at = null;
-    }
-    if (dto.notes !== undefined) item.notes = dto.notes?.trim() || null;
-    if (dto.letter_template !== undefined) {
-      item.letter_template = dto.letter_template
-        ? validateLetter(dto.letter_template)
-        : null;
-    }
-    if (dto.signed_scan_url !== undefined) {
-      item.signed_scan_url = dto.signed_scan_url
-        ? ownPrivateFile(dto.signed_scan_url)
-        : null;
-    }
-    if (dto.status !== undefined && dto.status !== item.status) {
-      item.status = dto.status;
-      item.signed_at =
-        dto.status === PaperworkStatus.SIGNED ? new Date() : null;
-    }
-
-    let newAssignee: string | null = null;
-    if (dto.assignee_id !== undefined && dto.assignee_id !== item.assignee_id) {
-      if (dto.assignee_id) {
-        const member = await this.membershipRepo.exists({
-          where: {
-            club_id: In(
-              await organiserClubIds(this.membershipRepo.manager, item.event),
-            ),
-            user_id: dto.assignee_id,
-          },
-        });
-        if (!member)
-          throw new BadRequestException('Assign a member of the club.');
-        newAssignee = dto.assignee_id;
-      }
-      item.assignee_id = dto.assignee_id;
-      item.assignee = null;
-      item.last_reminded_at = null;
-    }
+    applyItemChanges(item, dto);
+    const newAssignee = await this.reassign(item, dto.assignee_id);
 
     await this.itemRepo.save(item);
     if (newAssignee && newAssignee !== userId) {
@@ -263,6 +248,35 @@ export class PaperworkService {
     }
     const fresh = await this.findItem(itemId);
     return toView(fresh);
+  }
+
+  /**
+   * Moves the item to someone else in an organising club. Returns the new
+   * assignee to tell, if there is one.
+   */
+  private async reassign(
+    item: EventPaperwork,
+    assigneeId: string | null | undefined,
+  ): Promise<string | null> {
+    if (assigneeId === undefined || assigneeId === item.assignee_id) {
+      return null;
+    }
+    if (assigneeId) {
+      const member = await this.membershipRepo.exists({
+        where: {
+          club_id: In(
+            await organiserClubIds(this.membershipRepo.manager, item.event),
+          ),
+          user_id: assigneeId,
+        },
+      });
+      if (!member)
+        throw new BadRequestException('Assign a member of the club.');
+    }
+    item.assignee_id = assigneeId;
+    item.assignee = null;
+    item.last_reminded_at = null;
+    return assigneeId;
   }
 
   async removeItem(itemId: string, userId: string) {

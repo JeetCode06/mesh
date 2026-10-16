@@ -45,6 +45,95 @@ function toLocalDatetime(iso: string) {
 const formatTime = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
+/** The form's starting values: the event being edited, a format, or blank. */
+function initialForm(event?: Event, preset?: EventFormat) {
+  const where: Where =
+    event?.is_online || (!event && preset?.is_online) ? "online" : event && !event.venue_room_id ? "other" : "room";
+  const asText = (n: number | null | undefined, fallback: string) => (n ? String(Number(n)) : fallback);
+  return {
+  clubId: event?.club_id ?? "",
+  title: event?.title ?? "",
+  description: event?.description ?? preset?.description ?? "",
+  categoryId: event?.category?.id ?? preset?.category_id ?? "",
+  posterUrl: event?.poster_url ?? "",
+  startTime: event?.start_time ? toLocalDatetime(event.start_time) : "",
+  endTime: event?.end_time ? toLocalDatetime(event.end_time) : "",
+  where,
+  venueRoomId: event?.venue_room_id ?? "",
+  venue: event && !event.venue_room_id && !event.is_online ? (event.venue ?? "") : "",
+  meetingLink: event?.meeting_link ?? "",
+  capacity: event?.capacity ? String(event.capacity) : preset?.capacity === undefined ? "100" : String(preset.capacity),
+  price: asText(event?.price, asText(preset?.price, "0")),
+  visibility: (event?.visibility ?? preset?.visibility ?? "public") as EventVisibility,
+  requiresApproval: event?.requires_approval ?? preset?.requires_approval ?? false,
+  allowTeams: event?.allow_teams ?? preset?.allow_teams ?? false,
+  maxTeamSize: asText(event?.max_team_size, asText(preset?.max_team_size, "4")),
+  status: (event?.status === "published" ? "published" : "draft") as "draft" | "published",
+  };
+}
+
+type FormState = ReturnType<typeof initialForm>;
+
+/** The first thing a step is missing, if anything. */
+function stepProblem(step: number, form: FormState, questions: FormQuestion[], clashes: RoomClash[] | null): string | null {
+  if (step === 0) {
+    if (!form.clubId) return "Pick the organising club.";
+    if (form.title.trim().length < 3) return "Give the event a title.";
+  }
+  if (step === 1) return placeProblem(form, clashes);
+  if (step === 2) {
+    if (!(Number(form.capacity) >= 0)) return "Capacity must be a number (0 for no limit).";
+    if (Number(form.price) < 0) return "The fee cannot be negative.";
+    const bad = cleanForm(questions).find(
+      (q) => (q.type === "single_choice" || q.type === "multiple_choice") && (q.options?.length ?? 0) < 2,
+    );
+    if (bad) return `"${bad.label}" needs at least two choices.`;
+  }
+  return null;
+}
+
+function placeProblem(form: FormState, clashes: RoomClash[] | null): string | null {
+  if (!form.startTime || !form.endTime) return "Set when it starts and ends.";
+  if (new Date(form.endTime) <= new Date(form.startTime)) return "The end must be after the start.";
+  if (form.where === "room" && !form.venueRoomId) return "Pick a room, or choose another place.";
+  if (form.where === "room" && clashes && clashes.length > 0) return "That room is taken then.";
+  if (form.where === "online" && form.meetingLink && !form.meetingLink.startsWith("https://")) {
+    return "The meeting link must start with https://";
+  }
+  return null;
+}
+
+/** What the API is sent for the form as it stands. */
+function toEventData(
+  form: FormState,
+  questions: FormQuestion[],
+  contacts: EventContact[],
+  status: "draft" | "published",
+): CreateEventData {
+  return {
+    clubId: form.clubId,
+    title: form.title.trim(),
+    description: form.description.trim() || undefined,
+    categoryId: form.categoryId || undefined,
+    posterUrl: form.posterUrl || undefined,
+    startTime: new Date(form.startTime).toISOString(),
+    endTime: new Date(form.endTime).toISOString(),
+    isOnline: form.where === "online",
+    meetingLink: form.where === "online" && form.meetingLink.trim() ? form.meetingLink.trim() : undefined,
+    venueRoomId: form.where === "room" ? form.venueRoomId : null,
+    venue: form.where === "other" ? form.venue.trim() : undefined,
+    capacity: Number(form.capacity),
+    price: Number(form.price) || 0,
+    visibility: form.visibility,
+    requiresApproval: form.requiresApproval,
+    registrationForm: cleanForm(questions),
+    contacts: contacts.filter((c) => c.name.trim()),
+    allowTeams: form.allowTeams,
+    maxTeamSize: form.allowTeams ? Number(form.maxTeamSize) : undefined,
+    status,
+  };
+}
+
 /**
  * Creating and editing events, in four steps. Editing a published event is
  * allowed; when its time or place changes, registrants are told.
@@ -63,32 +152,7 @@ export function EventForm({ event, preset }: Props) {
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [form, setForm] = useState({
-    clubId: event?.club_id ?? "",
-    title: event?.title ?? "",
-    description: event?.description ?? preset?.description ?? "",
-    categoryId: event?.category?.id ?? preset?.category_id ?? "",
-    posterUrl: event?.poster_url ?? "",
-    startTime: event?.start_time ? toLocalDatetime(event.start_time) : "",
-    endTime: event?.end_time ? toLocalDatetime(event.end_time) : "",
-    where: (event?.is_online || (!event && preset?.is_online)
-      ? "online"
-      : event?.venue_room_id
-        ? "room"
-        : event
-          ? "other"
-          : "room") as Where,
-    venueRoomId: event?.venue_room_id ?? "",
-    venue: event && !event.venue_room_id && !event.is_online ? (event.venue ?? "") : "",
-    meetingLink: event?.meeting_link ?? "",
-    capacity: event?.capacity ? String(event.capacity) : preset?.capacity !== undefined ? String(preset.capacity) : "100",
-    price: event?.price ? String(Number(event.price)) : preset?.price ? String(Number(preset.price)) : "0",
-    visibility: (event?.visibility ?? preset?.visibility ?? "public") as EventVisibility,
-    requiresApproval: event?.requires_approval ?? preset?.requires_approval ?? false,
-    allowTeams: event?.allow_teams ?? preset?.allow_teams ?? false,
-    maxTeamSize: event?.max_team_size ? String(event.max_team_size) : preset?.max_team_size ? String(preset.max_team_size) : "4",
-    status: (event?.status === "published" ? "published" : "draft") as "draft" | "published",
-  });
+  const [form, setForm] = useState(() => initialForm(event, preset));
   const [questions, setQuestions] = useState<FormQuestion[]>(event?.registration_form ?? preset?.registration_form ?? []);
   const [contacts, setContacts] = useState<EventContact[]>(event?.contacts ?? []);
 
@@ -168,73 +232,26 @@ export function EventForm({ event, preset }: Props) {
     }
   }
 
-  /** The first thing a step is missing, if anything. */
-  function problemIn(s: number): string | null {
-    if (s === 0) {
-      if (!form.clubId) return "Pick the organising club.";
-      if (form.title.trim().length < 3) return "Give the event a title.";
-    }
-    if (s === 1) {
-      if (!form.startTime || !form.endTime) return "Set when it starts and ends.";
-      if (new Date(form.endTime) <= new Date(form.startTime)) return "The end must be after the start.";
-      if (form.where === "room" && !form.venueRoomId) return "Pick a room, or choose another place.";
-      if (form.where === "room" && clashes && clashes.length > 0) return "That room is taken then.";
-      if (form.where === "online" && form.meetingLink && !form.meetingLink.startsWith("https://")) {
-        return "The meeting link must start with https://";
-      }
-    }
-    if (s === 2) {
-      if (!(Number(form.capacity) >= 0)) return "Capacity must be a number (0 for no limit).";
-      if (Number(form.price) < 0) return "The fee cannot be negative.";
-      const bad = cleanForm(questions).find(
-        (q) => (q.type === "single_choice" || q.type === "multiple_choice") && (q.options?.length ?? 0) < 2,
-      );
-      if (bad) return `"${bad.label}" needs at least two choices.`;
-    }
-    return null;
-  }
 
   function next() {
-    const problem = problemIn(step);
+    const problem = stepProblem(step, form, questions, clashes);
     if (problem) { toast(problem, "error"); return; }
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
   }
 
   async function submit(status: "draft" | "published") {
     for (let s = 0; s < STEPS.length - 1; s++) {
-      const problem = problemIn(s);
+      const problem = stepProblem(s, form, questions, clashes);
       if (problem) { setStep(s); toast(problem, "error"); return; }
     }
 
-    const data: CreateEventData = {
-      clubId: form.clubId,
-      title: form.title.trim(),
-      description: form.description.trim() || undefined,
-      categoryId: form.categoryId || undefined,
-      posterUrl: form.posterUrl || undefined,
-      startTime: new Date(form.startTime).toISOString(),
-      endTime: new Date(form.endTime).toISOString(),
-      isOnline: form.where === "online",
-      meetingLink: form.where === "online" && form.meetingLink.trim() ? form.meetingLink.trim() : undefined,
-      venueRoomId: form.where === "room" ? form.venueRoomId : null,
-      venue: form.where === "other" ? form.venue.trim() : undefined,
-      capacity: Number(form.capacity),
-      price: Number(form.price) || 0,
-      visibility: form.visibility,
-      requiresApproval: form.requiresApproval,
-      registrationForm: cleanForm(questions),
-      contacts: contacts.filter((c) => c.name.trim()),
-      allowTeams: form.allowTeams,
-      maxTeamSize: form.allowTeams ? Number(form.maxTeamSize) : undefined,
-      status,
-    };
+    const data = toEventData(form, questions, contacts, status);
 
     setLoading(true);
     try {
       if (isEdit && event) {
-        const { clubId: _club, ...changes } = data;
-        void _club;
-        await updateEvent(event.id, changes);
+        // The organising club is fixed once the event exists.
+        await updateEvent(event.id, { ...data, clubId: undefined });
         toast("Event saved.", "success");
         router.push(`/events/${event.id}`);
       } else {
