@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -85,7 +85,7 @@ export default function DevelopersPage() {
 
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-  async function addKey(e: FormEvent) {
+  async function addKey(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     try {
       const k = await createApiKey(clubId, keyName.trim(), scopes);
@@ -107,7 +107,7 @@ export default function DevelopersPage() {
     }
   }
 
-  async function addHook(e: FormEvent) {
+  async function addHook(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     try {
       const h = await createWebhook(clubId, hookUrl.trim(), hookEvents);

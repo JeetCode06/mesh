@@ -1,21 +1,22 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
-  HealthIndicator,
   HealthIndicatorResult,
-  HealthCheckError,
+  HealthIndicatorService,
 } from '@nestjs/terminus';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
 @Injectable()
-export class RedisHealthIndicator extends HealthIndicator {
+export class RedisHealthIndicator {
   private readonly logger = new Logger(RedisHealthIndicator.name);
 
-  constructor(private readonly configService: ConfigService) {
-    super();
-  }
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly health: HealthIndicatorService,
+  ) {}
 
   async isHealthy(key: string): Promise<HealthIndicatorResult> {
+    const indicator = this.health.check(key);
     const host = this.configService.get<string>('REDIS_HOST') ?? 'localhost';
     const port = this.configService.get<number>('REDIS_PORT') ?? 6379;
 
@@ -38,14 +39,11 @@ export class RedisHealthIndicator extends HealthIndicator {
         throw new Error(`Unexpected PING response: ${pong}`);
       }
 
-      return this.getStatus(key, true, { host, port });
+      return indicator.up({ host, port });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(`Redis health check failed: ${message}`);
-      throw new HealthCheckError(
-        'Redis check failed',
-        this.getStatus(key, false, { host, port, error: message }),
-      );
+      return indicator.down({ host, port, error: message });
     } finally {
       client.disconnect();
     }

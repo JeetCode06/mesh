@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { addLedgerEntry, deleteLedgerEntry, downloadLedgerCsv, getLedger, rupees, toPaise } from "@/lib/api/funds";
 import { uploadDocument } from "@/lib/api/paperwork";
 import { extractErrorMessage } from "@/lib/api/client";
@@ -63,7 +63,7 @@ export function LedgerPanel({
     }
   }
 
-  async function save(e: FormEvent) {
+  async function save(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const paise = toPaise(amount);
     if (!paise) return toast("Enter an amount in rupees, like 250 or 249.50.", "error");

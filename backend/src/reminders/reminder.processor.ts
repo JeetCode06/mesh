@@ -71,8 +71,6 @@ export class ReminderProcessor extends WorkerHost {
         ? `${eventTitle} starts in 1 hour. Don't forget your QR ticket!`
         : `${eventTitle} is tomorrow. Make sure you're ready!`;
 
-    let sent = false;
-
     // ── Inbox (and browser push, where the user turned it on) ────────────────
     await this.inbox.notify(userId, {
       kind: 'event_reminder',
@@ -80,11 +78,9 @@ export class ReminderProcessor extends WorkerHost {
       body: pushBody,
       link: `/tickets/${registrationId}`,
     });
-    sent = true;
 
     // ── Email ─────────────────────────────────────────────────────────────────
-    // Always send email — we don't have per-user email preference yet.
-    // TODO: add email_reminders_enabled column to users.
+    // Email too; a failed email doesn't undo the inbox note, so no retry.
     try {
       await this.emailService.sendEventReminder(user.email, {
         name: user.name,
@@ -92,7 +88,6 @@ export class ReminderProcessor extends WorkerHost {
         startTime: startTime.toISOString(),
         label, // "1 hour" or "1 day"
       });
-      sent = true;
       // do not log email addresses (PII) in production
       this.logger.log(
         `Email reminder sent to user ${userId} for "${eventTitle}" (${label})`,
@@ -104,15 +99,8 @@ export class ReminderProcessor extends WorkerHost {
     }
 
     // ── Mark sent ────────────────────────────────────────────────────────────
-    // Only mark sent_at if at least one channel succeeded. If both failed,
-    // BullMQ will retry the job (up to 3 attempts with exponential backoff).
-    if (sent) {
-      await this.reminderRepo.update(reminderId, { sentAt: new Date() });
-    } else {
-      throw new Error(
-        `All reminder channels failed for registration ${registrationId} (${label}) — will retry`,
-      );
-    }
+    // A retried job sees sentAt and stops, so nobody is reminded twice.
+    await this.reminderRepo.update(reminderId, { sentAt: new Date() });
   }
 
   @OnWorkerEvent('failed')

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 
@@ -9,7 +9,7 @@ export default function VerifyPage() {
   const router = useRouter();
   const [code, setCode] = useState("");
 
-  function submit(e: FormEvent) {
+  function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (code.trim()) router.push(`/verify/${encodeURIComponent(code.trim().toUpperCase())}`);
   }

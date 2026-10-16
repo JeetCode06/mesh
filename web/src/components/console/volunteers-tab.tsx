@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { assignToStation, createStation, deleteStation, getStations, removeAssignment } from "@/lib/api/volunteers";
 import { getClubMembers } from "@/lib/api/clubs";
 import { extractErrorMessage } from "@/lib/api/client";
@@ -44,7 +44,7 @@ export function VolunteersTab({ event }: { event: Event }) {
       .catch(() => {});
   }, [event.id, event.club_id, toast]);
 
-  async function add(e: FormEvent) {
+  async function add(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaving(true);
     try {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type SubmitEvent } from "react";
 import {
   answerTeamInvite,
   createTeam,
@@ -63,12 +63,12 @@ export function TeamPanel({ event }: { event: Event }) {
     }
   }
 
-  function start(e: FormEvent) {
+  function start(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     void run(() => createTeam(event.id, name), "Team created.").then(() => setName(""));
   }
 
-  function invite(e: FormEvent) {
+  function invite(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!team) return;
     void run(async () => toast(await inviteToTeam(team.id, email), "success")).then(() => setEmail(""));

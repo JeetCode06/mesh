@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -65,7 +65,7 @@ export default function ClubSettingsPage() {
     setSettings((s) => ({ ...s, modules: { ...s.modules, [key]: on } }));
   }
 
-  async function handleSave(e: FormEvent) {
+  async function handleSave(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaving(true);
     try {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { getTicketPayment, rupees, submitUtr } from "@/lib/api/funds";
 import { cancelRegistration } from "@/lib/api/registrations";
 import { extractErrorMessage } from "@/lib/api/client";
@@ -44,7 +44,7 @@ export function UpiPayPanel({
       .catch(() => setPay(null));
   }, [registrationId]);
 
-  async function send(e: FormEvent) {
+  async function send(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     try {

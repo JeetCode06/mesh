@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import Link from "next/link";
 import { addPaperwork, applyKit, getClubKits, getEventPaperwork } from "@/lib/api/paperwork";
 import { getClubMembers } from "@/lib/api/clubs";
@@ -96,7 +96,7 @@ export function PaperworkTab({ event }: { event: Event }) {
     }
   }
 
-  async function add(e: FormEvent) {
+  async function add(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     try {

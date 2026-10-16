@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type SubmitEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -188,7 +188,7 @@ function NewRound({
   const [questions, setQuestions] = useState<FormQuestion[]>([]);
   const [saving, setSaving] = useState(false);
 
-  async function submit(e: FormEvent) {
+  async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (questions.some((q) => !q.label.trim())) {
       toast("Every question needs a label.", "error");

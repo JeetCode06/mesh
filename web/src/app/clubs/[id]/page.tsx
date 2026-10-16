@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -309,7 +309,7 @@ function ClubFeed({ clubId, canPost, isLead }: { clubId: string; canPost: boolea
     getAnnouncements(clubId).then((r) => setPosts(r.data)).catch(() => {});
   }, [clubId]);
 
-  async function handlePost(e: FormEvent) {
+  async function handlePost(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setPosting(true);
     try {

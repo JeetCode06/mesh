@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { decideClaim, getClaims, rupees, submitClaim, toPaise } from "@/lib/api/funds";
 import { uploadDocument } from "@/lib/api/paperwork";
 import { extractErrorMessage } from "@/lib/api/client";
@@ -62,7 +62,7 @@ export function ClaimsPanel({
     }
   }
 
-  async function send(e: FormEvent) {
+  async function send(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const paise = toPaise(amount);
     if (!paise) return toast("Enter an amount in rupees, like 250 or 249.50.", "error");

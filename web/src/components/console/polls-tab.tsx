@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type SubmitEvent } from "react";
 import { createPoll, deletePoll, getEventPolls, setPollActive } from "@/lib/api/polls";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
@@ -35,7 +35,7 @@ export function PollsTab({ eventId }: { eventId: string }) {
     return () => clearInterval(t);
   }, [running, load]);
 
-  async function add(e: FormEvent) {
+  async function add(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const opts = options.map((o) => o.trim()).filter(Boolean);
     if (opts.length < 2) {

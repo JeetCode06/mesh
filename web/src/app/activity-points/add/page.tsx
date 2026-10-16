@@ -77,7 +77,7 @@ export default function AddClaimPage() {
     if (file) uploadFile(file);
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!form.claimedActivityType || !form.activityDetails.trim()) {
       toast("Please fill in all required fields.", "error");
