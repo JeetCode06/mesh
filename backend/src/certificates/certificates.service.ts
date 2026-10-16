@@ -374,6 +374,8 @@ export class CertificatesService
       where: { registration: { user: { id: userId } } },
       relations: ['registration', 'registration.event'],
       order: { issued_at: 'DESC' },
+      // A certificate outlives its event; keep the title for deleted ones.
+      withDeleted: true,
     });
 
     return Promise.all(

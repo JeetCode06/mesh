@@ -69,6 +69,10 @@ export class FilesController {
     }
     // Browsers may reuse the redirect while the signed link is still valid.
     res.set('Cache-Control', `${area}, max-age=${SIGNED_TTL_SECONDS - 300}`);
+    // Posters and logos show on the web app (another origin when it runs
+    // apart from the API) and on clubs' own sites through the public API.
+    if (area === 'public')
+      res.set('Cross-Origin-Resource-Policy', 'cross-origin');
     res.redirect(302, url);
   }
 }

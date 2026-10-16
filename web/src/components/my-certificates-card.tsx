@@ -23,10 +23,12 @@ export function MyCertificatesCard() {
         Certificates
       </p>
       <ul className="divide-y divide-divider">
-        {certs.map((c) => (
+        {certs.map((c) => {
+          const title = c.registration?.event?.title ?? "A past event";
+          return (
           <li key={c.id} className="flex items-center gap-3 px-4 py-3">
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-text-primary truncate">{c.registration.event.title}</p>
+              <p className="text-sm font-medium text-text-primary truncate">{title}</p>
               {c.verification_code && (
                 <Link href={`/verify/${c.verification_code}`} className="text-xs text-text-secondary hover:text-primary">
                   {c.verification_code}
@@ -37,14 +39,15 @@ export function MyCertificatesCard() {
             <button
               type="button"
               onClick={() =>
-                void downloadCertificate(c.id, c.registration.event.title).catch((err) => toast(extractErrorMessage(err), "error"))
+                void downloadCertificate(c.id, title).catch((err) => toast(extractErrorMessage(err), "error"))
               }
               className="text-xs font-semibold text-primary"
             >
               Download
             </button>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </div>
   );
