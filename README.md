@@ -10,9 +10,11 @@ leads run their club, and students find events and join clubs. The one job
 Mesh cannot do for you, getting a faculty signature, it organises: what needs
 signing, by whom, by when, with the letter already written.
 
-Mesh is built for one college per deployment. Everything that differs between
-colleges (email domains, departments, venues, activity-point rules, paperwork
-kits) lives in a single config file, so any college can run its own copy.
+Mesh is growing into one network for colleges across India: students sign in
+with their college email, and clubs can open events to other colleges and run
+them together. Where it's headed is in [docs/vision.md](docs/vision.md).
+Today a deployment serves one college, set up from a single config file;
+support for many colleges on one Mesh is the next step.
 
 > **Status:** under active development. The feature list below is the target
 > for the first release; see the issue tracker for what is done.
@@ -50,6 +52,7 @@ docs/      Self-hosting, the public API and webhooks, adding a module
 
 ## Documentation
 
+- [Where Mesh is going](docs/vision.md): the plan, and what Mesh will never do
 - [Who can do what](docs/roles.md): members, club roles and operators
 - [Self-hosting](docs/self-hosting.md): running Mesh for your college
 - [Public API and webhooks](docs/api.md): building a club's own site or tools on Mesh

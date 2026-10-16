@@ -115,6 +115,13 @@ docker compose -f deploy/docker-compose.yml exec -T postgres \
 Restore storage by extracting the archive into the empty volume the same way
 it was created, then start the rest of the stack.
 
+## What isn't in the repository
+
+The hosted Mesh runs this same code. A few things are deliberately kept out,
+as with any open-source service: production settings and secrets, anti-spam
+and abuse rules (publishing them would help spammers), and of course people's
+data. Nothing else is held back.
+
 ## Licence obligations
 
 Mesh is AGPL-3.0. If you change it and run it for others, you must offer them

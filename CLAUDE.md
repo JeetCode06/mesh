@@ -1,7 +1,9 @@
 # Mesh
 
-Open-source (AGPL-3.0) platform college clubs use to run themselves. One college
-per deployment; college-specific values live in `config/college.*.yaml`.
+Open-source (AGPL-3.0) platform college clubs use to run themselves, growing
+into one network of colleges across India (`docs/vision.md`). Today a deployment
+serves one college from `config/college.*.yaml`; many colleges on one Mesh is
+the next step, so treat college-specific values as per-college data.
 
 ## Layout
 

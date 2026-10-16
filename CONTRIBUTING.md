@@ -35,7 +35,13 @@ Follow "Running it" in the [README](README.md). To add a feature, read
    Suites live in `backend/test/api/suites/`; add one for a new feature. CI
    runs them on every pull request.
 
-4. Open a pull request describing what changed and how you tested it.
+4. Open a pull request describing what changed and how you tested it. On
+   your first one, a bot asks you to agree to the
+   [Contributor Licence Agreement](CLA.md) by posting a comment; you keep the
+   copyright to your work.
+
+For anything bigger than a fix, open an issue first; see
+[GOVERNANCE.md](GOVERNANCE.md) for how decisions are made.
 
 ## Conventions
 
