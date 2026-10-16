@@ -154,7 +154,10 @@ try {
   }
 } catch (err) {
   failedSuites++;
-  console.error(`\n✗ ${err.message ?? err}`);
+  // Connection errors can have an empty message; say what was unreachable.
+  const reason = err?.message || err?.errors?.[0]?.message || err?.code || String(err);
+  console.error(`\n✗ ${reason}`);
+  if (err?.code === 'ECONNREFUSED') console.error('  Is Postgres running? (docker compose up -d in backend/)');
 } finally {
   api?.kill();
   if (pushCertDir) rmSync(pushCertDir, { recursive: true, force: true });
