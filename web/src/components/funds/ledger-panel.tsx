@@ -132,7 +132,7 @@ export function LedgerPanel({
           <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What for, e.g. Tea and snacks for volunteers" maxLength={300} className={`${field} w-full`} aria-label="Description" />
           <div className="flex flex-wrap items-center gap-3">
             <EventPicker events={events} value={eventId} onChange={setEventId} />
-            <ReceiptPicker attached={!!receipt} label="Attach receipt" attachedLabel="Receipt attached ✓" onUploaded={setReceipt} onBusy={setBusy} />
+            <ReceiptPicker attached={!!receipt} label="Attach receipt" attachedLabel="Receipt attached" onUploaded={setReceipt} onBusy={setBusy} />
           </div>
           <div className="flex gap-2">
             <button type="submit" disabled={busy || !amount || !description.trim()} className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">

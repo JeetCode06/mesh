@@ -13,6 +13,8 @@ import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { PollBars } from "@/components/poll-bars";
 import type { ActivePoll, Event, MyFeedback, MyShift, PaperworkItem, WaitlistPosition } from "@/lib/api/types";
+import { Star } from "lucide-react";
+import { Stars } from "@/components/stars";
 
 const card = "mt-4 rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] p-4";
 const heading = "text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2";
@@ -238,10 +240,7 @@ function RateEvent({ eventId }: { eventId: string }) {
     return (
       <div className={card}>
         <p className={heading}>Your rating</p>
-        <p className="text-sm text-text-primary">
-          {"★".repeat(state.feedback.rating)}
-          {"☆".repeat(5 - state.feedback.rating)}
-        </p>
+        <Stars rating={state.feedback.rating} size={18} />
       </div>
     );
   }
@@ -257,9 +256,9 @@ function RateEvent({ eventId }: { eventId: string }) {
             aria-checked={rating === r}
             aria-label={`${r} star${r > 1 ? "s" : ""}`}
             onClick={() => setRating(r)}
-            className={`text-2xl leading-none ${r <= rating ? "text-primary" : "text-text-secondary/40"}`}
+            className={r <= rating ? "text-primary" : "text-text-secondary/40"}
           >
-            ★
+            <Star size={26} strokeWidth={1.75} fill={r <= rating ? "currentColor" : "none"} />
           </button>
         ))}
       </div>

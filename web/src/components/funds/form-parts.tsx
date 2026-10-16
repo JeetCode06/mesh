@@ -4,6 +4,7 @@ import { useState } from "react";
 import { uploadDocument } from "@/lib/api/paperwork";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
+import { Check } from "lucide-react";
 
 /** Pieces the ledger and claim forms share. */
 
@@ -43,7 +44,8 @@ export function ReceiptPicker({
   }
 
   return (
-    <label className="cursor-pointer text-xs font-medium text-primary">
+    <label className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary">
+      {attached && !uploading && <Check size={13} aria-hidden />}
       {uploading ? "Uploading…" : attached ? attachedLabel : label}
       <input
         type="file"

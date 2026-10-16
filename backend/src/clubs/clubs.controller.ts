@@ -44,7 +44,7 @@ export class ClubsController {
     return this.clubsService.findAll(Number(page) || 1, safeLimit);
   }
 
-  // ⚠️ MUST appear before @Get(':clubId')
+  // MUST appear before @Get(':clubId')
   @Get('following')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)

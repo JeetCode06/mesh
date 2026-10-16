@@ -65,7 +65,7 @@ export class ReminderProcessor extends WorkerHost {
 
     const startTime = new Date(eventStartTime);
     const label = reminderType === ReminderType.ONE_HOUR ? '1 hour' : '1 day';
-    const pushTitle = `⏰ ${eventTitle} starts in ${label}!`;
+    const pushTitle = `${eventTitle} starts in ${label}`;
     const pushBody =
       reminderType === ReminderType.ONE_HOUR
         ? `${eventTitle} starts in 1 hour. Don't forget your QR ticket!`
@@ -106,7 +106,7 @@ export class ReminderProcessor extends WorkerHost {
   @OnWorkerEvent('failed')
   onFailed(job: Job<ReminderJobPayload>, error: Error): void {
     this.logger.error(
-      `🔴 Reminder job ${String(job.id)} permanently failed after ${job.attemptsMade} attempt(s). ` +
+      `Reminder job ${String(job.id)} permanently failed after ${job.attemptsMade} attempt(s). ` +
         `Registration: ${job.data.registrationId} | Type: ${job.data.reminderType} | ` +
         `Error: ${error.message}`,
       error.stack,

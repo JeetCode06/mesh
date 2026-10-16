@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { getEventFeedback } from "@/lib/api/feedback";
 import { extractErrorMessage } from "@/lib/api/client";
 import type { EventFeedbackSummary } from "@/lib/api/types";
+import { Star } from "lucide-react";
+import { Stars } from "@/components/stars";
 
 const card = "rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)]";
 
@@ -39,7 +41,7 @@ export function FeedbackTab({ eventId }: { eventId: string }) {
             const n = data.distribution[r - 1] ?? 0;
             return (
               <div key={r} className="flex items-center gap-2 text-xs">
-                <span className="w-6 text-text-secondary">{r}★</span>
+                <span className="w-8 inline-flex items-center gap-0.5 text-text-secondary">{r}<Star size={11} fill="currentColor" aria-hidden /></span>
                 <span className="flex-1 h-2 rounded-full bg-navy/5 overflow-hidden">
                   <span className="block h-full bg-primary rounded-full" style={{ width: `${(n / max) * 100}%` }} />
                 </span>
@@ -55,10 +57,7 @@ export function FeedbackTab({ eventId }: { eventId: string }) {
             .filter((f) => f.comment)
             .map((f) => (
               <div key={f.id} className="px-4 py-3">
-                <p className="text-xs text-text-secondary">
-                  {"★".repeat(f.rating)}
-                  {"☆".repeat(5 - f.rating)}
-                </p>
+                <Stars rating={f.rating} size={12} />
                 <p className="mt-1 text-sm text-text-primary whitespace-pre-line">{f.comment}</p>
               </div>
             ))}

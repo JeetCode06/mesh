@@ -448,7 +448,7 @@ export class CertificateProcessor extends WorkerHost {
   @OnWorkerEvent('failed')
   onFailed(job: Job, error: Error): void {
     this.logger.error(
-      `🔴 Certificate job ${String(job.id)} permanently failed after ${job.attemptsMade} attempt(s). ` +
+      `Certificate job ${String(job.id)} permanently failed after ${job.attemptsMade} attempt(s). ` +
         `Error: ${error.message}`,
       error.stack,
     );
@@ -462,7 +462,7 @@ export class CertificateProcessor extends WorkerHost {
   @OnWorkerEvent('active')
   onActive(job: Job): void {
     this.logger.log(
-      `▶️  Certificate job ${String(job.id)} started (attempt ${job.attemptsMade + 1}/3)`,
+      `Certificate job ${String(job.id)} started (attempt ${job.attemptsMade + 1}/3)`,
     );
   }
 

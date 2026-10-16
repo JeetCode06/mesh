@@ -1,3 +1,5 @@
+import { BadgeCheck } from "lucide-react";
+
 /** A round picture, or initials when there is none. */
 export function Avatar({
   name,
@@ -37,7 +39,8 @@ export function VerifiedBadge({ className = "" }: { className?: string }) {
       title="Verified by the people running Mesh here"
       className={`inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ${className}`}
     >
-      ✓ Verified
+      <BadgeCheck size={12} strokeWidth={2.25} aria-hidden />
+      Verified
     </span>
   );
 }

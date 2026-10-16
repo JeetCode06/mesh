@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { verifyCertificate, type CertificateCheck } from "@/lib/api/certificates";
+import { CircleCheck, CircleX } from "lucide-react";
 
 export default function VerifyCodePage() {
   const { code } = useParams<{ code: string }>();
@@ -25,7 +26,7 @@ export default function VerifyCodePage() {
 
         {result?.valid && (
           <>
-            <p className="text-4xl">✓</p>
+            <CircleCheck size={44} strokeWidth={1.75} className="mx-auto text-emerald-600" aria-hidden />
             <h1 className="mt-2 text-xl font-bold text-emerald-700">Genuine certificate</h1>
             <p className="mt-4 text-lg font-semibold text-text-primary">{result.issued_to}</p>
             <p className="mt-1 text-sm text-text-secondary">
@@ -39,7 +40,7 @@ export default function VerifyCodePage() {
 
         {result && !result.valid && (
           <>
-            <p className="text-4xl">✕</p>
+            <CircleX size={44} strokeWidth={1.75} className="mx-auto text-red-600" aria-hidden />
             <h1 className="mt-2 text-xl font-bold text-red-600">
               {result.revoked ? "This certificate was withdrawn" : "No certificate has this code"}
             </h1>

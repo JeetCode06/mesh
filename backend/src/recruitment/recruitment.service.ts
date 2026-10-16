@@ -49,11 +49,11 @@ const STATUS_NOTIFICATION: Record<
     body: 'Your application has been received and is under review.',
   },
   [ApplicationStatus.SHORTLISTED]: {
-    title: "You've Been Shortlisted! 🎉",
+    title: "You've been shortlisted",
     body: 'Congratulations! Your application has been shortlisted. Stay tuned for next steps.',
   },
   [ApplicationStatus.ACCEPTED]: {
-    title: 'Application Accepted! 🎊',
+    title: 'Your application was accepted',
     body: 'Congratulations! Your application has been accepted. Welcome aboard!',
   },
   [ApplicationStatus.REJECTED]: {

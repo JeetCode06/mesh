@@ -51,7 +51,7 @@ export class EventsController {
     return this.eventsService.findAll(query);
   }
 
-  // ⚠️ All named GET routes MUST appear before @Get(':id')
+  // All named GET routes MUST appear before @Get(':id')
 
   @Get('calendar')
   @UseGuards(OptionalJwtAuthGuard)

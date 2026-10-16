@@ -191,7 +191,7 @@ export class ScanService {
     await this.regRepo.save(registration);
 
     return {
-      message: '✅ Check-in successful',
+      message: 'Checked in',
       attendee: {
         name: registration.user.name,
         email: registration.user.email,
@@ -259,7 +259,7 @@ export class ScanService {
     const updated = await this.guestsService.markAttended(guest);
 
     return {
-      message: '✅ Check-in successful (guest)',
+      message: 'Checked in (guest)',
       attendee: {
         name: guest.name,
         email: guest.email,

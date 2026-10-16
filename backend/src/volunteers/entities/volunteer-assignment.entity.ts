@@ -41,7 +41,7 @@ export class VolunteerAssignment {
   // Changed to SET NULL so assignments survive admin account deletion,
   // preserving volunteer scheduling history.
   //
-  // ⚠️ A migration is also required to change the FK constraint in the DB:
+  // A migration is also required to change the FK constraint in the DB:
   //   ALTER TABLE "volunteer_assignments"
   //     DROP CONSTRAINT "FK_volunteer_assignments_assigned_by";
   //   ALTER TABLE "volunteer_assignments"

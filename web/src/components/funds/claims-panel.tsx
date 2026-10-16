@@ -112,7 +112,7 @@ export function ClaimsPanel({
             {events.length > 0 && (
               <EventPicker events={events} value={eventId} onChange={setEventId} />
             )}
-            <ReceiptPicker attached={!!receipt} label="Attach the bill" attachedLabel="Bill attached ✓" onUploaded={setReceipt} onBusy={setBusy} />
+            <ReceiptPicker attached={!!receipt} label="Attach the bill" attachedLabel="Bill attached" onUploaded={setReceipt} onBusy={setBusy} />
           </div>
           <div className="flex gap-2">
             <button type="submit" disabled={busy || !amount || !description.trim()} className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">

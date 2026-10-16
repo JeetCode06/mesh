@@ -22,6 +22,7 @@ import {
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { ManageHeader } from "@/components/manage-header";
+import { Check, X } from "lucide-react";
 
 const card = "rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)]";
 const field = "h-9 rounded-lg border border-divider bg-surface-card px-3 text-sm outline-none focus:border-primary";
@@ -250,7 +251,7 @@ export default function DevelopersPage() {
                     ) : (
                       log.map((d) => (
                         <p key={`${d.id}-${d.attempt}`} className="px-1 py-0.5 text-text-secondary">
-                          <span className={d.ok ? "text-emerald-700" : "text-red-600"}>{d.ok ? "✓" : "✗"}</span> {when(d.created_at)} · {d.event}
+                          <span className={`inline-flex align-[-2px] ${d.ok ? "text-emerald-700" : "text-red-600"}`} aria-label={d.ok ? "Delivered" : "Failed"}>{d.ok ? <Check size={13} /> : <X size={13} />}</span> {when(d.created_at)} · {d.event}
                           {d.attempt > 1 && ` · attempt ${d.attempt}`} · {d.status_code ?? d.error}
                           {d.duration_ms !== null && ` · ${d.duration_ms} ms`}
                         </p>

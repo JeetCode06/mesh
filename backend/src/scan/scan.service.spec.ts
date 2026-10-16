@@ -129,7 +129,7 @@ describe('ScanService', () => {
     expect(regRepo.findOne).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'reg-1' } }),
     );
-    expect(result.message).toContain('Check-in successful');
+    expect(result.message).toBe('Checked in');
   });
 
   it('falls back to Postgres hash lookup on cache miss', async () => {

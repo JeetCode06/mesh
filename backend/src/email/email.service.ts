@@ -34,7 +34,7 @@ export class EmailService {
     this.validateEmailAddress(to);
     await this.send(
       to,
-      `Your ticket for ${this.escapeHtml(context.eventTitle)} is confirmed! 🎟️`,
+      `Your ticket for ${this.escapeHtml(context.eventTitle)} is confirmed`,
       'registration-confirmed',
       {
         ...context,
@@ -72,7 +72,7 @@ export class EmailService {
 
   async sendWelcome(to: string, context: { name: string }): Promise<void> {
     this.validateEmailAddress(to);
-    await this.send(to, 'Welcome to Mesh! 🎓', 'welcome', {
+    await this.send(to, 'Welcome to Mesh', 'welcome', {
       ...context,
       name: this.escapeHtml(context.name),
     });
@@ -144,7 +144,7 @@ export class EmailService {
 
     await this.send(
       to,
-      `Your certificate for ${this.escapeHtml(context.eventTitle)} is ready! 🎖️`,
+      `Your certificate for ${this.escapeHtml(context.eventTitle)} is ready`,
       'certificate-ready',
       {
         ...context,
@@ -175,7 +175,7 @@ export class EmailService {
 
     await this.send(
       to,
-      `⏰ Reminder: ${this.escapeHtml(eventTitle)} starts in ${label}`,
+      `Reminder: ${this.escapeHtml(eventTitle)} starts in ${label}`,
       'event-reminder',
       {
         name: this.escapeHtml(name),
