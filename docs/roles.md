@@ -1,0 +1,72 @@
+# Who can do what
+
+Mesh has no admin accounts. What someone can do comes from their role in
+each club, plus a short list of instance operators set in configuration.
+Roles are per club: the same person can lead one club and be a member of
+another.
+
+The web app shows each person only what they can use (see
+`web/src/lib/auth/access-context.tsx`). The API checks every action itself,
+club by club, so hiding a page is never what protects it.
+
+## The four levels
+
+| Level | Who | In the menu |
+|---|---|---|
+| **Member** | Every signed-in student | Events, Calendar, Tickets, Clubs, People, Profile, Inbox, Points |
+| **Organiser** | Lead or core team of at least one club | Everything above, plus **Manage** and **Library** |
+| **Operator** | Emails in `MESH_OPERATORS` | Everything above, plus **Operators** |
+
+Volunteers and paperwork assignees are members whose event pages also show
+the job they've been given. They don't get the organiser menus.
+
+## Members
+
+Anyone signed in can:
+
+- find events and clubs, follow clubs, see the shared calendar
+- register for events (members-only events: members of the host or a
+  co-hosting club), pay, cancel, and keep their tickets
+- answer polls and give feedback at events they attended
+- connect with people (a connection shares email, and phone if allowed)
+- apply in recruitment rounds
+- claim back money they spent for a club they belong to
+- record activity points and download their points report
+- report an event to the operators
+- start a club, which makes them its lead
+
+## Club roles
+
+Within one club, each role can do everything the roles below it can.
+
+| | Member | Volunteer | Core | Lead |
+|---|:-:|:-:|:-:|:-:|
+| See the roster, file expense claims | ✓ | ✓ | ✓ | ✓ |
+| Check people in at the club's events | | ✓ | ✓ | ✓ |
+| Create, edit and publish events; run the event console (registrants, polls, certificates, paperwork, volunteers, budget) | | | ✓ | ✓ |
+| Post announcements, run recruitment, manage paperwork kits | | | ✓ | ✓ |
+| Share to and use the template library; invite co-hosts | | | ✓ | ✓ |
+| Change roles and positions; club settings and modules | | | | ✓ |
+| The club's UPI ID, API keys and webhooks | | | | ✓ |
+| Money: ledger, confirm payments, decide claims, refunds | | | treasurer | ✓ |
+
+**Treasurers** are core team members a lead has given the money permission.
+
+**Co-hosting:** when a club accepts a co-host invitation, its leads and core
+team organise that event as if it were their own. Its volunteers can check
+people in. Its members count as members for members-only events. Money
+stays with the host club.
+
+**Paperwork assignees** can move their own item along (status, notes, signed
+copy) and print its letter, whatever their role.
+
+## Operators
+
+The people running a deployment, listed by email in `MESH_OPERATORS`. Mesh
+deliberately keeps their powers narrow: they don't run clubs or see
+private club data. They can:
+
+- verify clubs (the badge on a club page)
+- act on reports about events
+- sign a user out everywhere (revoke their sessions)
+- change system settings (maintenance mode, minimum app version)

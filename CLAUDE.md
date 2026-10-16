@@ -24,6 +24,7 @@ cd web && npm run lint && npx tsc --noEmit && npm run build # web checks
   students (or guests). Authority comes from club membership roles
   (`lead`, `core`, `volunteer`, `member`). Instance operators, listed in config,
   can only verify clubs, act on reports and revoke sessions.
+  `docs/roles.md` is the full who-can-do-what; the web menus follow it.
 - Nothing waits on an approval queue. Faculty sign-off happens offline and is
   tracked by the paperwork module; it never blocks publishing.
 - No chat features. People connect, and a connection reveals email (and phone

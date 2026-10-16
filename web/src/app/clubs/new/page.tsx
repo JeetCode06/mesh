@@ -9,10 +9,12 @@ import { extractErrorMessage } from "@/lib/api/client";
 import { TextField } from "@/components/text-field";
 import { Button } from "@/components/button";
 import { useToast } from "@/components/toast";
+import { useAccess } from "@/lib/auth/access-context";
 
 export default function NewClubPage() {
   const { state } = useAuth();
   const router = useRouter();
+  const access = useAccess();
   const { toast } = useToast();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -33,6 +35,7 @@ export default function NewClubPage() {
         description: description.trim() || undefined,
       });
       toast("Club created. You are its lead.", "success");
+      access.refresh();
       router.replace(`/clubs/${club.id}`);
     } catch (err) {
       toast(extractErrorMessage(err), "error");

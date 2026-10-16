@@ -8,6 +8,8 @@ import { MembershipConfirmGate } from "@/components/membership-confirm-gate";
 import { OnboardingRedirect } from "@/components/onboarding-redirect";
 import { SiteFooter } from "@/components/site-footer";
 import { MetaProvider } from "@/lib/meta/meta-context";
+import { NumberInputFocus } from "@/components/number-input-focus";
+import { AccessProvider } from "@/lib/auth/access-context";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -29,13 +31,16 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-surface-base" suppressHydrationWarning>
         <MetaProvider>
           <AuthProvider>
+            <AccessProvider>
             <ToastProvider>
               <TopNav />
               {children}
               <SiteFooter />
               <OnboardingRedirect />
               <MembershipConfirmGate />
+              <NumberInputFocus />
             </ToastProvider>
+            </AccessProvider>
           </AuthProvider>
         </MetaProvider>
       </body>

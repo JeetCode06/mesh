@@ -5,16 +5,19 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useMeta } from "@/lib/meta/meta-context";
 import { InboxBell } from "@/components/inbox-bell";
+import { useAccess, type AccessLevel } from "@/lib/auth/access-context";
 
-const NAV_LINKS = [
-  { href: "/events", label: "Events" },
-  { href: "/calendar", label: "Calendar" },
-  { href: "/library", label: "Library" },
-  { href: "/tickets", label: "Tickets" },
-  { href: "/clubs", label: "Clubs" },
-  { href: "/people", label: "People" },
-  { href: "/manage/events", label: "Manage" },
-  { href: "/profile", label: "Profile" },
+// Who sees each link; see lib/auth/access-context.tsx.
+const NAV_LINKS: Array<{ href: string; label: string; level: AccessLevel }> = [
+  { href: "/events", label: "Events", level: "member" },
+  { href: "/calendar", label: "Calendar", level: "member" },
+  { href: "/tickets", label: "Tickets", level: "member" },
+  { href: "/clubs", label: "Clubs", level: "member" },
+  { href: "/people", label: "People", level: "member" },
+  { href: "/manage/events", label: "Manage", level: "organiser" },
+  { href: "/library", label: "Library", level: "organiser" },
+  { href: "/operators", label: "Operators", level: "operator" },
+  { href: "/profile", label: "Profile", level: "member" },
 ];
 
 function NavLink({ href, label, active }: { href: string; label: string; active: boolean }) {
@@ -37,6 +40,7 @@ export function TopNav() {
   const { state } = useAuth();
   const meta = useMeta();
   const pathname = usePathname();
+  const access = useAccess();
   const isAuth = state.status === "authenticated";
 
   return (
@@ -51,7 +55,7 @@ export function TopNav() {
       {isAuth && (
         <>
           <nav className="flex items-center h-full gap-6 overflow-x-auto flex-1">
-            {NAV_LINKS.map(({ href, label }) => (
+            {NAV_LINKS.filter((l) => access.can(l.level)).map(({ href, label }) => (
               <NavLink key={href} href={href} label={label} active={pathname.startsWith(href)} />
             ))}
           </nav>

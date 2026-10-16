@@ -50,6 +50,7 @@ docs/      Self-hosting, the public API and webhooks, adding a module
 
 ## Documentation
 
+- [Who can do what](docs/roles.md): members, club roles and operators
 - [Self-hosting](docs/self-hosting.md): running Mesh for your college
 - [Public API and webhooks](docs/api.md): building a club's own site or tools on Mesh
 - [Adding a module](docs/modules.md): contributing a feature
