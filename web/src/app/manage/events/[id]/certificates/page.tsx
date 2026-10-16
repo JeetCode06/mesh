@@ -242,7 +242,6 @@ export default function CertificateDesignerPage() {
               onPointerUp={() => (drag.current = null)}
               className="relative select-none rounded-xl overflow-hidden border border-divider touch-none"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={imageSrc} alt="Certificate artwork" className="w-full" draggable={false} onLoad={() => setSelected((s) => s)} />
               {fields.map((fd, i) => (
                 <div

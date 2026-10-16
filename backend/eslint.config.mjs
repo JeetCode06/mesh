@@ -6,8 +6,8 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    // Build output, deps, and the integration/e2e/load suites under test/
-    // (which are excluded from tsconfig and run via their own Jest configs).
+    // Build output, and the HTTP suites under test/ (plain JavaScript run by
+    // test/api/run.mjs, outside tsconfig).
     ignores: ['eslint.config.mjs', 'dist/**', 'coverage/**', 'test/**'],
   },
   eslint.configs.recommended,
@@ -55,5 +55,11 @@ export default tseslint.config(
 
       'prettier/prettier': ['error', { endOfLine: 'auto' }],
     },
+  },
+  {
+    // expect(mock.method).toHaveBeenCalled() passes methods around unbound
+    // by design.
+    files: ['**/*.spec.ts'],
+    rules: { '@typescript-eslint/unbound-method': 'off' },
   },
 );

@@ -200,7 +200,7 @@ describe('RegistrationsService', () => {
     } as any;
     dataSource = {
       createQueryRunner: jest.fn(),
-      getRepository: jest.fn((entity: any) => {
+      getRepository: jest.fn(() => {
         // mock getRepository for increment/decrement operations
         return {
           increment: jest.fn().mockResolvedValue({ affected: 1 }),

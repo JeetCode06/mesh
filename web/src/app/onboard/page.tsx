@@ -31,16 +31,11 @@ export default function OnboardPage() {
   const needsDept = state.status === "authenticated" && !state.user.department;
   const name = nameDraft ?? (state.status === "authenticated" ? state.user.name ?? "" : "");
 
+  const onboarded = state.status === "authenticated" && state.user.onboarding_completed;
   useEffect(() => {
-    if (state.status === "authenticated") {
-      if (state.user.onboarding_completed) {
-        router.replace("/events");
-      }
-    }
-    if (state.status === "unauthenticated") {
-      router.replace("/login");
-    }
-  }, [state.status]);
+    if (onboarded) router.replace("/events");
+    if (state.status === "unauthenticated") router.replace("/login");
+  }, [state.status, onboarded, router]);
 
   useEffect(() => {
     if (state.status !== "authenticated") return;
@@ -59,7 +54,8 @@ export default function OnboardPage() {
   function toggleCategory(id: string) {
     setSelectedCategories((prev) => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
     // clear club selections that no longer match when categories change
@@ -69,7 +65,8 @@ export default function OnboardPage() {
   function toggleClub(id: string) {
     setSelectedClubs((prev) => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }

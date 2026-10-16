@@ -7,7 +7,6 @@ import { Event, EventStatus } from '../events/entities/event.entity';
 import { ClubMembership } from '../clubs/entities/club-membership.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { EmailService } from '../email/email.service';
-import * as crypto from 'crypto';
 
 /**
  * Guest QR Code Timing Security Tests

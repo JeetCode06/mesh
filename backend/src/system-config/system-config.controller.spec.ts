@@ -25,27 +25,20 @@ describe('SystemConfigController', () => {
     controller = module.get<SystemConfigController>(SystemConfigController);
   });
 
-  describe('getConfig', () => {
-    it('should get config value', async () => {
-      const result = controller.getConfig('TEST_KEY', {
-        user: { id: 'user-1' },
-      });
-      expect(result).toBeDefined();
-    });
+  it('reads one setting', async () => {
+    await expect(controller.getConfig('TEST_KEY')).resolves.toBe('value');
+    expect(mockService.getConfig).toHaveBeenCalledWith('TEST_KEY');
   });
 
-  describe('setConfig', () => {
-    it('should set config value', async () => {
-      const configDto = { key: 'TEST_KEY', value: 'test-value' };
-      controller.setConfig(configDto, { user: { id: 'user-1' } });
-      expect(mockService.setConfig).toHaveBeenCalled();
-    });
+  it('writes a setting', async () => {
+    await controller.setConfig({ key: 'test_key', value: 'test-value' });
+    expect(mockService.setConfig).toHaveBeenCalledWith(
+      'test_key',
+      'test-value',
+    );
   });
 
-  describe('getAllConfigs', () => {
-    it('should get all configs', async () => {
-      const result = controller.getAllConfigs({ user: { id: 'user-1' } });
-      expect(result).toBeDefined();
-    });
+  it('reads all settings', async () => {
+    await expect(controller.getAllConfigs()).resolves.toEqual({});
   });
 });

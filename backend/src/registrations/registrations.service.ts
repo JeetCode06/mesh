@@ -823,7 +823,11 @@ export class RegistrationsService {
 
       const ttl = qrCacheTtl(registration.event.end_time);
       if (ttl > 0) {
-        this.redisService.set(qrCacheKey(saved.qr_code_hash), saved.id, ttl);
+        void this.redisService.set(
+          qrCacheKey(saved.qr_code_hash),
+          saved.id,
+          ttl,
+        );
       }
 
       // generate QR data URL for email instead of raw hash
@@ -1013,7 +1017,7 @@ export class RegistrationsService {
 
       // S.2 FIX — invalidate QR cache after commit
       if (cancelledQrHash) {
-        this.redisService.del(qrCacheKey(cancelledQrHash));
+        void this.redisService.del(qrCacheKey(cancelledQrHash));
       }
 
       return { message: 'Ticket cancelled successfully. Waitlist processed.' };

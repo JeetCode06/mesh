@@ -111,7 +111,6 @@ export function UpiPayPanel({
 
       <div className="flex flex-col sm:flex-row gap-4 items-center">
         {pay.qr && (
-          // eslint-disable-next-line @next/next/no-img-element
           <img src={pay.qr} alt="UPI QR code" width={180} height={180} className="rounded-xl border border-divider" />
         )}
         <div className="flex-1 space-y-2 text-sm w-full">

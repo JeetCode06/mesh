@@ -181,7 +181,6 @@ function TemplateCard({
     <article className={`${card} p-4 space-y-3`}>
       <div className="flex gap-4">
         {t.preview_url && (
-          // eslint-disable-next-line @next/next/no-img-element
           <img src={t.preview_url} alt="" className="h-20 w-28 shrink-0 rounded-lg border border-divider object-cover" />
         )}
         <div className="flex-1 min-w-0">
@@ -267,7 +266,6 @@ function TemplateDetail({ template: t }: { template: LibraryTemplate }) {
     );
   }
   return t.preview_url ? (
-    // eslint-disable-next-line @next/next/no-img-element
     <img src={t.preview_url} alt={`${t.name} preview`} className="w-full rounded-xl border border-divider" />
   ) : null;
 }

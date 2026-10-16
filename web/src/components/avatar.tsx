@@ -22,7 +22,6 @@ export function Avatar({
       style={{ width: size, height: size, fontSize: size * 0.38 }}
     >
       {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt="" className="h-full w-full object-cover" />
       ) : (
         initials

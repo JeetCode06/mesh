@@ -166,7 +166,6 @@ export default function ClubDetailPage() {
               style={settings.color ? { boxShadow: `0 0 0 3px ${settings.color}` } : undefined}
             >
               {club.logo_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img src={club.logo_url} alt={club.name} className="w-full h-full object-cover" />
               ) : (
                 <span className="text-2xl font-bold text-white/50">{initials}</span>

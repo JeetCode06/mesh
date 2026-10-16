@@ -297,7 +297,6 @@ export function EventForm({ event, preset }: Props) {
             <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && void uploadPoster(e.target.files[0])} />
             {form.posterUrl ? (
               <div className="rounded-xl border border-divider px-4 py-3 flex items-center justify-between">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={form.posterUrl} alt="Poster" className="h-16 rounded-lg object-cover" />
                 <button type="button" onClick={() => set("posterUrl", "")} className="text-xs text-red-500">Remove</button>
               </div>

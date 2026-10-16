@@ -24,7 +24,7 @@ jobs:
       - run: npm ci
 
       - name: Lint
-        run: npx eslint "src/**/*.ts"
+        run: npx eslint "src/**/*.ts" --max-warnings 0
 
       - name: Check formatting
         run: npx prettier --check "src/**/*.ts"
@@ -87,7 +87,7 @@ jobs:
       - run: npm ci
 
       - name: Lint
-        run: npm run lint
+        run: npm run lint -- --max-warnings 0
 
       - name: Type check
         run: npx tsc --noEmit

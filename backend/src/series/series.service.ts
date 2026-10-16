@@ -296,7 +296,11 @@ export class SeriesService {
           Math.floor((event.end_time.getTime() - postNow.getTime()) / 1000),
         );
         if (ttl > 0 && reg.qr_code_hash) {
-          this.redisService.set(QR_CACHE_KEY(reg.qr_code_hash), reg.id, ttl);
+          void this.redisService.set(
+            QR_CACHE_KEY(reg.qr_code_hash),
+            reg.id,
+            ttl,
+          );
         }
         void this.remindersService.scheduleForRegistration(reg);
       }
@@ -377,7 +381,7 @@ export class SeriesService {
       await qr.commitTransaction();
 
       for (const hash of cancelledQrHashes) {
-        this.redisService.del(QR_CACHE_KEY(hash));
+        void this.redisService.del(QR_CACHE_KEY(hash));
       }
 
       return {

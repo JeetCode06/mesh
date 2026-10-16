@@ -220,13 +220,15 @@ describe('RefreshTokenStrategy (security)', () => {
       const headers = ['Authorization', 'authorization', 'AUTHORIZATION'];
 
       for (const header of headers) {
+        // Sent with this spelling; Express's req.get() ignores case.
+        const sent: Record<string, string> = { [header]: 'Bearer token123' };
         const req = {
-          get: jest.fn((h: string) => {
-            if (h.toLowerCase() === 'authorization') {
-              return 'Bearer token123';
-            }
-            return null;
-          }),
+          get: jest.fn(
+            (h: string) =>
+              Object.entries(sent).find(
+                ([name]) => name.toLowerCase() === h.toLowerCase(),
+              )?.[1] ?? null,
+          ),
         } as any;
         const payload = { sub: 'user-1' };
 

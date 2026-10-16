@@ -49,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useState<MembershipConfirmation[]>([]);
   const currentSemester = getCurrentSemester();
 
-  async function checkMembershipConfirmations() {
+  const checkMembershipConfirmations = useCallback(async () => {
     try {
       const confirmations = await getPendingMembershipConfirmations(currentSemester);
       if (confirmations.length > 0) {
@@ -58,7 +58,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // non-critical — don't block login
     }
-  }
+  }, [currentSemester]);
+
 
   useEffect(() => {
     async function restoreSession() {
@@ -77,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
     void restoreSession();
-  }, []);
+  }, [checkMembershipConfirmations]);
 
   const startSession = useCallback(async (signIn: () => Promise<void>) => {
     setState({ status: "loading" });
@@ -91,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       setState({ status: "error", message: extractErrorMessage(error) });
     }
-  }, []);
+  }, [checkMembershipConfirmations]);
 
   const login = useCallback(
     (email: string, password: string) => startSession(() => authApi.login({ email, password })),
