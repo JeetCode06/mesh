@@ -2,14 +2,13 @@
 
 import { useEffect, useState, type SubmitEvent } from "react";
 import { addLedgerEntry, deleteLedgerEntry, downloadLedgerCsv, getLedger, rupees, toPaise } from "@/lib/api/funds";
-import { uploadDocument } from "@/lib/api/paperwork";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { PrivateFileLink } from "@/components/private-file-link";
+import { EventPicker, ReceiptPicker, field } from "@/components/funds/form-parts";
 import type { LedgerRow, MoneyKind } from "@/lib/api/types";
 
 const card = "rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)]";
-const field = "h-9 rounded-lg border border-divider bg-surface-card px-3 text-sm outline-none focus:border-primary";
 const SUGGESTED = ["Registration fees", "Sponsorship", "Food", "Printing", "Prizes", "Travel", "Equipment", "Decoration", "Other"];
 
 function todayInput() {
@@ -50,18 +49,6 @@ export function LedgerPanel({
         toast(extractErrorMessage(err), "error");
       });
   }, [clubId, toast]);
-
-  async function attach(file: File) {
-    if (file.size > 10 * 1024 * 1024) return toast("Files can be up to 10 MB.", "error");
-    setBusy(true);
-    try {
-      setReceipt(await uploadDocument(file));
-    } catch (err) {
-      toast(extractErrorMessage(err), "error");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function save(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -144,14 +131,8 @@ export function LedgerPanel({
           </datalist>
           <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What for, e.g. Tea and snacks for volunteers" maxLength={300} className={`${field} w-full`} aria-label="Description" />
           <div className="flex flex-wrap items-center gap-3">
-            <select value={eventId} onChange={(e) => setEventId(e.target.value)} className={field} aria-label="Event">
-              <option value="">Not for a particular event</option>
-              {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.title}</option>)}
-            </select>
-            <label className="cursor-pointer text-xs font-medium text-primary">
-              {receipt ? "Receipt attached ✓" : "Attach receipt"}
-              <input type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => e.target.files?.[0] && void attach(e.target.files[0])} />
-            </label>
+            <EventPicker events={events} value={eventId} onChange={setEventId} />
+            <ReceiptPicker attached={!!receipt} label="Attach receipt" attachedLabel="Receipt attached ✓" onUploaded={setReceipt} onBusy={setBusy} />
           </div>
           <div className="flex gap-2">
             <button type="submit" disabled={busy || !amount || !description.trim()} className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">

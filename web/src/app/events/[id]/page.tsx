@@ -10,18 +10,7 @@ import { ReportEventButton } from "@/components/report-event-button";
 import { EventAttendeePanels } from "@/components/event-attendee-panels";
 import type { Event } from "@/lib/api/types";
 import { CohostInvitation } from "@/components/cohosts";
-
-function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
-}
+import { formatDateTime } from "@/lib/format";
 
 export default function EventDetailPage() {
   const { state } = useAuth();

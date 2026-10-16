@@ -9,14 +9,7 @@ import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import type { Event } from "@/lib/api/types";
 import { getMyMemberships } from "@/lib/api/clubs";
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
+import { formatDate } from "@/lib/format";
 
 const STATUS_PILL: Record<string, { label: string; className: string }> = {
   draft: { label: "Draft", className: "bg-navy/5 text-text-secondary" },

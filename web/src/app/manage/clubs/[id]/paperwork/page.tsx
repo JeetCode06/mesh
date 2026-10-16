@@ -9,6 +9,7 @@ import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import type { KitItem, PaperworkKit } from "@/lib/api/types";
 import { publishTemplate } from "@/lib/api/library";
+import { ManageHeader } from "@/components/manage-header";
 
 const card = "rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)]";
 const field = "h-9 rounded-lg border border-divider bg-surface-card px-3 text-sm outline-none focus:border-primary";
@@ -101,11 +102,12 @@ export default function PaperworkKitsPage() {
   return (
     <main className="flex-1">
       <div className="mx-auto max-w-3xl px-5 py-8 flex flex-col gap-6">
-        <div>
-          <Link href={`/clubs/${clubId}`} className="text-xs font-medium text-text-secondary hover:text-primary">&larr; Back to club</Link>
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <h1 className="text-2xl font-bold text-text-primary">Paperwork kits</h1>
-            {!draft && (
+        <ManageHeader
+          backHref={`/clubs/${clubId}`}
+          backLabel="Back to club"
+          title="Paperwork kits"
+          action={
+            !draft && (
               <button
                 type="button"
                 onClick={() => setDraft({ name: "", description: "", items: [blankItem()], is_shared: false })}
@@ -113,14 +115,13 @@ export default function PaperworkKitsPage() {
               >
                 New kit
               </button>
-            )}
-          </div>
-          <p className="mt-1 text-sm text-text-secondary">
-            A kit lists the signatures a kind of event needs. Add one to an event from its organiser console and every
-            item gets a due date, someone to chase it and, if you write one, a letter ready to print. Kits other clubs
-            have shared are in the <Link href="/library" className="text-primary">template library</Link>.
-          </p>
-        </div>
+            )
+          }
+        >
+          A kit lists the signatures a kind of event needs. Add one to an event from its organiser console and every
+          item gets a due date, someone to chase it and, if you write one, a letter ready to print. Kits other clubs
+          have shared are in the <Link href="/library" className="text-primary">template library</Link>.
+        </ManageHeader>
 
         {loading && <div className={`${card} h-32 animate-pulse`} />}
 

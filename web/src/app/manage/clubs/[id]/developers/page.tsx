@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type SubmitEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
 import {
   API_SCOPES,
@@ -22,6 +21,7 @@ import {
 } from "@/lib/api/integrations";
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
+import { ManageHeader } from "@/components/manage-header";
 
 const card = "rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)]";
 const field = "h-9 rounded-lg border border-divider bg-surface-card px-3 text-sm outline-none focus:border-primary";
@@ -157,15 +157,11 @@ export default function DevelopersPage() {
   return (
     <main className="flex-1">
       <div className="mx-auto max-w-3xl px-5 py-8 flex flex-col gap-6">
-        <div>
-          <Link href={`/manage/clubs/${clubId}/settings`} className="text-xs font-medium text-text-secondary hover:text-primary">&larr; Club settings</Link>
-          <h1 className="mt-2 text-2xl font-bold text-text-primary">Developers</h1>
-          <p className="mt-1 text-sm text-text-secondary">
-            Build your club&apos;s own website, bot or dashboard on Mesh. Public event and club data needs no key:{" "}
-            <code className="text-xs">{API_BASE}/public/events</code>. Keys unlock your club&apos;s own records; webhooks tell
-            your server when things happen. The full guide is in the Mesh repository under docs/api.md.
-          </p>
-        </div>
+        <ManageHeader backHref={`/manage/clubs/${clubId}/settings`} backLabel="Club settings" title="Developers">
+          Build your club&apos;s own website, bot or dashboard on Mesh. Public event and club data needs no key:{" "}
+          <code className="text-xs">{API_BASE}/public/events</code>. Keys unlock your club&apos;s own records; webhooks tell
+          your server when things happen. The full guide is in the Mesh repository under docs/api.md.
+        </ManageHeader>
 
         {denied && <p className="text-sm text-red-600">{denied}</p>}
 

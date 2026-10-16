@@ -6,16 +6,12 @@ import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/button";
 import type { MembershipConfirmation } from "@/lib/api/types";
+import { formatSemester } from "@/lib/format";
 
 interface Props {
   confirmations: MembershipConfirmation[];
   semester: string;
   onDone: () => void;
-}
-
-function formatSemester(s: string) {
-  const [year, half] = s.split("-");
-  return half === "even" ? `Jan-Jun ${year}` : `Jul-Dec ${year}`;
 }
 
 export function MembershipConfirmModal({ confirmations, semester, onDone }: Props) {

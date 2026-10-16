@@ -11,37 +11,8 @@ import { Button } from "@/components/button";
 import type { Registration } from "@/lib/api/types";
 import { UpiPayPanel } from "@/components/upi-pay-panel";
 import { RazorpayPayButton } from "@/components/razorpay-pay-button";
-
-function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
-}
-
-function StatusPill({ status }: { status: Registration["status"] }) {
-  const config: Record<Registration["status"], { label: string; className: string }> = {
-    CONFIRMED: { label: "Confirmed", className: "bg-green-50 text-green-700" },
-    PENDING_PAYMENT: { label: "Awaiting payment", className: "bg-amber-50 text-amber-700" },
-    PENDING: { label: "Pending", className: "bg-amber-50 text-amber-700" },
-    AWAITING_APPROVAL: { label: "Awaiting approval", className: "bg-amber-50 text-amber-700" },
-    REJECTED: { label: "Not approved", className: "bg-red-50 text-red-600" },
-    ATTENDED: { label: "Attended", className: "bg-navy/5 text-text-secondary" },
-    NO_SHOW: { label: "No show", className: "bg-navy/5 text-text-secondary" },
-    CANCELLED: { label: "Cancelled", className: "bg-red-50 text-red-600" },
-  };
-  const { label, className } = config[status] ?? { label: status, className: "bg-navy/5 text-text-secondary" };
-  return (
-    <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold ${className}`}>
-      {label}
-    </span>
-  );
-}
+import { formatDateTime } from "@/lib/format";
+import { RegistrationStatusPill } from "@/components/registration-status";
 
 export default function TicketDetailPage() {
   const { state } = useAuth();
@@ -113,7 +84,7 @@ export default function TicketDetailPage() {
           </Link>
           <div className="mt-4 flex items-start justify-between gap-4">
             <h1 className="text-[22px] font-bold text-white leading-tight">{ticket.event.title}</h1>
-            <StatusPill status={ticket.status} />
+            <RegistrationStatusPill status={ticket.status} />
           </div>
           <p className="mt-1 text-sm text-white/50">{ticket.event.club.name}</p>
         </div>

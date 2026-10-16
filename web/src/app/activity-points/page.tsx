@@ -8,13 +8,7 @@ import { getMyPoints, getMyClaims, downloadPointsReport } from "@/lib/api/activi
 import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import type { MyPointsResult, PointDispute } from "@/lib/api/types";
-
-function formatSemester(value: string): string {
-  const match = value.match(/^(\d{4})-(odd|even)$/);
-  if (!match) return value;
-  const [, year, half] = match;
-  return half === "odd" ? `${year} Odd (Jul-Dec)` : `${year} Even (Jan-Jun)`;
-}
+import { formatSemester } from "@/lib/format";
 
 export default function ActivityPointsPage() {
   const { state } = useAuth();

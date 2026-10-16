@@ -20,6 +20,7 @@ import { Avatar } from "@/components/avatar";
 import { FormBuilder } from "@/components/form-builder";
 import { APPLICATION_LABELS } from "@/components/recruitment-card";
 import type { Application, ApplicationStatus, FormQuestion, RecruitmentPeriod } from "@/lib/api/types";
+import { ManageHeader } from "@/components/manage-header";
 
 const ROUND_LABELS: Record<RecruitmentPeriod["status"], string> = {
   OPEN: "Open",
@@ -86,22 +87,20 @@ export default function ClubRecruitmentPage() {
   return (
     <main className="flex-1">
       <div className="mx-auto max-w-3xl px-5 py-8 flex flex-col gap-6">
-        <div>
-          <Link href={`/clubs/${clubId}`} className="text-xs font-medium text-text-secondary hover:text-primary">
-            &larr; Back to club
-          </Link>
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <h1 className="text-2xl font-bold text-text-primary">Recruitment</h1>
-            {!creating && (
+        <ManageHeader
+          backHref={`/clubs/${clubId}`}
+          backLabel="Back to club"
+          title="Recruitment"
+          action={
+            !creating && (
               <button type="button" onClick={() => setCreating(true)} className="h-9 px-4 rounded-full bg-primary text-white text-sm font-semibold hover:opacity-90">
                 New round
               </button>
-            )}
-          </div>
-          <p className="mt-1 text-sm text-text-secondary">
-            Run an intake with your own questions. Accepting someone adds them to the club as a member.
-          </p>
-        </div>
+            )
+          }
+        >
+          Run an intake with your own questions. Accepting someone adds them to the club as a member.
+        </ManageHeader>
 
         {loading && <div className="rounded-2xl bg-surface-card h-32 animate-pulse" />}
 

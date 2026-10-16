@@ -1,21 +1,6 @@
 import Link from "next/link";
 import type { Event } from "@/lib/api/types";
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
-}
+import { formatDate, formatTime } from "@/lib/format";
 
 export function EventCard({ event }: { event: Event }) {
   const isFree = Number(event.price) === 0;

@@ -18,6 +18,7 @@ import { useToast } from "@/components/toast";
 import { Button } from "@/components/button";
 import { Avatar } from "@/components/avatar";
 import type { ClubMember, ClubRole, PointDispute } from "@/lib/api/types";
+import { formatSemester } from "@/lib/format";
 
 const ROLES: Array<{ value: ClubRole; label: string }> = [
   { value: "lead", label: "Lead" },
@@ -30,11 +31,6 @@ function getCurrentSemester() {
   const now = new Date();
   const year = now.getFullYear();
   return now.getMonth() < 6 ? `${year}-even` : `${year}-odd`;
-}
-
-function formatSemester(s: string) {
-  const [year, half] = s.split("-");
-  return half === "even" ? `Jan-Jun ${year}` : `Jul-Dec ${year}`;
 }
 
 export default function ClubMembersPage() {

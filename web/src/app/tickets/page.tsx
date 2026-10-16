@@ -6,41 +6,8 @@ import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
 import { getMyTickets } from "@/lib/api/registrations";
 import type { Registration } from "@/lib/api/types";
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
-}
-
-function StatusPill({ status }: { status: Registration["status"] }) {
-  const config: Record<Registration["status"], { label: string; className: string }> = {
-    CONFIRMED: { label: "Confirmed", className: "bg-green-50 text-green-700" },
-    PENDING_PAYMENT: { label: "Payment pending", className: "bg-amber-50 text-amber-700" },
-    PENDING: { label: "Pending", className: "bg-amber-50 text-amber-700" },
-    AWAITING_APPROVAL: { label: "Awaiting approval", className: "bg-amber-50 text-amber-700" },
-    REJECTED: { label: "Not approved", className: "bg-red-50 text-red-600" },
-    ATTENDED: { label: "Attended", className: "bg-navy/5 text-text-secondary" },
-    NO_SHOW: { label: "No show", className: "bg-navy/5 text-text-secondary" },
-    CANCELLED: { label: "Cancelled", className: "bg-red-50 text-red-600" },
-  };
-  const { label, className } = config[status] ?? { label: status, className: "bg-navy/5 text-text-secondary" };
-  return (
-    <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${className}`}>
-      {label}
-    </span>
-  );
-}
+import { formatDate, formatTime } from "@/lib/format";
+import { RegistrationStatusPill } from "@/components/registration-status";
 
 export default function TicketsPage() {
   const { state } = useAuth();
@@ -126,7 +93,7 @@ function TicketCard({ ticket }: { ticket: Registration }) {
             {ticket.event.venue && ` - ${ticket.event.venue}`}
           </p>
         </div>
-        <StatusPill status={ticket.status} />
+        <RegistrationStatusPill status={ticket.status} />
       </div>
     </Link>
   );
