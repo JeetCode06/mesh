@@ -7,6 +7,7 @@ import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { TextField } from "@/components/text-field";
 import { Button } from "@/components/button";
+import { Switch } from "@/components/switch";
 
 /** Phone number and whether connections may see it. */
 export function ContactSharingCard({ userId, showPhone }: { userId: string; showPhone: boolean }) {
@@ -48,10 +49,7 @@ export function ContactSharingCard({ userId, showPhone }: { userId: string; show
         onChange={(e) => setPhone(e.target.value)}
         placeholder="+91 98765 43210"
       />
-      <label className="flex items-center gap-2 text-sm text-text-primary cursor-pointer">
-        <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} className="h-4 w-4" />
-        Show my phone to connections
-      </label>
+      <Switch label="Show my phone to connections" on={share} onChange={setShare} />
       <Button onClick={() => void save()} loading={saving} variant="outline" className="w-full">
         Save
       </Button>

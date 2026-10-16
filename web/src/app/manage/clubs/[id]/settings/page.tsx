@@ -10,6 +10,7 @@ import { useToast } from "@/components/toast";
 import { TextField } from "@/components/text-field";
 import { Button } from "@/components/button";
 import type { ClubModule, ClubSettings } from "@/lib/api/types";
+import { Switch } from "@/components/switch";
 
 const MODULES: Array<{ key: ClubModule; label: string; hint: string; fallback: boolean }> = [
   { key: "recruitment", label: "Recruitment", hint: "Application forms and a review board", fallback: true },
@@ -188,13 +189,7 @@ export default function ClubSettingsPage() {
           {MODULES.map((m) => {
             const on = settings.modules?.[m.key] ?? m.fallback;
             return (
-              <label key={m.key} className="flex items-center justify-between gap-4 cursor-pointer">
-                <span>
-                  <span className="block text-sm font-medium text-text-primary">{m.label}</span>
-                  <span className="block text-xs text-text-secondary">{m.hint}</span>
-                </span>
-                <input type="checkbox" checked={on} onChange={(e) => toggleModule(m.key, e.target.checked)} className="h-5 w-5 accent-[var(--color-primary)]" />
-              </label>
+              <Switch key={m.key} label={m.label} hint={m.hint} on={on} onChange={(v) => toggleModule(m.key, v)} />
             );
           })}
         </div>

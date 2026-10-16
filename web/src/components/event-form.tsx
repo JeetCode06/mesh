@@ -25,6 +25,7 @@ import type {
   RoomClash,
   VenueBuilding,
 } from "@/lib/api/types";
+import { Switch } from "@/components/switch";
 
 interface Props {
   event?: Event;
@@ -413,8 +414,8 @@ export function EventForm({ event, preset }: Props) {
             <option value="members">Club members only</option>
             <option value="link">Anyone with the link (not listed)</option>
           </SelectField>
-          <Toggle label="Approve each registration" hint="People apply; you confirm who gets a seat." on={form.requiresApproval} onChange={(v) => set("requiresApproval", v)} />
-          <Toggle label="Team registration" hint="Teams register together" on={form.allowTeams} onChange={(v) => set("allowTeams", v)} />
+          <Switch boxed label="Approve each registration" hint="People apply, and you choose who gets a seat." on={form.requiresApproval} onChange={(v) => set("requiresApproval", v)} />
+          <Switch boxed label="Team registration" hint="Teams register together, up to the size you set." on={form.allowTeams} onChange={(v) => set("allowTeams", v)} />
           {form.allowTeams && (
             <TextField label="Largest team" type="number" min="2" max="1000" value={form.maxTeamSize} onChange={(e) => set("maxTeamSize", e.target.value)} />
           )}
@@ -478,25 +479,6 @@ export function EventForm({ event, preset }: Props) {
           </>
         )}
       </div>
-    </div>
-  );
-}
-
-function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <div className="rounded-xl border border-divider px-4 py-3.5 flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium text-text-primary">{label}</p>
-        <p className="text-xs text-text-secondary mt-0.5">{hint}</p>
-      </div>
-      <button
-        type="button"
-        onClick={() => onChange(!on)}
-        aria-pressed={on}
-        className={`w-11 h-6 rounded-full transition-colors relative ${on ? "bg-emerald-500" : "bg-navy/20"}`}
-      >
-        <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform ${on ? "translate-x-6" : "translate-x-1"}`} />
-      </button>
     </div>
   );
 }

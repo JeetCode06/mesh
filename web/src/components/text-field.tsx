@@ -4,7 +4,7 @@ interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
 }
 
-export function TextField({ label, id, className = "", ...props }: TextFieldProps) {
+export function TextField({ label, id, className = "", onChange, ...props }: TextFieldProps) {
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
@@ -19,6 +19,11 @@ export function TextField({ label, id, className = "", ...props }: TextFieldProp
           focus:border-primary focus:ring-2 focus:ring-primary/20
           placeholder:text-text-secondary ${className}`}
         {...props}
+        onChange={(e) => {
+          // "0500" → "500" (a lone 0 and decimals like 0.5 stay).
+          if (props.type === "number") e.target.value = e.target.value.replace(/^0+(?=\d)/, "");
+          onChange?.(e);
+        }}
       />
     </div>
   );
