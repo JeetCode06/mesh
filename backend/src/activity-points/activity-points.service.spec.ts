@@ -9,7 +9,8 @@ import {
 import { DisputeStatus, PointDispute } from './entities/point-dispute.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { User } from '../users/entities/user.entity';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegesService } from '../colleges/colleges.service';
+import { fakeColleges } from '../colleges/colleges.testing';
 
 const I = ActivityCategory.INSTITUTE;
 const D = ActivityCategory.DEPARTMENT;
@@ -74,19 +75,17 @@ describe('ActivityPointsService', () => {
         { provide: getRepositoryToken(Registration), useValue: registrations },
         { provide: getRepositoryToken(User), useValue: users },
         {
-          provide: CollegeConfigService,
-          useValue: {
-            config: {
-              name: 'Test College',
-              programmes: {},
-              departments: { CS: 'Computer Science' },
-              activity_points: {
-                minimums: { institute: 5, department: 10, total: 20 },
-                attendance_rule: 'attendance',
-                report_title: 'Activity Points Record',
-              },
+          provide: CollegesService,
+          useValue: fakeColleges({
+            name: 'Test College',
+            programmes: {},
+            departments: { CS: 'Computer Science' },
+            activity_points: {
+              minimums: { institute: 5, department: 10, total: 20 },
+              attendance_rule: 'attendance',
+              report_title: 'Activity Points Record',
             },
-          },
+          }),
         },
       ],
     }).compile();

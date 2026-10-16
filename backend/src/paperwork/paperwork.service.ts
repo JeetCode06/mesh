@@ -34,7 +34,7 @@ import {
 } from '../clubs/entities/club-membership.entity';
 import { assertModuleEnabled, ClubModule } from '../clubs/club-settings';
 import { User } from '../users/entities/user.entity';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegesService } from '../colleges/colleges.service';
 import { InboxService } from '../inbox/inbox.service';
 import { ownPrivateFile } from '../upload/upload.service';
 
@@ -88,7 +88,7 @@ export class PaperworkService {
     private readonly membershipRepo: Repository<ClubMembership>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
-    private readonly collegeConfig: CollegeConfigService,
+    private readonly colleges: CollegesService,
     private readonly inbox: InboxService,
     @InjectPinoLogger(PaperworkService.name)
     private readonly logger: PinoLogger,
@@ -104,7 +104,7 @@ export class PaperworkService {
       order: { name: 'ASC' },
     });
     return {
-      college: this.collegeKits(),
+      college: await this.collegeKits(clubId),
       club: own,
     };
   }
@@ -303,7 +303,7 @@ export class PaperworkService {
       where: { id: userId },
       select: { id: true, name: true, email: true, phone: true },
     });
-    const { config } = this.collegeConfig;
+    const config = await this.colleges.forClub(item.event.club_id);
     const ctx = buildLetterContext({
       college: {
         name: config.name,
@@ -392,8 +392,10 @@ export class PaperworkService {
 
   // ── helpers ──
 
-  private collegeKits() {
-    return (this.collegeConfig.config.paperwork_kits ?? []).map((k, i) => ({
+  /** The starter kits of the club's college. */
+  private async collegeKits(clubId: string) {
+    const { paperwork_kits } = await this.colleges.forClub(clubId);
+    return (paperwork_kits ?? []).map((k, i) => ({
       id: `college:${i}`,
       name: k.name,
       description: k.description ?? null,
@@ -403,7 +405,7 @@ export class PaperworkService {
 
   private async kitItems(kitId: string, clubId: string): Promise<KitItem[]> {
     if (kitId.startsWith('college:')) {
-      const kit = this.collegeKits().find((k) => k.id === kitId);
+      const kit = (await this.collegeKits(clubId)).find((k) => k.id === kitId);
       if (!kit) throw new NotFoundException('Kit not found');
       return kit.items;
     }

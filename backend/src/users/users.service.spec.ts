@@ -6,7 +6,8 @@ import { Registration } from '../registrations/entities/registration.entity';
 import { Team } from '../teams/entities/team.entity';
 import { UserInterestCategory } from './entities/user-interest-category.entity';
 import { ClubFollow } from '../clubs/entities/club-follow.entity';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegesService } from '../colleges/colleges.service';
+import { fakeColleges } from '../colleges/colleges.testing';
 
 /**
  * UsersService requires @InjectRepository(User), @InjectRepository(Registration),
@@ -81,8 +82,8 @@ describe('UsersService', () => {
           },
         },
         {
-          provide: CollegeConfigService,
-          useValue: { config: { departments: { CS: 'Computer Science' } } },
+          provide: CollegesService,
+          useValue: fakeColleges({ departments: { CS: 'Computer Science' } }),
         },
       ],
     }).compile();

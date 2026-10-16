@@ -1,16 +1,20 @@
 import { apiClient } from "./client";
 import type { ApiEnvelope } from "./types";
 
-/** Public facts about this deployment (GET /meta). */
+/**
+ * How this Mesh signs people in, and the college to show: the viewer's own,
+ * or for someone signed out, the college the server was set up with (if any).
+ */
 export interface Meta {
   college: {
+    id: string;
+    slug: string;
     name: string;
     short_name: string;
-    location: string | null;
     timezone: string;
     email_domains: string[];
-  };
-  branding: { primary_color: string | null; logo_url: string | null };
+    is_verified: boolean;
+  } | null;
   programmes: Record<string, string>;
   departments: Record<string, string>;
   activity_points: {

@@ -6,7 +6,8 @@ import { Club } from '../clubs/entities/club.entity';
 import { ClubMembership } from '../clubs/entities/club-membership.entity';
 import { Category } from '../categories/entities/category.entity';
 import { Event } from '../events/entities/event.entity';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegesService } from '../colleges/colleges.service';
+import { fakeColleges } from '../colleges/colleges.testing';
 
 const repo = () => ({
   findOne: jest.fn().mockResolvedValue(null),
@@ -35,14 +36,11 @@ describe('SeedService', () => {
         { provide: getRepositoryToken(Category), useValue: repo() },
         { provide: getRepositoryToken(Event), useValue: events },
         {
-          provide: CollegeConfigService,
-          useValue: {
-            collegeId: 'college-1',
-            config: {
-              email_domains: ['example.edu'],
-              departments: { CS: 'Computer Science' },
-            },
-          },
+          provide: CollegesService,
+          useValue: fakeColleges({
+            email_domains: ['example.edu'],
+            departments: { CS: 'Computer Science' },
+          }),
         },
       ],
     }).compile();

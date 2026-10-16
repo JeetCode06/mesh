@@ -9,8 +9,11 @@ import {
 } from 'typeorm';
 import { College } from '../../colleges/entities/college.entity';
 
-// was global unique on name — two colleges couldn't both have "Technical".
-// Now unique per college. Requires migration to drop old constraint and add new composite.
+/**
+ * Kinds of event (Technical, Cultural, Sports, ...), shared by every college
+ * so events can be found by kind across colleges. college_id is unused and
+ * always null; names are unique among shared categories.
+ */
 @Entity('categories')
 @Unique(['name', 'college_id'])
 export class Category {
@@ -24,8 +27,8 @@ export class Category {
   @JoinColumn({ name: 'college_id' })
   college!: College;
 
-  @Column({ nullable: true })
-  college_id!: string;
+  @Column({ type: 'uuid', nullable: true })
+  college_id!: string | null;
 
   @DeleteDateColumn({ nullable: true })
   deleted_at!: Date | null;

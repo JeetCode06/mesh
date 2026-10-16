@@ -2,16 +2,22 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { getMeta, type Meta } from "@/lib/api/meta";
+import { useAuth } from "@/lib/auth/auth-context";
 
 const MetaContext = createContext<Meta | null>(null);
 
-/** Loads the deployment's public config once and shares it. */
+/**
+ * Loads how this Mesh signs people in and the college to show (the viewer's
+ * own once signed in), and shares it. Loads again when someone signs in or out.
+ */
 export function MetaProvider({ children }: { children: React.ReactNode }) {
+  const { state } = useAuth();
+  const userId = state.status === "authenticated" ? state.user.id : null;
   const [meta, setMeta] = useState<Meta | null>(null);
 
   useEffect(() => {
     getMeta().then(setMeta).catch(() => {});
-  }, []);
+  }, [userId]);
 
   return <MetaContext.Provider value={meta}>{children}</MetaContext.Provider>;
 }

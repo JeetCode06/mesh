@@ -5,7 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import {
   ActivityPointRule,
   ActivityCategory,
@@ -15,7 +15,7 @@ import { ClaimPointsDto } from './dto/activity-points.dto';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
 import { Registration } from '../registrations/entities/registration.entity';
 import { User } from '../users/entities/user.entity';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegeProfile, CollegesService } from '../colleges/colleges.service';
 import { buildActivityReport } from './activity-report';
 import {
   paginateRepository,
@@ -65,29 +65,28 @@ export class ActivityPointsService {
     private readonly registrationRepo: Repository<Registration>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
-    private readonly collegeConfig: CollegeConfigService,
+    private readonly colleges: CollegesService,
   ) {}
 
-  /** Points needed per category to meet the requirement (college config). */
-  private get minimums() {
-    return (
-      this.collegeConfig.config.activity_points?.minimums ?? {
-        institute: 0,
-        department: 0,
-        total: 0,
-      }
-    );
+  /** The student's college; points rules and minimums are per college. */
+  private collegeOf(userId: string): Promise<CollegeProfile | null> {
+    return this.colleges.forUser(userId);
   }
 
   // ── Rules (read-only; defined in the college config) ─────────────────
 
-  listRules(
+  async listRules(
+    userId: string,
     page = 1,
     limit = 100,
   ): Promise<PaginatedResult<ActivityPointRule>> {
+    const college = await this.collegeOf(userId);
     return paginateRepository(
       this.ruleRepo,
-      { order: { category: 'ASC', points: 'DESC' } },
+      {
+        where: { college_id: college?.id ?? IsNull() },
+        order: { category: 'ASC', points: 'DESC' },
+      },
       page,
       limit,
     );
@@ -99,9 +98,15 @@ export class ActivityPointsService {
     userId: string,
     dto: ClaimPointsDto,
   ): Promise<PointDispute> {
-    const rule = await this.ruleRepo.findOne({
-      where: { activity_type: dto.claimedActivityType },
-    });
+    const college = await this.collegeOf(userId);
+    const rule = college
+      ? await this.ruleRepo.findOne({
+          where: {
+            activity_type: dto.claimedActivityType,
+            college_id: college.id,
+          },
+        })
+      : null;
     if (!rule) {
       throw new BadRequestException(
         `Unknown activity type '${dto.claimedActivityType}'.`,
@@ -160,13 +165,15 @@ export class ActivityPointsService {
   // ── Totals ────────────────────────────────────────────────────────────
 
   async getMyPoints(userId: string): Promise<PointsSummary> {
-    const rules = await this.ruleRepo.find();
+    const college = await this.collegeOf(userId);
+    const rules = college
+      ? await this.ruleRepo.find({ where: { college_id: college.id } })
+      : [];
     const ruleMap = new Map(rules.map((r) => [r.activity_type, r]));
     const breakdown: PointLine[] = [];
 
     // Attendance: every check-in is confirmed by the scan itself.
-    const attendanceType =
-      this.collegeConfig.config.activity_points?.attendance_rule;
+    const attendanceType = college?.activity_points?.attendance_rule;
     const attendanceRule = attendanceType && ruleMap.get(attendanceType);
     if (attendanceRule) {
       const attended = await this.registrationRepo.count({
@@ -220,7 +227,11 @@ export class ActivityPointsService {
       });
     }
 
-    const min = this.minimums;
+    const min = college?.activity_points?.minimums ?? {
+      institute: 0,
+      department: 0,
+      total: 0,
+    };
     const totals = (lines: PointLine[]): Totals => {
       const sum = (c: ActivityCategory) =>
         lines.filter((l) => l.category === c).reduce((s, l) => s + l.points, 0);
@@ -260,15 +271,22 @@ export class ActivityPointsService {
   ): Promise<{ buffer: Buffer; filename: string }> {
     const student = await this.userRepo.findOne({ where: { id: userId } });
     if (!student) throw new NotFoundException('User not found');
+    const college = await this.collegeOf(userId);
+    if (!college) {
+      throw new BadRequestException('Activity points belong to a college.');
+    }
 
     const [summary, claims, rules] = await Promise.all([
       this.getMyPoints(userId),
       this.getMyClaims(userId),
-      this.ruleRepo.find({ withDeleted: true }),
+      this.ruleRepo.find({
+        where: { college_id: college.id },
+        withDeleted: true,
+      }),
     ]);
 
     const buffer = await buildActivityReport({
-      config: this.collegeConfig.config,
+      config: college,
       student,
       summary,
       claims,

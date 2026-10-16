@@ -12,7 +12,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UsersService } from '../users/users.service';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegesService } from '../colleges/colleges.service';
 import { EmailService } from '../email/email.service';
 import { AuditService } from '../audit/audit.service';
 import { JwtService } from '@nestjs/jwt';
@@ -39,7 +39,7 @@ export class AuthService {
 
   constructor(
     private readonly usersService: UsersService,
-    private readonly collegeConfig: CollegeConfigService,
+    private readonly colleges: CollegesService,
     private readonly emailService: EmailService,
     private readonly auditService: AuditService,
     private readonly jwtService: JwtService,
@@ -97,25 +97,21 @@ export class AuthService {
     const existingUser = await this.usersService.findByEmail(email);
     if (existingUser) throw new ConflictException('Email already registered.');
 
-    if (!this.collegeConfig.isCollegeEmail(email)) {
-      throw new ForbiddenException(
-        `Sign up with your ${this.collegeConfig.config.short_name} email address.`,
-      );
+    const college = await this.colleges.forEmail(email);
+    if (!college) {
+      throw new ForbiddenException('Sign up with your college email address.');
     }
 
     const hashedPassword = await bcrypt.hash(pass, 12);
 
-    const parsed = parseRollNumber(
-      email,
-      this.collegeConfig.config.roll_number_pattern,
-    );
+    const parsed = parseRollNumber(email, college.roll_number_pattern);
 
     const newUser = await this.usersService.create({
       name,
       email,
       password: hashedPassword,
       role: UserRole.STUDENT,
-      college_id: this.collegeConfig.collegeId,
+      college_id: college.id,
       ...(rollNumber
         ? { roll_number: rollNumber }
         : parsed
@@ -300,24 +296,21 @@ export class AuthService {
       throw new UnauthorizedException('Your Google email is not verified.');
     }
     const email = payload.email.toLowerCase();
-    if (!this.collegeConfig.isCollegeEmail(email)) {
-      throw new ForbiddenException(
-        `Sign in with your ${this.collegeConfig.config.short_name} Google account.`,
-      );
-    }
-
     let user = await this.usersService.findByEmail(email);
     if (!user) {
-      const parsed = parseRollNumber(
-        email,
-        this.collegeConfig.config.roll_number_pattern,
-      );
+      const college = await this.colleges.forEmail(email);
+      if (!college) {
+        throw new ForbiddenException(
+          'Sign in with your college Google account.',
+        );
+      }
+      const parsed = parseRollNumber(email, college.roll_number_pattern);
       user = await this.usersService.create({
         name: payload.name?.trim() || email.split('@')[0],
         email,
         password: null,
         role: UserRole.STUDENT,
-        college_id: this.collegeConfig.collegeId,
+        college_id: college.id,
         is_verified: true,
         ...(payload.picture ? { avatar_url: payload.picture } : {}),
         ...(parsed

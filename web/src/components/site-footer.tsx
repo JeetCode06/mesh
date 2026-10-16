@@ -9,7 +9,7 @@ export function SiteFooter() {
     <footer className="border-t border-divider px-5 py-4 text-xs text-text-secondary">
       <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2">
         <span>
-          Mesh{meta ? ` for ${meta.college.short_name}` : ""} · free software under the AGPL-3.0
+          Mesh{meta?.college ? ` for ${meta.college.short_name}` : ""} · free software under the AGPL-3.0
         </span>
         {meta?.source_code_url && (
           <a

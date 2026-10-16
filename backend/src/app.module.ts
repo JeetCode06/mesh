@@ -50,7 +50,7 @@ import { VolunteersModule } from './volunteers/volunteers.module';
 import { PollsModule } from './polls/polls.module';
 import { QueueMonitorModule } from './queue/queue-monitor.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
-import { CollegeConfigModule } from './college-config/college-config.module';
+import { CollegesModule } from './colleges/colleges.module';
 import { OperatorsModule } from './operators/operators.module';
 import { ConnectionsModule } from './connections/connections.module';
 import { VenuesModule } from './venues/venues.module';
@@ -152,7 +152,7 @@ const appModules: any[] = [
       },
     }),
   }),
-  CollegeConfigModule,
+  CollegesModule,
   OperatorsModule,
   ConnectionsModule,
   VenuesModule,

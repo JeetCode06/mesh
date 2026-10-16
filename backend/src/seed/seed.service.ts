@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -10,7 +10,7 @@ import {
 } from '../clubs/entities/club-membership.entity';
 import { Category } from '../categories/entities/category.entity';
 import { Event, EventStatus } from '../events/entities/event.entity';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegesService } from '../colleges/colleges.service';
 
 const DEMO_PASSWORD = 'mesh-demo-password';
 const DAY = 24 * 60 * 60 * 1000;
@@ -28,11 +28,18 @@ export class SeedService {
     private membershipRepo: Repository<ClubMembership>,
     @InjectRepository(Category) private categoryRepo: Repository<Category>,
     @InjectRepository(Event) private eventRepo: Repository<Event>,
-    private readonly collegeConfig: CollegeConfigService,
+    private readonly colleges: CollegesService,
   ) {}
 
   async run() {
-    const { config, collegeId } = this.collegeConfig;
+    // Demo data goes into the college COLLEGE_CONFIG sets up.
+    const collegeId = this.colleges.bootCollegeId;
+    if (!collegeId) {
+      throw new BadRequestException(
+        'Set COLLEGE_CONFIG to seed demo data into that college.',
+      );
+    }
+    const config = await this.colleges.profile(collegeId);
     const domain = config.email_domains[0];
     const department = Object.keys(config.departments)[0] ?? null;
     const password = await bcrypt.hash(DEMO_PASSWORD, 12);

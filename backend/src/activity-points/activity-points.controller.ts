@@ -24,8 +24,16 @@ export class ActivityPointsController {
 
   @Get('rules')
   @ApiOperation({ summary: 'What students can earn points for' })
-  listRules(@Query('page') page?: string, @Query('limit') limit?: string) {
-    return this.service.listRules(Number(page) || 1, Number(limit) || 100);
+  listRules(
+    @Req() req: Request,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.service.listRules(
+      req.user!.id,
+      Number(page) || 1,
+      Number(limit) || 100,
+    );
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })

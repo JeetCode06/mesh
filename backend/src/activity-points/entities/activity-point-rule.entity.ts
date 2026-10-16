@@ -5,6 +5,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   DeleteDateColumn,
+  Unique,
 } from 'typeorm';
 
 export enum ActivityCategory {
@@ -13,11 +14,16 @@ export enum ActivityCategory {
 }
 
 @Entity('activity_point_rules')
+@Unique('UQ_activity_point_rules_college_type', ['college_id', 'activity_type'])
 export class ActivityPointRule {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ unique: true })
+  /** Each college has its own rules. */
+  @Column({ type: 'uuid', nullable: true })
+  college_id!: string | null;
+
+  @Column()
   activity_type!: string;
 
   @Column()

@@ -21,7 +21,8 @@ import {
   ActivityCategory,
   ActivityPointRule,
 } from '../activity-points/entities/activity-point-rule.entity';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegesService } from '../colleges/colleges.service';
+import { fakeColleges } from '../colleges/colleges.testing';
 
 type Member = { club_id: string; user_id: string; role: MembershipRole };
 
@@ -30,7 +31,7 @@ describe('ClubsService', () => {
   let members: Member[];
   let disputes: Record<string, jest.Mock>;
   let rules: { findOne: jest.Mock };
-  let config: { config: Record<string, unknown> };
+  let config: ReturnType<typeof fakeColleges>;
   let clubs: { findOne: jest.Mock; save: jest.Mock };
 
   const membershipRepo = {
@@ -74,16 +75,14 @@ describe('ClubsService', () => {
         category: ActivityCategory.INSTITUTE,
       }),
     };
-    config = {
-      config: {
-        activity_points: {
-          membership_rules: {
-            member: 'club_member',
-            office_bearer: 'club_office_bearer',
-          },
+    config = fakeColleges({
+      activity_points: {
+        membership_rules: {
+          member: 'club_member',
+          office_bearer: 'club_office_bearer',
         },
       },
-    };
+    });
 
     clubs = {
       findOne: jest.fn().mockResolvedValue({
@@ -106,7 +105,7 @@ describe('ClubsService', () => {
         { provide: getRepositoryToken(ClubFollow), useValue: {} },
         { provide: getRepositoryToken(PointDispute), useValue: disputes },
         { provide: getRepositoryToken(ActivityPointRule), useValue: rules },
-        { provide: CollegeConfigService, useValue: config },
+        { provide: CollegesService, useValue: config },
       ],
     }).compile();
 
@@ -238,7 +237,7 @@ describe('ClubsService', () => {
     });
 
     it('explains when the college awards no membership points', async () => {
-      config.config = {};
+      config.forClub.mockResolvedValue({ activity_points: null });
       await expect(
         service.confirmSemesterMembership('member', 'c1', '2026-odd'),
       ).rejects.toThrow(BadRequestException);

@@ -6,15 +6,20 @@ import {
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
+  Unique,
 } from 'typeorm';
 
-/** Buildings and rooms come from the college config. */
+/** A college's buildings and rooms, from its config or added in the app. */
 @Entity('venue_buildings')
+@Unique('UQ_venue_buildings_college_name', ['college_id', 'name'])
 export class VenueBuilding {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ length: 100, unique: true })
+  @Column({ type: 'uuid', nullable: true })
+  college_id!: string | null;
+
+  @Column({ length: 100 })
   name!: string;
 
   @OneToMany(() => VenueRoom, (r) => r.building)

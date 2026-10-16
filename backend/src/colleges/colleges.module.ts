@@ -1,25 +1,31 @@
 import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { College } from '../colleges/entities/college.entity';
 import { ActivityPointRule } from '../activity-points/entities/activity-point-rule.entity';
 import { Category } from '../categories/entities/category.entity';
+import { User } from '../users/entities/user.entity';
 import { VenueBuilding, VenueRoom } from '../venues/entities/venue.entity';
-import { CollegeConfigService } from './college-config.service';
+import { College } from './entities/college.entity';
+import { CollegeDomain } from './entities/college-domain.entity';
+import { CollegesService } from './colleges.service';
+import { CollegesController } from './colleges.controller';
 import { MetaController } from './meta.controller';
 
+/** The colleges on this Mesh; every module can ask which college applies. */
 @Global()
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       College,
+      CollegeDomain,
       ActivityPointRule,
       Category,
       VenueBuilding,
       VenueRoom,
+      User,
     ]),
   ],
-  controllers: [MetaController],
-  providers: [CollegeConfigService],
-  exports: [CollegeConfigService],
+  controllers: [MetaController, CollegesController],
+  providers: [CollegesService],
+  exports: [CollegesService],
 })
-export class CollegeConfigModule {}
+export class CollegesModule {}

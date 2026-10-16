@@ -37,7 +37,7 @@ export default function SignUpPage() {
             No sign-up needed
           </h1>
           <p className="mt-1.5 text-sm text-text-secondary">
-            Sign in with your {meta.college.short_name} Google account and your Mesh account is created for you.
+            Sign in with your {meta.college?.short_name ?? "college"} Google account and your Mesh account is created for you.
           </p>
           <Link href="/login" className="mt-6 inline-block font-medium text-primary">
             Go to sign in

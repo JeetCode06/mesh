@@ -11,7 +11,7 @@ import {
   TextRun,
   WidthType,
 } from 'docx';
-import type { CollegeConfig } from '../college-config/college-config.schema';
+import type { CollegeProfile } from '../colleges/colleges.service';
 import type { User } from '../users/entities/user.entity';
 import type { ActivityPointRule } from './entities/activity-point-rule.entity';
 import {
@@ -21,7 +21,10 @@ import {
 import type { PointsSummary } from './activity-points.service';
 
 export interface ActivityReportInput {
-  config: CollegeConfig;
+  config: Pick<
+    CollegeProfile,
+    'name' | 'programmes' | 'departments' | 'activity_points'
+  >;
   student: User;
   summary: PointsSummary;
   claims: PointDispute[];

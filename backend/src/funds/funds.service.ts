@@ -41,7 +41,7 @@ import { RegistrationStatus } from '../common/enums/registration-status.enum';
 import { RegistrationsService } from '../registrations/registrations.service';
 import { InboxService } from '../inbox/inbox.service';
 import { ownPrivateFile } from '../upload/upload.service';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegesService } from '../colleges/colleges.service';
 
 type Access = {
   membership: ClubMembership;
@@ -77,7 +77,7 @@ export class FundsService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly registrations: RegistrationsService,
     private readonly inbox: InboxService,
-    private readonly collegeConfig: CollegeConfigService,
+    private readonly colleges: CollegesService,
     @InjectPinoLogger(FundsService.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -294,7 +294,7 @@ export class FundsService {
               category: 'Registration fees',
               amount_paise: amount,
               description: `${payer?.name ?? 'Registration'} · ${reg.payment_ref}${reg.payment_utr ? ` · UTR ${reg.payment_utr}` : ' · no UTR'}`,
-              occurred_on: this.today(),
+              occurred_on: await this.today(clubId),
               source: 'registration',
               source_id: reg.id,
               created_by: userId,
@@ -587,7 +587,7 @@ export class FundsService {
                 0,
                 300,
               ),
-            occurred_on: this.today(),
+            occurred_on: await this.today(claim.club_id),
             receipt_url: claim.receipt_url,
             source: 'reimbursement',
             source_id: claim.id,
@@ -667,11 +667,12 @@ export class FundsService {
     return where;
   }
 
-  /** Today in the college's time zone, as yyyy-mm-dd. */
-  private today(): string {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: this.collegeConfig.config.timezone,
-    }).format(new Date());
+  /** Today in the club's college's time zone, as yyyy-mm-dd. */
+  private async today(clubId: string): Promise<string> {
+    const { timezone } = await this.colleges.forClub(clubId);
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(
+      new Date(),
+    );
   }
 
   private async access(clubId: string, userId: string): Promise<Access | null> {

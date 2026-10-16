@@ -16,7 +16,8 @@ import { User } from '../users/entities/user.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
 import { RegistrationsService } from '../registrations/registrations.service';
 import { InboxService } from '../inbox/inbox.service';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegesService } from '../colleges/colleges.service';
+import { fakeColleges } from '../colleges/colleges.testing';
 
 describe('FundsService', () => {
   let service: FundsService;
@@ -158,8 +159,8 @@ describe('FundsService', () => {
         { provide: RegistrationsService, useValue: registrations },
         { provide: InboxService, useValue: inbox },
         {
-          provide: CollegeConfigService,
-          useValue: { config: { timezone: 'Asia/Kolkata' } },
+          provide: CollegesService,
+          useValue: fakeColleges({ timezone: 'Asia/Kolkata' }),
         },
         { provide: 'PinoLogger:FundsService', useValue: { error: jest.fn() } },
       ],

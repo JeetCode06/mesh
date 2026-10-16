@@ -1,9 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import {
-  CollegeConfigError,
-  parseCollegeConfig,
-} from './college-config.service';
+import { CollegeConfigError, parseCollegeConfig } from './college-import';
 
 const configDir = join(__dirname, '..', '..', '..', 'config');
 const read = (name: string) => readFileSync(join(configDir, name), 'utf8');

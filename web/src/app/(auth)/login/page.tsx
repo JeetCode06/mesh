@@ -28,7 +28,7 @@ export default function LoginPage() {
   const loading = state.status === "loading";
   const googleClientId = meta?.auth.google_client_id ?? null;
   const passwordEnabled = meta?.auth.password_enabled ?? true;
-  const collegeName = meta?.college.short_name;
+  const collegeName = meta?.college?.short_name;
 
   return (
     <main className="flex flex-1 items-center justify-center px-5 py-12">
@@ -44,7 +44,8 @@ export default function LoginPage() {
           <div className="mt-8">
             <GoogleSignInButton
               clientId={googleClientId}
-              hostedDomain={meta?.college.email_domains[0]}
+              // A Mesh set up for one college narrows Google to its domain.
+              hostedDomain={meta?.college?.email_domains[0]}
               onCredential={(credential) => void loginWithGoogle(credential)}
             />
           </div>

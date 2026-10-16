@@ -29,8 +29,8 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-surface-base" suppressHydrationWarning>
-        <MetaProvider>
-          <AuthProvider>
+        <AuthProvider>
+          <MetaProvider>
             <AccessProvider>
             <ToastProvider>
               <TopNav />
@@ -41,8 +41,8 @@ export default function RootLayout({
               <NumberInputFocus />
             </ToastProvider>
             </AccessProvider>
-          </AuthProvider>
-        </MetaProvider>
+          </MetaProvider>
+        </AuthProvider>
       </body>
     </html>
   );

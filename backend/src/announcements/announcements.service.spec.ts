@@ -8,7 +8,8 @@ import {
   ClubMembership,
   MembershipRole,
 } from '../clubs/entities/club-membership.entity';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegesService } from '../colleges/colleges.service';
+import { fakeColleges } from '../colleges/colleges.testing';
 
 describe('AnnouncementsService', () => {
   let service: AnnouncementsService;
@@ -41,7 +42,7 @@ describe('AnnouncementsService', () => {
         { provide: InboxService, useValue: { notify: jest.fn() } },
         { provide: getRepositoryToken(Announcement), useValue: announcements },
         { provide: getRepositoryToken(ClubMembership), useValue: memberships },
-        { provide: CollegeConfigService, useValue: { collegeId: 'college-1' } },
+        { provide: CollegesService, useValue: fakeColleges() },
       ],
     }).compile();
 

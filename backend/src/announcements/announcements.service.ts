@@ -12,8 +12,8 @@ import {
   ClubMembership,
   MembershipRole,
 } from '../clubs/entities/club-membership.entity';
-import { CollegeConfigService } from '../college-config/college-config.service';
 import { InboxService } from '../inbox/inbox.service';
+import { CollegesService } from '../colleges/colleges.service';
 
 /** Authors are shown by name only; never leak their email. */
 function publicView(a: Announcement): Announcement {
@@ -34,7 +34,7 @@ export class AnnouncementsService {
     private announcementRepo: Repository<Announcement>,
     @InjectRepository(ClubMembership)
     private membershipRepo: Repository<ClubMembership>,
-    private readonly collegeConfig: CollegeConfigService,
+    private readonly colleges: CollegesService,
     private readonly inbox: InboxService,
   ) {}
 
@@ -43,10 +43,11 @@ export class AnnouncementsService {
     userId: string,
   ): Promise<Announcement> {
     await this.assertCanPost(dto.club_id, userId);
+    const college = await this.colleges.forClub(dto.club_id);
     const announcement = this.announcementRepo.create({
       ...dto,
       posted_by: userId,
-      college_id: this.collegeConfig.collegeId,
+      college_id: college.id,
     });
     const saved = await this.announcementRepo.save(announcement);
     this.notifyMembers(saved, userId).catch(() => undefined);

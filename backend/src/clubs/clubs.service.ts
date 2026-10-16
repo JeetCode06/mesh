@@ -25,8 +25,9 @@ import {
   DisputeStatus,
 } from '../activity-points/entities/point-dispute.entity';
 import { ActivityPointRule } from '../activity-points/entities/activity-point-rule.entity';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegesService } from '../colleges/colleges.service';
 import { InboxService } from '../inbox/inbox.service';
+import { User } from '../users/entities/user.entity';
 
 const ROLE_NAMES: Record<MembershipRole, string> = {
   [MembershipRole.LEAD]: 'a lead',
@@ -53,16 +54,25 @@ export class ClubsService {
     @InjectRepository(ActivityPointRule)
     private ruleRepo: Repository<ActivityPointRule>,
 
-    private readonly collegeConfig: CollegeConfigService,
+    private readonly colleges: CollegesService,
     private readonly inbox: InboxService,
   ) {}
 
   /** Anyone can start a club; the founder becomes its first lead. */
   async create(dto: CreateClubDto, userId: string): Promise<Club> {
+    // A club belongs to its founder's college.
+    const founder = await this.clubRepo.manager
+      .getRepository(User)
+      .findOne({ where: { id: userId }, select: ['id', 'college_id'] });
+    if (!founder?.college_id) {
+      throw new ForbiddenException(
+        'Clubs belong to a college. Sign in with your college email to start one.',
+      );
+    }
     try {
       const club = this.clubRepo.create({
         ...dto,
-        college_id: this.collegeConfig.collegeId,
+        college_id: founder.college_id,
       });
       const saved = await this.clubRepo.save(club);
       await this.membershipRepo.save({
@@ -548,8 +558,8 @@ export class ClubsService {
     const isOfficer =
       membership.role === MembershipRole.LEAD ||
       membership.role === MembershipRole.CORE;
-    const configured =
-      this.collegeConfig.config.activity_points?.membership_rules;
+    const configured = (await this.colleges.forClub(clubId)).activity_points
+      ?.membership_rules;
     const activityType = isOfficer
       ? configured?.office_bearer
       : configured?.member;
@@ -559,7 +569,10 @@ export class ClubsService {
       );
     }
     const rule = await this.ruleRepo.findOne({
-      where: { activity_type: activityType },
+      where: {
+        activity_type: activityType,
+        college_id: membership.club.college_id,
+      },
     });
     if (!rule) {
       throw new BadRequestException('Membership points are not configured.');

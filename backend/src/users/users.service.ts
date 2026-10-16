@@ -11,7 +11,7 @@ import { Registration } from '../registrations/entities/registration.entity';
 import { Team } from '../teams/entities/team.entity';
 import { ClubFollow } from '../clubs/entities/club-follow.entity';
 import { OnboardDto } from './dto/onboard.dto';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegesService } from '../colleges/colleges.service';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
 
 @Injectable()
@@ -32,7 +32,7 @@ export class UsersService {
     @InjectRepository(ClubFollow)
     private readonly clubFollowRepo: Repository<ClubFollow>,
 
-    private readonly collegeConfig: CollegeConfigService,
+    private readonly colleges: CollegesService,
   ) {}
 
   async create(data: Partial<User>): Promise<User> {
@@ -76,11 +76,7 @@ export class UsersService {
     // The department is read from the roll number when the college's
     // pattern matches; otherwise the user picks one of the configured ones.
     if (!user.department && dto.department) {
-      const code = dto.department.toUpperCase();
-      if (!(code in this.collegeConfig.config.departments)) {
-        throw new BadRequestException('Unknown department');
-      }
-      updates.department = code;
+      updates.department = await this.department(user, dto.department);
     }
 
     if (dto.interest_category_ids?.length) {
@@ -138,6 +134,31 @@ export class UsersService {
       .getOne();
   }
 
+  /**
+   * A department as stored: one of the college's codes when it lists them,
+   * otherwise the short name the student typed.
+   */
+  private async department(
+    user: Pick<User, 'college_id'>,
+    value: string,
+  ): Promise<string> {
+    const departments = user.college_id
+      ? (await this.colleges.profile(user.college_id)).departments
+      : {};
+    if (Object.keys(departments).length === 0) {
+      const name = value.trim();
+      if (!name || name.length > 60) {
+        throw new BadRequestException('Enter your department.');
+      }
+      return name;
+    }
+    const code = value.toUpperCase();
+    if (!(code in departments)) {
+      throw new BadRequestException('Unknown department');
+    }
+    return code;
+  }
+
   // whitelist allowed fields to prevent privilege escalation
   async update(id: string, data: Partial<User>): Promise<User> {
     const user = await this.findOne(id);
@@ -156,13 +177,8 @@ export class UsersService {
       if (field in data) sanitized[field] = data[field as keyof typeof data];
     });
 
-    // Departments come from the college config.
     if (typeof sanitized.department === 'string') {
-      const code = sanitized.department.toUpperCase();
-      if (!(code in this.collegeConfig.config.departments)) {
-        throw new BadRequestException('Unknown department');
-      }
-      sanitized.department = code;
+      sanitized.department = await this.department(user, sanitized.department);
     }
 
     // validate name length

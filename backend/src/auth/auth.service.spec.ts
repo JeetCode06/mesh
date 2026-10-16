@@ -11,7 +11,8 @@ import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegesService } from '../colleges/colleges.service';
+import { fakeColleges } from '../colleges/colleges.testing';
 import { EmailService } from '../email/email.service';
 import { AuditService } from '../audit/audit.service';
 import { TotpService } from './totp.service';
@@ -46,11 +47,9 @@ describe('AuthService', () => {
       updateInternal: jest.fn(),
     };
 
-    mockCollegeConfig = {
-      config: { short_name: 'TC', roll_number_pattern: undefined },
-      collegeId: 'college-1',
-      isCollegeEmail: jest.fn().mockReturnValue(true),
-    };
+    mockCollegeConfig = fakeColleges({
+      email_domains: ['example.com', 'test.edu'],
+    });
 
     mockEmailService = {
       sendWelcome: jest.fn().mockResolvedValue(undefined),
@@ -124,7 +123,7 @@ describe('AuthService', () => {
         AuthService,
         { provide: UsersService, useValue: mockUsersService },
         {
-          provide: CollegeConfigService,
+          provide: CollegesService,
           useValue: mockCollegeConfig,
         },
         { provide: EmailService, useValue: mockEmailService },
@@ -154,7 +153,6 @@ describe('AuthService', () => {
   describe('signUp', () => {
     it('creates an unverified user and sends a verification OTP', async () => {
       mockUsersService.findByEmail.mockResolvedValue(null);
-      mockCollegeConfig.isCollegeEmail.mockReturnValue(true);
       mockUsersService.create.mockResolvedValue({
         id: 'user-1',
         name: 'Test User',
@@ -194,7 +192,7 @@ describe('AuthService', () => {
 
     it('rejects signup for an unregistered college domain', async () => {
       mockUsersService.findByEmail.mockResolvedValue(null);
-      mockCollegeConfig.isCollegeEmail.mockReturnValue(false);
+      mockCollegeConfig.forEmail.mockResolvedValue(null);
 
       await expect(
         service.signUp(
@@ -404,7 +402,7 @@ describe('AuthService', () => {
 
     it('rejects addresses outside the college', async () => {
       googleSays({ email: 'someone@gmail.com', email_verified: true });
-      mockCollegeConfig.isCollegeEmail.mockReturnValue(false);
+      mockCollegeConfig.forEmail.mockResolvedValue(null);
       await expect(service.signInWithGoogle('token')).rejects.toThrow(
         ForbiddenException,
       );

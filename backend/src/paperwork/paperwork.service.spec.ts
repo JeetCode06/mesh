@@ -18,7 +18,8 @@ import {
   MembershipRole,
 } from '../clubs/entities/club-membership.entity';
 import { User } from '../users/entities/user.entity';
-import { CollegeConfigService } from '../college-config/college-config.service';
+import { CollegesService } from '../colleges/colleges.service';
+import { fakeColleges } from '../colleges/colleges.testing';
 import { InboxService } from '../inbox/inbox.service';
 
 const DAY = 24 * 3600e3;
@@ -75,33 +76,31 @@ describe('PaperworkService', () => {
         { provide: getRepositoryToken(ClubMembership), useValue: memberships },
         { provide: getRepositoryToken(User), useValue: { findOne: jest.fn() } },
         {
-          provide: CollegeConfigService,
-          useValue: {
-            config: {
-              name: 'Example',
-              short_name: 'EX',
-              timezone: 'UTC',
-              paperwork_kits: [
-                {
-                  name: 'Standard',
-                  items: [
-                    {
-                      title: 'Permission',
-                      signer: 'Faculty',
-                      mandatory: true,
-                      lead_days: 7,
-                    },
-                    {
-                      title: 'Security',
-                      signer: 'CSO',
-                      mandatory: false,
-                      lead_days: 2,
-                    },
-                  ],
-                },
-              ],
-            },
-          },
+          provide: CollegesService,
+          useValue: fakeColleges({
+            name: 'Example',
+            short_name: 'EX',
+            timezone: 'UTC',
+            paperwork_kits: [
+              {
+                name: 'Standard',
+                items: [
+                  {
+                    title: 'Permission',
+                    signer: 'Faculty',
+                    mandatory: true,
+                    lead_days: 7,
+                  },
+                  {
+                    title: 'Security',
+                    signer: 'CSO',
+                    mandatory: false,
+                    lead_days: 2,
+                  },
+                ],
+              },
+            ],
+          }),
         },
         { provide: InboxService, useValue: inbox },
         {
