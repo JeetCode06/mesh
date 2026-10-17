@@ -17,6 +17,7 @@ export default function SignUpPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [rollNumber, setRollNumber] = useState("");
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export default function SignUpPage() {
 
   function submit(college?: NewCollegeInput) {
     setEditing(false);
-    void signUp({ name, email, password, rollNumber: rollNumber || undefined, college });
+    void signUp({ name, email, password, rollNumber: rollNumber || undefined, college, acceptTerms: agreed });
   }
 
   function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
@@ -123,6 +124,15 @@ export default function SignUpPage() {
             value={rollNumber}
             onChange={(e) => setRollNumber(e.target.value)}
           />
+
+          <label className="flex items-start gap-2.5 text-sm text-text-secondary">
+            <input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              I agree to the{" "}
+              <Link href="/terms" target="_blank" className="font-medium text-primary">terms</Link> and the{" "}
+              <Link href="/privacy" target="_blank" className="font-medium text-primary">privacy policy</Link>.
+            </span>
+          </label>
 
           {state.status === "error" && state.code !== "COLLEGE_NOT_FOUND" && (
             <p className="text-sm text-red-600" role="alert">

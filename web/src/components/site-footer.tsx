@@ -21,6 +21,9 @@ export function SiteFooter() {
           )}{" "}
           · free software under the AGPL-3.0
         </span>
+        <span className="flex items-center gap-4">
+          <Link href="/terms" className="hover:text-primary">Terms</Link>
+          <Link href="/privacy" className="hover:text-primary">Privacy</Link>
         {meta?.source_code_url && (
           <a
             href={meta.source_code_url}
@@ -31,6 +34,7 @@ export function SiteFooter() {
             Source code
           </a>
         )}
+        </span>
       </div>
     </footer>
   );

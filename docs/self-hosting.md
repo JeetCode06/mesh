@@ -45,6 +45,8 @@ Set at least:
 | `COLLEGE_CONFIG_FILE` | `college.yourcollege.yaml` |
 | `TZ` | the `timezone` from your college file |
 | `SOURCE_CODE_URL` | where your users can get the source you run |
+| `MESH_OPERATORS` | your email: you verify colleges and clubs and act on reports |
+| `MESH_OPERATOR_NAME`, `MESH_CONTACT_EMAIL` | who runs this Mesh and where privacy requests and complaints go; the privacy policy and terms show them |
 | `DB_PASSWORD`, `STORAGE_SECRET_KEY`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `QR_SECRET`, `ENCRYPTION_KEY` | each from `openssl rand -hex 32` |
 | `MAIL_*` | your SMTP account |
 

@@ -3,6 +3,7 @@ import {
   Get,
   Body,
   Patch,
+  Post,
   Param,
   Delete,
   UseGuards,
@@ -16,6 +17,7 @@ import type { Request } from 'express';
 import { UsersService } from './users.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { OnboardDto } from './dto/onboard.dto';
+import { AcceptTermsDto } from './dto/accept-terms.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AccountDataService } from './account-data';
 
@@ -34,6 +36,12 @@ export class UsersController {
   @ApiOperation({ summary: 'A copy of everything Mesh holds about you' })
   exportMine(@Req() req: Request) {
     return this.accountData.export(req.user!.id);
+  }
+
+  @Post('me/accept-terms')
+  @ApiOperation({ summary: 'Agree to the current terms and privacy policy' })
+  acceptTerms(@Req() req: Request, @Body() dto: AcceptTermsDto) {
+    return this.usersService.acceptTerms(req.user!.id, dto.version);
   }
 
   @Delete('me')

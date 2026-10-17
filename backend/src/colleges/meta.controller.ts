@@ -7,6 +7,7 @@ import { Repository } from 'typeorm';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import { User } from '../users/entities/user.entity';
 import { CollegeProfile, CollegesService } from './colleges.service';
+import { TERMS_VERSION } from '../legal/terms';
 
 @ApiTags('meta')
 @Controller('meta')
@@ -52,6 +53,14 @@ export class MetaController {
         password_enabled:
           this.configService.get<string>('AUTH_PASSWORD_ENABLED', 'true') !==
           'false',
+      },
+      // People agree to this version; the web app asks again when it changes.
+      terms_version: TERMS_VERSION,
+      // Who runs this Mesh, for the privacy policy and complaints.
+      operator: {
+        name: this.configService.get<string>('MESH_OPERATOR_NAME') || null,
+        contact_email:
+          this.configService.get<string>('MESH_CONTACT_EMAIL') || null,
       },
       // AGPL-3.0 §13: users of a hosted copy must be offered its source.
       source_code_url:

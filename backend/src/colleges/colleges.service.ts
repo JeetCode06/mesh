@@ -1,5 +1,7 @@
 import {
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -155,6 +157,21 @@ export class CollegesService implements OnApplicationBootstrap {
   ): Promise<CollegeProfile> {
     const taken = await this.domains.findOne({ where: { domain } });
     if (taken) return this.profile(taken.college_id);
+    // A ceiling on new colleges a day, so a flood of made-up ones can't
+    // swamp the operators who check them.
+    const limit = Number(
+      this.configService.get<string>('MAX_NEW_COLLEGES_PER_DAY') ?? 50,
+    );
+    const today = await this.colleges
+      .createQueryBuilder('c')
+      .where(`c.created_at > now() - interval '1 day'`)
+      .getCount();
+    if (today >= limit) {
+      throw new HttpException(
+        'Mesh has taken in a lot of new colleges today. Please try again tomorrow.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     const college = await this.colleges.save(
       this.colleges.create({
         name: details.name.trim(),

@@ -9,7 +9,7 @@ const college = { name: 'Unknown Colege of Engineering', short_name: `UCE${stamp
 
 /** Signs up with a password and verifies the email the way a person would. */
 async function signUpAndVerify(email, extra = {}) {
-  const res = await call('POST', '/auth/signup', null, { name: 'Test Student', email, password: PASSWORD, ...extra });
+  const res = await call('POST', '/auth/signup', null, { name: 'Test Student', email, password: PASSWORD, accept_terms: true, ...extra });
   if (res.status !== 201) return { res };
   const token = (await call('POST', '/auth/login', null, { email, password: PASSWORD })).data.access_token;
   const [{ token: otp }] = await dbQuery(
@@ -21,14 +21,14 @@ async function signUpAndVerify(email, extra = {}) {
 }
 
 // ── Who can't make a college
-const personal = await call('POST', '/auth/signup', null, { name: 'X', email: `someone.${stamp}@gmail.com`, password: PASSWORD, college });
+const personal = await call('POST', '/auth/signup', null, { name: 'X', email: `someone.${stamp}@gmail.com`, password: PASSWORD, accept_terms: true, college });
 check('a personal address never makes a college', personal.status === 403, `(${personal.status})`);
 
-const unknown = await call('POST', '/auth/signup', null, { name: 'X', email: `first@${domain}`, password: PASSWORD });
+const unknown = await call('POST', '/auth/signup', null, { name: 'X', email: `first@${domain}`, password: PASSWORD, accept_terms: true });
 check('an unknown college domain asks to add the college', unknown.status === 422 && unknown.data?.errorCode === 'COLLEGE_NOT_FOUND', JSON.stringify(unknown.data).slice(0, 120));
 
 // ── The first student adds it; it only exists once their email is verified
-const first = await call('POST', '/auth/signup', null, { name: 'First Student', email: `first@${domain}`, password: PASSWORD, college });
+const first = await call('POST', '/auth/signup', null, { name: 'First Student', email: `first@${domain}`, password: PASSWORD, accept_terms: true, college });
 check('sign-up with the college details is accepted', first.status === 201, `(${first.status})`);
 const before = (await call('GET', `/colleges?q=${college.short_name}`)).data;
 check('the college waits for the email to be verified', before.length === 0, `(${before.length})`);

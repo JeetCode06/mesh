@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { TERMS_VERSION } from '../legal/terms';
 import { User } from './entities/user.entity';
 import { UserInterestCategory } from './entities/user-interest-category.entity';
 import { ClubFollow } from '../clubs/entities/club-follow.entity';
@@ -49,6 +50,8 @@ export class UsersService {
         'is_verified',
         'onboarding_completed',
         'token_version',
+        'terms_version',
+        'terms_accepted_at',
         'created_at',
         'updated_at',
       ] as any,
@@ -193,6 +196,21 @@ export class UsersService {
 
     Object.assign(user, sanitized);
     return this.userRepo.save(user);
+  }
+
+  /** Records that they agreed to the current terms and privacy policy. */
+  async acceptTerms(id: string, version: string) {
+    if (version !== TERMS_VERSION) {
+      throw new BadRequestException(
+        'The terms have changed; reload the page and read them again.',
+      );
+    }
+    const accepted_at = new Date();
+    await this.userRepo.update(id, {
+      terms_version: version,
+      terms_accepted_at: accepted_at,
+    });
+    return { terms_version: version, terms_accepted_at: accepted_at };
   }
 
   async updateInternal(id: string, data: Partial<User>): Promise<void> {

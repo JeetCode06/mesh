@@ -109,6 +109,13 @@ export class User {
   @Column({ type: 'int', default: 0 })
   token_version: number;
 
+  /** The terms and privacy policy version they agreed to (see legal/terms.ts). */
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  terms_version: string | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  terms_accepted_at: Date | null;
+
   @OneToMany(() => Registration, (registration) => registration.user)
   registrations: Registration[];
 

@@ -16,11 +16,14 @@ export async function signUp(input: {
   password: string;
   rollNumber?: string;
   college?: NewCollegeInput;
+  /** They ticked the box agreeing to the terms and privacy policy. */
+  acceptTerms: boolean;
 }): Promise<void> {
   await apiClient.post("/auth/signup", {
     name: input.name,
     email: input.email,
     password: input.password,
+    accept_terms: input.acceptTerms,
     ...(input.rollNumber ? { roll_number: input.rollNumber } : {}),
     ...(input.college ? { college: input.college } : {}),
   });

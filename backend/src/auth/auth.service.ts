@@ -1,4 +1,5 @@
 import type { StringValue } from 'ms';
+import { TERMS_VERSION } from '../legal/terms';
 import {
   Injectable,
   UnauthorizedException,
@@ -117,6 +118,9 @@ export class AuthService {
       role: UserRole.STUDENT,
       college_id: college?.id,
       pending_college: college ? null : { ...newCollege! },
+      // The sign-up form requires agreeing to the terms.
+      terms_version: TERMS_VERSION,
+      terms_accepted_at: new Date(),
       ...(rollNumber
         ? { roll_number: rollNumber }
         : parsed

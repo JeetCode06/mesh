@@ -5,7 +5,10 @@ import {
   ConflictException,
   ForbiddenException,
   BadRequestException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull, ILike } from 'typeorm';
 import { Club } from './entities/club.entity';
@@ -56,6 +59,7 @@ export class ClubsService {
 
     private readonly colleges: CollegesService,
     private readonly inbox: InboxService,
+    private readonly configService: ConfigService,
   ) {}
 
   /** Anyone can start a club; the founder becomes its first lead. */
@@ -69,6 +73,7 @@ export class ClubsService {
         'Clubs belong to a college. Sign in with your college email to start one.',
       );
     }
+    await this.assertCanStartClub(userId);
     try {
       const club = this.clubRepo.create({
         ...dto,
@@ -440,6 +445,63 @@ export class ClubsService {
   }
 
   /** Operators mark clubs as genuine. */
+  /**
+   * Keeps one person from starting clubs in bulk: a few a day is plenty.
+   * Clubs deleted since still count.
+   */
+  private async assertCanStartClub(userId: string): Promise<void> {
+    const limit = Number(
+      this.configService.get<string>('MAX_NEW_CLUBS_PER_DAY') ?? 3,
+    );
+    const [{ count }] = await this.clubRepo.query<Array<{ count: string }>>(
+      `SELECT count(*) FROM clubs c
+        WHERE c.created_at > now() - interval '1 day'
+          AND EXISTS (SELECT 1 FROM club_memberships m
+                       WHERE m.club_id = c.id AND m.user_id = $1 AND m.role = 'lead'
+                         AND m.joined_at <= c.created_at + interval '1 minute')`,
+      [userId],
+    );
+    if (Number(count) >= limit) {
+      throw new HttpException(
+        `You can start up to ${limit} clubs a day. Try again tomorrow.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  /** Clubs not yet verified, newest first, for operators to look over. */
+  async listForReview() {
+    return this.clubRepo.query<
+      Array<{
+        id: string;
+        name: string;
+        description: string | null;
+        created_at: Date;
+        college: string | null;
+        college_verified: boolean | null;
+        lead_id: string | null;
+        lead_name: string | null;
+        lead_email: string | null;
+        members: string;
+        events: string;
+      }>
+    >(`
+      SELECT c.id, c.name, c.description, c.created_at,
+             col.short_name AS college, col.is_verified AS college_verified,
+             lead.id AS lead_id, lead.name AS lead_name, lead.email AS lead_email,
+             (SELECT count(*) FROM club_memberships m WHERE m.club_id = c.id AND m.deleted_at IS NULL) AS members,
+             (SELECT count(*) FROM events e WHERE e.club_id = c.id AND e.deleted_at IS NULL) AS events
+        FROM clubs c
+        LEFT JOIN colleges col ON col.id = c.college_id
+        LEFT JOIN LATERAL (
+          SELECT u.id, u.name, u.email FROM club_memberships m JOIN users u ON u.id = m.user_id
+           WHERE m.club_id = c.id AND m.role = 'lead' AND m.deleted_at IS NULL
+           ORDER BY m.joined_at LIMIT 1) lead ON true
+       WHERE c.deleted_at IS NULL AND c.is_verified = false
+       ORDER BY c.created_at DESC
+       LIMIT 200`);
+  }
+
   async setVerified(clubId: string, verified: boolean): Promise<Club> {
     const club = await this.findOne(clubId);
     club.is_verified = verified;

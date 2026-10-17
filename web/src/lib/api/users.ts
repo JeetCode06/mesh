@@ -42,3 +42,8 @@ export async function exportMyData(): Promise<Record<string, unknown>> {
 export async function deleteMyAccount(): Promise<void> {
   await apiClient.delete("/users/me");
 }
+
+/** Agrees to the given version of the terms and privacy policy. */
+export async function acceptTerms(version: string): Promise<void> {
+  await apiClient.post("/users/me/accept-terms", { version });
+}

@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { InboxService } from '../inbox/inbox.service';
 import {
   BadRequestException,
@@ -97,6 +98,7 @@ describe('ClubsService', () => {
       providers: [
         ClubsService,
         { provide: InboxService, useValue: { notify: jest.fn() } },
+        { provide: ConfigService, useValue: { get: jest.fn() } },
         { provide: getRepositoryToken(Club), useValue: clubs },
         {
           provide: getRepositoryToken(ClubMembership),

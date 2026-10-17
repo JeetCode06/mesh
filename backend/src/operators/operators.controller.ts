@@ -52,6 +52,15 @@ export class OperatorsController {
     return this.clubs.setVerified(clubId, dto.verified);
   }
 
+  @Get('clubs')
+  @UseGuards(OperatorGuard)
+  @ApiOperation({
+    summary: 'Clubs not yet verified, newest first, with who started them',
+  })
+  listClubs() {
+    return this.clubs.listForReview();
+  }
+
   @Get('colleges')
   @UseGuards(OperatorGuard)
   @ApiOperation({ summary: 'Colleges, unverified first, with how many joined' })

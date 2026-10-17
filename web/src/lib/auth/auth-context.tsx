@@ -33,6 +33,7 @@ interface AuthContextValue {
     password: string;
     rollNumber?: string;
     college?: NewCollegeInput;
+    acceptTerms: boolean;
   }) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -114,7 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signUp = useCallback(
-    async (input: { name: string; email: string; password: string; rollNumber?: string; college?: NewCollegeInput }) => {
+    async (input: { name: string; email: string; password: string; rollNumber?: string; college?: NewCollegeInput; acceptTerms: boolean }) => {
       setState({ status: "loading" });
       try {
         await authApi.signUp(input);

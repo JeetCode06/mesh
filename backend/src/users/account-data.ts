@@ -216,6 +216,7 @@ export class AccountDataService {
       `SELECT u.id, u.name, u.email, u.phone, u.show_phone, u.avatar_url,
               u.department, u.batch_year, u.roll_number, u.programme,
               u.role, u.is_verified, u.created_at, u.updated_at,
+              u.terms_version, u.terms_accepted_at,
               c.name AS college
          FROM users u LEFT JOIN colleges c ON c.id = u.college_id
         WHERE u.id = $1`,

@@ -97,7 +97,8 @@ The people running a deployment, listed by email in `MESH_OPERATORS`. Mesh
 deliberately keeps their powers narrow: they don't run clubs or see
 private club data. They can:
 
-- verify clubs (the badge on a club page)
+- verify clubs (the badge on a club page); the Operators page lists new
+  clubs with who started them
 - act on reports about events
 - sign a user out everywhere (revoke their sessions)
 - change system settings (maintenance mode, minimum app version)

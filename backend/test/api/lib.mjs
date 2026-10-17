@@ -86,7 +86,7 @@ export const TEST_PASSWORD = 'Str0ng!passw0rd-for-tests';
  * time a domain is used, to add that college. Returns their access token.
  */
 export async function newStudent(email, college) {
-  const res = await call('POST', '/auth/signup', null, { name: email.split('@')[0], email, password: TEST_PASSWORD, ...(college ? { college } : {}) });
+  const res = await call('POST', '/auth/signup', null, { name: email.split('@')[0], email, password: TEST_PASSWORD, accept_terms: true, ...(college ? { college } : {}) });
   if (res.status !== 201) throw new Error(`Sign-up failed for ${email} (${res.status}): ${JSON.stringify(res.data)}`);
   const token = (await call('POST', '/auth/login', null, { email, password: TEST_PASSWORD })).data.access_token;
   const [{ token: otp }] = await dbQuery(

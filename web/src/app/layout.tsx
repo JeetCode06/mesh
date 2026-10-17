@@ -7,6 +7,7 @@ import { TopNav } from "@/components/top-nav";
 import { MembershipConfirmGate } from "@/components/membership-confirm-gate";
 import { OnboardingRedirect } from "@/components/onboarding-redirect";
 import { SiteFooter } from "@/components/site-footer";
+import { TermsGate } from "@/components/terms-gate";
 import { MetaProvider } from "@/lib/meta/meta-context";
 import { NumberInputFocus } from "@/components/number-input-focus";
 import { AccessProvider } from "@/lib/auth/access-context";
@@ -38,6 +39,7 @@ export default function RootLayout({
               <SiteFooter />
               <OnboardingRedirect />
               <MembershipConfirmGate />
+              <TermsGate />
               <NumberInputFocus />
             </ToastProvider>
             </AccessProvider>

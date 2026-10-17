@@ -22,6 +22,10 @@ export interface Meta {
   } | null;
   auth: { google_client_id: string | null; password_enabled: boolean };
   source_code_url: string | null;
+  /** The terms and privacy policy version people agree to. */
+  terms_version?: string;
+  /** Who runs this Mesh, for the privacy policy and complaints. */
+  operator?: { name: string | null; contact_email: string | null };
 }
 
 export async function getMeta(): Promise<Meta> {

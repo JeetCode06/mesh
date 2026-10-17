@@ -5,6 +5,7 @@ import {
   MinLength,
   MaxLength,
   IsOptional,
+  Equals,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -37,6 +38,13 @@ export class SignUpDto {
   @IsOptional()
   @MaxLength(20)
   roll_number?: string;
+
+  /** They agreed to the terms and privacy policy. */
+  @ApiProperty({ example: true })
+  @Equals(true, {
+    message: 'Agree to the terms and privacy policy to sign up.',
+  })
+  accept_terms: boolean;
 
   /** Only when Mesh doesn't know the email's college yet. */
   @ApiProperty({ type: NewCollegeDto, required: false })

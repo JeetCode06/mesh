@@ -25,6 +25,9 @@ export interface User {
   roll_number: string | null;
   programme: string | null;
   show_phone?: boolean;
+  /** The terms version they agreed to; null until they agree. */
+  terms_version?: string | null;
+  terms_accepted_at?: string | null;
   created_at: string;
 }
 
