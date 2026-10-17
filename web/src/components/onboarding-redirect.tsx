@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth/auth-context";
 
-const ONBOARD_EXEMPT = ["/login", "/signup", "/onboard"];
+const ONBOARD_EXEMPT = ["/login", "/signup", "/onboard", "/judge"];
 
 export function OnboardingRedirect() {
   const { state } = useAuth();

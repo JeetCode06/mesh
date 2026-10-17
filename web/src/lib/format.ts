@@ -30,3 +30,10 @@ export function formatSemester(value: string): string {
   const [, year, half] = match;
   return half === "even" ? `Jan–Jun ${year}` : `Jul–Dec ${year}`;
 }
+
+/** yyyy-mm-ddThh:mm in local time, for datetime-local inputs. */
+export function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}

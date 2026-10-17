@@ -16,12 +16,13 @@ import { FeedbackTab } from "@/components/console/feedback-tab";
 import { WaitlistList } from "@/components/console/waitlist-list";
 import { PaperworkOverview, PaperworkTab } from "@/components/console/paperwork-tab";
 import { BudgetTab } from "@/components/console/budget-tab";
+import { CompetitionTab } from "@/components/console/competition-tab";
 import type { Event, FormQuestion, OrganiserRegistration, RegistrationStatus } from "@/lib/api/types";
 import { CohostsCard } from "@/components/cohosts";
 import { ShareCard } from "@/components/console/share-card";
 
-type Tab = "overview" | "registrants" | "check-in" | "paperwork" | "budget" | "volunteers" | "polls" | "feedback";
-const TABS: Tab[] = ["overview", "registrants", "check-in", "paperwork", "budget", "volunteers", "polls", "feedback"];
+type Tab = "overview" | "registrants" | "check-in" | "competition" | "paperwork" | "budget" | "volunteers" | "polls" | "feedback";
+const TABS: Tab[] = ["overview", "registrants", "check-in", "competition", "paperwork", "budget", "volunteers", "polls", "feedback"];
 
 const STATUS: Partial<Record<RegistrationStatus, { label: string; className: string }>> = {
   AWAITING_APPROVAL: { label: "Awaiting approval", className: "bg-amber-100 text-amber-700" },
@@ -201,6 +202,7 @@ export default function OrganiserConsolePage() {
     "overview",
     "registrants",
     "check-in",
+    "competition",
     ...((modules.paperwork ?? true) ? (["paperwork"] as Tab[]) : []),
     ...((modules.funds ?? false) ? (["budget"] as Tab[]) : []),
     ...((modules.volunteers ?? true) ? (["volunteers"] as Tab[]) : []),
@@ -329,6 +331,7 @@ export default function OrganiserConsolePage() {
           </>
         )}
 
+        {tab === "competition" && <CompetitionTab event={event} />}
         {tab === "paperwork" && <PaperworkTab event={event} />}
         {tab === "budget" && <BudgetTab event={event} />}
         {tab === "volunteers" && <VolunteersTab event={event} />}

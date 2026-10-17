@@ -48,6 +48,7 @@ Within one club, each role can do everything the roles below it can.
 | Share to and use the template library; invite co-hosts (from any college) | | | ✓ | ✓ |
 | Start a fest, invite partner clubs, accept a fest invitation, add events to a fest | | | ✓ | ✓ |
 | Choose who can come: own college, chosen colleges, or every college | | | ✓ | ✓ |
+| Run an event as a competition: criteria, deadline, judges, ranking, publishing winners | | | ✓ | ✓ |
 | Change roles and positions; club settings and modules | | | | ✓ |
 | The club's UPI ID, API keys and webhooks | | | | ✓ |
 | Money: ledger, confirm payments, decide claims, refunds | | | treasurer | ✓ |
@@ -63,6 +64,15 @@ college. Money stays with the host club.
 **Who can come:** each event is open to its own college (the default),
 chosen colleges too, or every college on Mesh. Students only see, and can
 only register for, events open to them.
+
+**Competitions:** anyone registered for a competition can send an entry
+(one per team for team events, which any teammate can change) until entries
+close. Winners get an achievement and hear about it in their inbox.
+
+**Judges** don't need a Mesh account. Organisers invite them by email, and
+each gets a private link that shows the entries, without the entrants' names,
+and a marking sheet for that one event. Removing a judge ends their link and
+deletes their marks. Marks are final once results are published.
 
 **Paperwork assignees** can move their own item along (status, notes, signed
 copy) and print its letter, whatever their role.

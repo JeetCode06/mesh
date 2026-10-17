@@ -74,7 +74,7 @@ export function FormFields({
 }
 
 /** Uploads privately; only signed-in people with the link can open it. */
-function FileAnswer({ id, url, onUploaded }: { id: string; url: string; onUploaded: (url: string) => void }) {
+export function FileAnswer({ id, url, onUploaded }: { id: string; url: string; onUploaded: (url: string) => void }) {
   const [state, setState] = useState<"idle" | "uploading" | string>("idle");
 
   async function upload(file: File) {

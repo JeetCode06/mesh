@@ -70,6 +70,23 @@ export class EmailService {
     );
   }
 
+  async sendJudgeInvite(
+    to: string,
+    context: { name: string; eventTitle: string; judgeUrl: string },
+  ): Promise<void> {
+    this.validateEmailAddress(to);
+    await this.send(
+      to,
+      `Judge ${this.escapeHtml(context.eventTitle)} on Mesh`,
+      'judge-invite',
+      {
+        ...context,
+        name: this.escapeHtml(context.name),
+        eventTitle: this.escapeHtml(context.eventTitle),
+      },
+    );
+  }
+
   async sendWelcome(to: string, context: { name: string }): Promise<void> {
     this.validateEmailAddress(to);
     await this.send(to, 'Welcome to Mesh', 'welcome', {
