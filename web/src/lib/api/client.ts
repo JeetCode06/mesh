@@ -70,6 +70,8 @@ export function extractErrorMessage(error: unknown): string {
     if (Array.isArray(data?.message)) return data.message.join(", ");
     if (typeof data?.message === "string") return data.message;
     if (error.message) return error.message;
+  } else if (error instanceof Error && error.message) {
+    return error.message;
   }
   return "Something went wrong";
 }

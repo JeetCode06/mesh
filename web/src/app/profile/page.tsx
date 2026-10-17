@@ -13,6 +13,7 @@ import { TextField } from "@/components/text-field";
 import { SelectField } from "@/components/select-field";
 import { ContactSharingCard } from "@/components/contact-sharing-card";
 import { YourDataCard } from "@/components/your-data-card";
+import { PersonAchievementsCard } from "@/components/person-achievements-card";
 import { MyCertificatesCard } from "@/components/my-certificates-card";
 import type { MyPointsResult } from "@/lib/api/types";
 import type { Meta } from "@/lib/api/meta";
@@ -138,6 +139,8 @@ export default function ProfilePage() {
         </div>
 
         <ContactSharingCard userId={user.id} showPhone={user.show_phone ?? false} />
+
+        <PersonAchievementsCard userId={user.id} />
 
         <MyCertificatesCard />
 

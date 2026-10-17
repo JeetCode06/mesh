@@ -185,6 +185,7 @@ export const NOT_EXPORTED = [
   'volunteer_assignments.assigned_by',
   'ledger_entries.created_by',
   'certificate_templates.createdById',
+  'achievements.created_by',
 ];
 
 /** Column names that are secrets, never exported. */

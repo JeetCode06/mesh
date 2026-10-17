@@ -61,6 +61,7 @@ import { LibraryModule } from './library/library.module';
 import { IntegrationsModule } from './integrations/integrations.module';
 import { FestsModule } from './fests/fests.module';
 import { CompetitionsModule } from './competitions/competitions.module';
+import { ShowcaseModule } from './showcase/showcase.module';
 
 const appModules: any[] = [
   ConfigModule.forRoot({ isGlobal: true }),
@@ -157,6 +158,7 @@ const appModules: any[] = [
   CollegesModule,
   FestsModule,
   CompetitionsModule,
+  ShowcaseModule,
   OperatorsModule,
   ConnectionsModule,
   VenuesModule,

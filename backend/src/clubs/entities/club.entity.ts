@@ -13,6 +13,7 @@ import { College } from '../../colleges/entities/college.entity';
 import { ClubMembership } from './club-membership.entity';
 import { Event } from '../../events/entities/event.entity';
 import type { ClubSettings } from '../club-settings';
+import type { PageBlock } from '../../showcase/club-page';
 
 // was global unique on name — two colleges couldn't both have "Tech Club".
 // Now unique per college. Requires migration to drop old constraint and add new composite.
@@ -44,6 +45,10 @@ export class Club {
 
   @Column({ type: 'jsonb', default: {} })
   settings!: ClubSettings;
+
+  /** The club's page, as blocks it arranged; null shows the default page. */
+  @Column({ type: 'jsonb', nullable: true })
+  page!: PageBlock[] | null;
 
   @OneToMany(() => ClubMembership, (m) => m.club)
   memberships!: ClubMembership[];

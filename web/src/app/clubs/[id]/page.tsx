@@ -20,11 +20,12 @@ import { getAnnouncements, postAnnouncement, deleteAnnouncement } from "@/lib/ap
 import { extractErrorMessage } from "@/lib/api/client";
 import { amOperator, setClubVerified } from "@/lib/api/operators";
 import { useToast } from "@/components/toast";
-import { EventCard } from "@/components/event-card";
 import { Avatar, VerifiedBadge } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { RecruitmentCard } from "@/components/recruitment-card";
 import { ClaimsPanel } from "@/components/funds/claims-panel";
+import { ClubPageBlocks } from "@/components/club-page-blocks";
+import { getClubPage, type ClubPage } from "@/lib/api/showcase";
 import type { Announcement, ClubDetail, ClubMember, Event } from "@/lib/api/types";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -43,6 +44,7 @@ export default function ClubDetailPage() {
   const { toast } = useToast();
 
   const [club, setClub] = useState<ClubDetail | null>(null);
+  const [page, setPage] = useState<ClubPage | null>(null);
   const [events, setEvents] = useState<Event[]>([]);
   const [following, setFollowing] = useState<boolean>(false);
   const [followerCount, setFollowerCount] = useState<number>(0);
@@ -52,29 +54,30 @@ export default function ClubDetailPage() {
   const [joinLoading, setJoinLoading] = useState(false);
   const [isOperator, setIsOperator] = useState(false);
 
+  // Club pages are open to anyone; signing in adds following and joining.
+  const signedIn = state.status === "authenticated";
   useEffect(() => {
-    if (state.status === "unauthenticated") router.replace("/login");
-  }, [state.status, router]);
-
-  useEffect(() => {
-    if (!id || state.status !== "authenticated") return;
+    if (!id || state.status === "loading") return;
+    const mine = <T,>(p: () => Promise<T>, fallback: T) => (signedIn ? p().catch(() => fallback) : Promise.resolve(fallback));
     Promise.all([
       getClub(id),
-      isFollowingClub(id).catch(() => false),
-      getFollowerCount(id).catch(() => 0),
-      getClubEvents(id).catch(() => ({ data: [] })),
-      getMyMembership(id).catch(() => null),
-      amOperator().catch(() => false),
-    ]).then(([c, f, count, evs, mem, op]) => {
+      getClubPage(id),
+      mine(() => isFollowingClub(id), false),
+      mine(() => getFollowerCount(id), 0),
+      getClubEvents(id).catch(() => ({ data: [] as Event[] })),
+      mine(() => getMyMembership(id), null),
+      mine(() => amOperator(), false),
+    ]).then(([c, pg, f, count, evs, mem, op]) => {
       setIsOperator(op);
       setClub(c);
+      setPage(pg);
       setFollowing(f);
       setFollowerCount(count);
       setEvents(evs.data);
       setMembership(mem);
     }).catch(() => router.replace("/clubs"))
       .finally(() => setLoading(false));
-  }, [id, state.status, router]);
+  }, [id, state.status, signedIn, router]);
 
   async function toggleFollow() {
     if (!club) return;
@@ -140,7 +143,7 @@ export default function ClubDetailPage() {
     );
   }
 
-  if (!club) return null;
+  if (!club || !page) return null;
 
   const initials = club.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   const isLead = membership?.role === "lead";
@@ -182,10 +185,17 @@ export default function ClubDetailPage() {
                 </Link>
               )}
               {settings.tagline && <p className="mt-0.5 text-sm text-white/70">{settings.tagline}</p>}
-              <p className="mt-0.5 text-sm text-white/50">{followerCount} follower{followerCount !== 1 ? "s" : ""}</p>
+              {signedIn && <p className="mt-0.5 text-sm text-white/50">{followerCount} follower{followerCount !== 1 ? "s" : ""}</p>}
             </div>
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-2">
+            {!signedIn && (
+              <Link href="/login" className="h-9 px-4 rounded-full text-sm font-semibold bg-white text-navy hover:opacity-90 transition inline-flex items-center">
+                Sign in to join or follow
+              </Link>
+            )}
+            {signedIn && (
+            <>
             <button
               type="button"
               onClick={toggleJoin}
@@ -211,6 +221,8 @@ export default function ClubDetailPage() {
             >
               {following ? "Following" : "Follow"}
             </button>
+            </>
+            )}
             {isOperator && (
               <button
                 type="button"
@@ -224,6 +236,16 @@ export default function ClubDetailPage() {
               <Link href={`/manage/clubs/${club.id}/funds`} className="h-9 px-4 rounded-full text-sm font-semibold bg-white/10 text-white hover:bg-white/20 transition inline-flex items-center">
                 Funds
               </Link>
+            )}
+            {canPost && (
+              <>
+                <Link href={`/manage/clubs/${club.id}/page`} className="h-9 px-4 rounded-full text-sm font-semibold bg-white/10 text-white hover:bg-white/20 transition inline-flex items-center">
+                  Edit page
+                </Link>
+                <Link href={`/manage/clubs/${club.id}/achievements`} className="h-9 px-4 rounded-full text-sm font-semibold bg-white/10 text-white hover:bg-white/20 transition inline-flex items-center">
+                  Achievements
+                </Link>
+              </>
             )}
             {canPost && (settings.modules?.paperwork ?? true) && (
               <Link href={`/manage/clubs/${club.id}/paperwork`} className="h-9 px-4 rounded-full text-sm font-semibold bg-white/10 text-white hover:bg-white/20 transition inline-flex items-center">
@@ -255,44 +277,11 @@ export default function ClubDetailPage() {
       </div>
 
       <div className="mx-auto max-w-2xl px-5 py-6 space-y-6">
-        {(club.description || settings.links?.length) && (
-          <div className="rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] p-4">
-            <p className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">About</p>
-            {club.description && <p className="text-sm text-text-secondary leading-relaxed">{club.description}</p>}
-            {settings.links && settings.links.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {settings.links.map((l) => (
-                  <a
-                    key={l.url}
-                    href={l.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-full border border-divider px-3 py-1 text-xs font-medium text-primary hover:border-primary transition"
-                  >
-                    {l.label}
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+        <ClubPageBlocks club={club} page={page} events={events} />
 
-        {recruitmentOn && !canPost && <RecruitmentCard clubId={club.id} />}
+        {signedIn && recruitmentOn && !canPost && <RecruitmentCard clubId={club.id} />}
 
-        <ClubFeed clubId={club.id} canPost={canPost} isLead={isLead} />
-
-        <section>
-          <h2 className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-3">Upcoming events</h2>
-          {events.length === 0 ? (
-            <div className="rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] p-6 text-center">
-              <p className="text-sm text-text-secondary">No upcoming events from this club.</p>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-4">
-              {events.map((event) => <EventCard key={event.id} event={event} />)}
-            </div>
-          )}
-        </section>
+        {signedIn && <ClubFeed clubId={club.id} canPost={canPost} isLead={isLead} />}
 
         {fundsOn && membership && !membership.can_manage_funds && (
           <section>

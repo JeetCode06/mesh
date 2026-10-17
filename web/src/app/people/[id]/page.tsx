@@ -10,6 +10,7 @@ import { extractErrorMessage } from "@/lib/api/client";
 import { useToast } from "@/components/toast";
 import { Avatar } from "@/components/avatar";
 import type { ConnectionState, PersonProfile } from "@/lib/api/types";
+import { PersonAchievementsCard } from "@/components/person-achievements-card";
 
 const ROLE_LABELS: Record<string, string> = {
   lead: "Lead",
@@ -136,6 +137,8 @@ export default function PersonPage() {
             <p className="text-sm text-text-secondary">Contact details are shared once you are connected.</p>
           )}
         </div>
+
+        <PersonAchievementsCard userId={person.id} />
 
         {person.clubs.length > 0 && (
           <div className="rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)] divide-y divide-divider overflow-hidden">

@@ -8,6 +8,8 @@ import { getCollege, type College } from "@/lib/api/colleges";
 import { getClubs } from "@/lib/api/clubs";
 import { getEvents } from "@/lib/api/events";
 import { EventCard } from "@/components/event-card";
+import { AchievementList } from "@/components/achievement-list";
+import { getCollegeAchievements, type Achievement } from "@/lib/api/showcase";
 import type { Club, Event } from "@/lib/api/types";
 
 const card = "rounded-2xl bg-surface-card shadow-[0px_0px_24px_rgba(0,0,0,0.05)]";
@@ -18,6 +20,7 @@ export default function CollegePage() {
   const [college, setCollege] = useState<College | null | undefined>(undefined);
   const [clubs, setClubs] = useState<Club[]>([]);
   const [events, setEvents] = useState<Event[]>([]);
+  const [achievements, setAchievements] = useState<Achievement[]>([]);
 
   useEffect(() => {
     getCollege(slug)
@@ -25,6 +28,7 @@ export default function CollegePage() {
         setCollege(c);
         void getClubs(1, 100, c.slug).then((r) => setClubs(r.data)).catch(() => {});
         void getEvents({ college: c.slug, timeframe: "upcoming", limit: 6 }).then((r) => setEvents(r.data)).catch(() => {});
+        void getCollegeAchievements(c.slug).then(setAchievements).catch(() => {});
       })
       .catch(() => setCollege(null));
   }, [slug]);
@@ -75,6 +79,15 @@ export default function CollegePage() {
             </div>
           )}
         </section>
+
+        {achievements.length > 0 && (
+          <section>
+            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-text-secondary">Achievements</h2>
+            <div className={`${card} p-4`}>
+              <AchievementList achievements={achievements.slice(0, 20)} showClub />
+            </div>
+          </section>
+        )}
 
         <section>
           <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-text-secondary">

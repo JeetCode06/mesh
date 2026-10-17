@@ -54,6 +54,7 @@ Within one club, each role can do everything the roles below it can.
 | Start a fest, invite partner clubs, accept a fest invitation, add events to a fest | | | ✓ | ✓ |
 | Choose who can come: own college, chosen colleges, or every college | | | ✓ | ✓ |
 | Run an event as a competition: criteria, deadline, judges, ranking, publishing winners | | | ✓ | ✓ |
+| Build the club's page from blocks; add achievements, put members' competition wins on the page | | | ✓ | ✓ |
 | Change roles and positions; club settings and modules | | | | ✓ |
 | The club's UPI ID, API keys and webhooks | | | | ✓ |
 | Money: ledger, confirm payments, decide claims, refunds | | | treasurer | ✓ |
@@ -73,6 +74,12 @@ only register for, events open to them.
 **Competitions:** anyone registered for a competition can send an entry
 (one per team for team events, which any teammate can change) until entries
 close. Winners get an achievement and hear about it in their inbox.
+
+**Club pages and achievements:** anyone can see a club's page, even
+signed out. A win at a competition on Mesh belongs to the winners and shows
+on their profiles; the winners' club can put it on its page, and can add a
+description and proof but not change the award. Wins from elsewhere are
+added by hand and can only name the club's members.
 
 **Judges** don't need a Mesh account. Organisers invite them by email, and
 each gets a private link that shows the entries, without the entrants' names,

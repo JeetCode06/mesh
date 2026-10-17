@@ -216,6 +216,12 @@ export class CompetitionsService {
         'Every award needs an entry from this event.',
       );
     }
+    // Clubs that put a win on their page keep it when results are redone.
+    const credited = new Map(
+      (await this.achievements.find({ where: { event_id: eventId } })).map(
+        (a) => [a.submission_id, a.club_id],
+      ),
+    );
     await this.achievements.delete({ event_id: eventId });
     const winners: string[] = [];
     for (const award of dto.awards) {
@@ -225,7 +231,8 @@ export class CompetitionsService {
       await this.achievements.save(
         this.achievements.create({
           event_id: eventId,
-          club_id: event.club_id,
+          club_id: credited.get(entry.id) ?? null,
+          awarded_by_club_id: event.club_id,
           title: award.title.trim(),
           rank: award.rank ?? null,
           submission_id: entry.id,
