@@ -80,6 +80,11 @@ export const PERSONAL_DATA: Array<{
     sql: `SELECT * FROM submissions WHERE submitted_by = $1`,
   },
   {
+    name: 'tournament_entries',
+    source: 'tournament_entrants.user_id',
+    sql: `SELECT e.title AS event, t.name, t.seed FROM tournament_entrants t JOIN events e ON e.id = t.event_id WHERE t.user_id = $1`,
+  },
+  {
     name: 'achievements',
     source: 'achievements.user_ids',
     sql: `SELECT a.title, a.rank, a.awarded_on, e.title AS event FROM achievements a LEFT JOIN events e ON e.id = a.event_id WHERE $1 = ANY(a.user_ids)`,
@@ -269,6 +274,10 @@ export class AccountDataService {
       }
       await tx.query(
         `DELETE FROM connections WHERE requester_id = $1 OR addressee_id = $1`,
+        [userId],
+      );
+      await tx.query(
+        `UPDATE tournament_entrants SET name = 'Deleted user' WHERE user_id = $1`,
         [userId],
       );
       // What they wrote stays countable, without the words.

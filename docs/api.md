@@ -33,6 +33,7 @@ The base URL is your deployment's API, for example
 | `GET /clubs/:id/page` | A club's page: its blocks in order (`about`, `text`, `stats`, `events`, `achievements`, `team`, `gallery`, `sponsors`, `links`), with its team and achievements filled in. Hidden blocks are left out. |
 | `GET /clubs/:id/achievements` | What a club and its people have won, newest first: award, where, when, who, and a proof link. |
 | `GET /colleges/:slug/achievements` | A college's achievements: its clubs', and its students' wins anywhere on Mesh. |
+| `GET /events/:id/tournament` | A sports tournament: format, rounds of matches with live scores and status (`scheduled`, `live`, `finished`), the league table, and the winners once declared. |
 | `GET /events/:id/results` | A competition's published winners: each award's title, rank, entry and the people credited. `published: false` until the organisers publish. |
 
 An event looks like this:

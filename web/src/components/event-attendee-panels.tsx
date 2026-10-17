@@ -7,6 +7,7 @@ import { getMyFeedback, sendFeedback } from "@/lib/api/feedback";
 import { getMyWaitlistPosition, leaveWaitlist } from "@/lib/api/waitlist";
 import { TeamPanel } from "@/components/team-panel";
 import { CompetitionPanel } from "@/components/competition-panel";
+import { TournamentPanel } from "@/components/tournament-panel";
 import { getEventPaperwork } from "@/lib/api/paperwork";
 import { PaperworkItemRow } from "@/components/paperwork-item-row";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -35,6 +36,7 @@ export function EventAttendeePanels({ event }: { event: Event }) {
       <WaitlistSpot eventId={event.id} />
       {event.allow_teams && event.status === "published" && <TeamPanel event={event} />}
       {event.status !== "draft" && <CompetitionPanel event={event} />}
+      {event.status !== "draft" && <TournamentPanel eventId={event.id} />}
       <MyShifts eventId={event.id} />
       <MyPaperwork eventId={event.id} />
       {event.status === "published" && <LivePoll eventId={event.id} />}

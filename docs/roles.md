@@ -48,12 +48,14 @@ Within one club, each role can do everything the roles below it can.
 |---|:-:|:-:|:-:|:-:|
 | See the roster, file expense claims | ✓ | ✓ | ✓ | ✓ |
 | Check people in at the club's events | | ✓ | ✓ | ✓ |
+| Keep score in the club's sports tournaments, live | | ✓ | ✓ | ✓ |
 | Create, edit and publish events; run the event console (registrants, polls, certificates, paperwork, volunteers, budget) | | | ✓ | ✓ |
 | Post announcements, run recruitment, manage paperwork kits | | | ✓ | ✓ |
 | Share to and use the template library; invite co-hosts (from any college) | | | ✓ | ✓ |
 | Start a fest, invite partner clubs, accept a fest invitation, add events to a fest | | | ✓ | ✓ |
 | Choose who can come: own college, chosen colleges, or every college | | | ✓ | ✓ |
 | Run an event as a competition: criteria, deadline, judges, ranking, publishing winners | | | ✓ | ✓ |
+| Run an event as a sports tournament: knockout or league, the draw, match times and places, declaring winners | | | ✓ | ✓ |
 | Build the club's page from blocks; add achievements, put members' competition wins on the page | | | ✓ | ✓ |
 | Change roles and positions; club settings and modules | | | | ✓ |
 | The club's UPI ID, API keys and webhooks | | | | ✓ |

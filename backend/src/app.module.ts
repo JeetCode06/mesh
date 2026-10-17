@@ -62,6 +62,7 @@ import { IntegrationsModule } from './integrations/integrations.module';
 import { FestsModule } from './fests/fests.module';
 import { CompetitionsModule } from './competitions/competitions.module';
 import { ShowcaseModule } from './showcase/showcase.module';
+import { TournamentsModule } from './tournaments/tournaments.module';
 
 const appModules: any[] = [
   ConfigModule.forRoot({ isGlobal: true }),
@@ -159,6 +160,7 @@ const appModules: any[] = [
   FestsModule,
   CompetitionsModule,
   ShowcaseModule,
+  TournamentsModule,
   OperatorsModule,
   ConnectionsModule,
   VenuesModule,

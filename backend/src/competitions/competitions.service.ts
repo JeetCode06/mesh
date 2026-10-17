@@ -71,6 +71,13 @@ export class CompetitionsService {
 
   async setup(eventId: string, userId: string, dto: SetupCompetitionDto) {
     const event = await this.organisedEvent(eventId, userId);
+    const [tournament] = await this.events.manager.query<unknown[]>(
+      `SELECT 1 FROM tournaments WHERE event_id = $1`,
+      [eventId],
+    );
+    if (tournament) {
+      throw new ConflictException('This event is already a sports tournament.');
+    }
     const existing = await this.competitions.findOneBy({ event_id: eventId });
     if (existing?.results_published_at) {
       throw new ConflictException('Results are out; the rubric is fixed now.');
