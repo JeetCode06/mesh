@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
+import { AccountDataService } from './account-data';
 import { User } from './entities/user.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { Team } from '../teams/entities/team.entity';
@@ -32,6 +33,7 @@ describe('UsersController', () => {
       controllers: [UsersController],
       providers: [
         UsersService,
+        { provide: AccountDataService, useValue: {} },
         { provide: getRepositoryToken(User), useValue: mockRepo() },
         { provide: getRepositoryToken(Registration), useValue: mockRepo() },
         { provide: getRepositoryToken(Team), useValue: mockRepo() },

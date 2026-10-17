@@ -7,24 +7,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
 import { UserInterestCategory } from './entities/user-interest-category.entity';
-import { Registration } from '../registrations/entities/registration.entity';
-import { Team } from '../teams/entities/team.entity';
 import { ClubFollow } from '../clubs/entities/club-follow.entity';
 import { OnboardDto } from './dto/onboard.dto';
 import { CollegesService } from '../colleges/colleges.service';
-import { RegistrationStatus } from '../common/enums/registration-status.enum';
 
 @Injectable()
 export class UsersService {
   constructor(
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
-
-    @InjectRepository(Registration)
-    private readonly registrationRepo: Repository<Registration>,
-
-    @InjectRepository(Team)
-    private readonly teamRepo: Repository<Team>,
 
     @InjectRepository(UserInterestCategory)
     private readonly interestRepo: Repository<UserInterestCategory>,
@@ -202,49 +193,6 @@ export class UsersService {
 
     Object.assign(user, sanitized);
     return this.userRepo.save(user);
-  }
-
-  async remove(id: string): Promise<void> {
-    const user = await this.findOne(id);
-    if (!user) throw new NotFoundException('User not found');
-
-    const activeRegistrations = await this.registrationRepo.count({
-      where: {
-        user_id: id,
-        status: RegistrationStatus.CONFIRMED,
-      },
-    });
-    if (activeRegistrations > 0) {
-      throw new BadRequestException(
-        `Cannot delete account with ${activeRegistrations} active confirmed ticket(s). ` +
-          'Cancel all registrations before deleting your account.',
-      );
-    }
-
-    const captainedTeams = await this.teamRepo.count({
-      where: { created_by: id },
-    });
-    if (captainedTeams > 0) {
-      throw new BadRequestException(
-        `Cannot delete account while captaining ${captainedTeams} team(s). ` +
-          'Transfer or dissolve all teams before deleting your account.',
-      );
-    }
-
-    // anonymize PII instead of hard delete for DPDP Act compliance.
-    // Row is preserved for NAAC history, registration records, and audit trail.
-    // increment token_version to invalidate all existing JWTs
-    const newTokenVersion = (user.token_version ?? 0) + 1;
-    await this.userRepo.update(id, {
-      name: 'Deleted User',
-      email: `deleted_${id}@removed.mesh`,
-      password: '',
-      roll_number: null,
-      refreshTokenHash: null,
-      department: null,
-      is_verified: false,
-      token_version: newTokenVersion,
-    });
   }
 
   async updateInternal(id: string, data: Partial<User>): Promise<void> {

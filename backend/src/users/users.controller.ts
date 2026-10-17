@@ -11,19 +11,40 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { UsersService } from './users.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { OnboardDto } from './dto/onboard.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AccountDataService } from './account-data';
 
 @ApiTags('Users')
 @ApiBearerAuth()
 @Controller('users')
 @UseGuards(JwtAuthGuard)
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly accountData: AccountDataService,
+  ) {}
+
+  @Get('me/export')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({ summary: 'A copy of everything Mesh holds about you' })
+  exportMine(@Req() req: Request) {
+    return this.accountData.export(req.user!.id);
+  }
+
+  @Delete('me')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Delete your account: your details are erased, sign-ins end',
+  })
+  async deleteMine(@Req() req: Request) {
+    await this.accountData.delete(req.user!.id);
+    return { deleted: true };
+  }
 
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
@@ -59,6 +80,6 @@ export class UsersController {
     if (req.user!.id !== id) {
       throw new ForbiddenException('You can only delete your own account');
     }
-    return this.usersService.remove(id);
+    return this.accountData.delete(id);
   }
 }

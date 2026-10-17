@@ -12,6 +12,7 @@ import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
 import { SelectField } from "@/components/select-field";
 import { ContactSharingCard } from "@/components/contact-sharing-card";
+import { YourDataCard } from "@/components/your-data-card";
 import { MyCertificatesCard } from "@/components/my-certificates-card";
 import type { MyPointsResult } from "@/lib/api/types";
 import type { Meta } from "@/lib/api/meta";
@@ -195,6 +196,8 @@ export default function ProfilePage() {
             <p className="text-xs text-text-secondary">Password changes are not yet available on web.</p>
           </div>
         </div>
+
+        <YourDataCard />
 
         <button onClick={logout} className="w-full text-sm font-medium text-red-500 hover:text-red-700 transition py-2">
           Sign out

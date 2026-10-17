@@ -7,6 +7,8 @@ import { UserInterestCategory } from './entities/user-interest-category.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { Team } from '../teams/entities/team.entity';
 import { ClubFollow } from '../clubs/entities/club-follow.entity';
+import { UploadModule } from '../upload/upload.module';
+import { AccountDataService } from './account-data';
 
 @Module({
   imports: [
@@ -17,9 +19,10 @@ import { ClubFollow } from '../clubs/entities/club-follow.entity';
       Registration,
       Team,
     ]),
+    UploadModule,
   ],
   controllers: [UsersController],
-  providers: [UsersService],
+  providers: [UsersService, AccountDataService],
   exports: [UsersService],
 })
 export class UsersModule {}

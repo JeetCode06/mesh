@@ -78,7 +78,7 @@ export async function dbQuery(sql, params = []) {
   }
 }
 
-const TEST_PASSWORD = 'Str0ng!passw0rd-for-tests';
+export const TEST_PASSWORD = 'Str0ng!passw0rd-for-tests';
 
 /**
  * A new student signed up with a password and verified the way a person

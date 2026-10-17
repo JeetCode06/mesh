@@ -34,6 +34,11 @@ Anyone signed in can:
 - record activity points and download their points report
 - report an event to the operators
 - start a club, which makes them its lead
+- download everything Mesh holds about them, and delete their account
+  (Profile, "Your data"). Deleting erases their details and ends every
+  sign-in; clubs keep attendance and payment records with no name on them.
+  An only lead hands the club over first, and upcoming tickets are
+  cancelled first.
 
 ## Club roles
 
