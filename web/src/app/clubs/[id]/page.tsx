@@ -230,6 +230,11 @@ export default function ClubDetailPage() {
                 Paperwork kits
               </Link>
             )}
+            {canPost && (
+              <Link href={`/manage/fests/new?club=${club.id}`} className="h-9 px-4 rounded-full text-sm font-semibold bg-white/10 text-white hover:bg-white/20 transition inline-flex items-center">
+                Start a fest
+              </Link>
+            )}
             {canPost && recruitmentOn && (
               <Link href={`/manage/clubs/${club.id}/recruitment`} className="h-9 px-4 rounded-full text-sm font-semibold bg-white/10 text-white hover:bg-white/20 transition inline-flex items-center">
                 Recruitment

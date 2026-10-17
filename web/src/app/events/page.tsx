@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useAuth } from "@/lib/auth/auth-context";
 import { getEvents, type EventsQuery } from "@/lib/api/events";
 import { getFollowedClubs } from "@/lib/api/clubs";
@@ -9,6 +10,8 @@ import { EventCard } from "@/components/event-card";
 import { CollegeScopeSwitch } from "@/components/college-scope-switch";
 import { useCollegeScope } from "@/lib/college-scope";
 import { INDIAN_STATES } from "@/lib/india";
+import { getFests, type FestSummary } from "@/lib/api/fests";
+import { FestCard } from "@/components/fest-card";
 import type { Event } from "@/lib/api/types";
 
 const TIMEFRAMES = [
@@ -33,6 +36,14 @@ export default function EventsPage() {
   // Across colleges: only events open to everyone, and/or one state.
   const [openOnly, setOpenOnly] = useState(false);
   const [region, setRegion] = useState("");
+  const [fests, setFests] = useState<FestSummary[]>([]);
+
+  useEffect(() => {
+    if (!scope.ready) return;
+    getFests({ college: scope.slug })
+      .then((f) => setFests(f.slice(0, 4)))
+      .catch(() => setFests([]));
+  }, [scope.ready, scope.slug]);
 
   useEffect(() => {
     if (state.status === "unauthenticated") router.replace("/login");
@@ -171,6 +182,17 @@ export default function EventsPage() {
 
       {/* Event list */}
       <div className="mx-auto max-w-2xl px-5 py-6">
+        {fests.length > 0 && !search && (
+          <section className="mb-6">
+            <div className="mb-3 flex items-baseline justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">Fests coming up</p>
+              <Link href="/fests" className="text-xs font-semibold text-primary">All fests</Link>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {fests.map((f) => <FestCard key={f.id} fest={f} />)}
+            </div>
+          </section>
+        )}
         {loading ? (
           <div className="flex flex-col gap-4">
             {Array.from({ length: 4 }).map((_, i) => (

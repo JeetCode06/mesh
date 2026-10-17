@@ -45,7 +45,9 @@ Within one club, each role can do everything the roles below it can.
 | Check people in at the club's events | | ✓ | ✓ | ✓ |
 | Create, edit and publish events; run the event console (registrants, polls, certificates, paperwork, volunteers, budget) | | | ✓ | ✓ |
 | Post announcements, run recruitment, manage paperwork kits | | | ✓ | ✓ |
-| Share to and use the template library; invite co-hosts | | | ✓ | ✓ |
+| Share to and use the template library; invite co-hosts (from any college) | | | ✓ | ✓ |
+| Start a fest, invite partner clubs, accept a fest invitation, add events to a fest | | | ✓ | ✓ |
+| Choose who can come: own college, chosen colleges, or every college | | | ✓ | ✓ |
 | Change roles and positions; club settings and modules | | | | ✓ |
 | The club's UPI ID, API keys and webhooks | | | | ✓ |
 | Money: ledger, confirm payments, decide claims, refunds | | | treasurer | ✓ |
@@ -54,8 +56,13 @@ Within one club, each role can do everything the roles below it can.
 
 **Co-hosting:** when a club accepts a co-host invitation, its leads and core
 team organise that event as if it were their own. Its volunteers can check
-people in. Its members count as members for members-only events. Money
-stays with the host club.
+people in. Its members count as members for members-only events, and its
+college's students can register even if the event is only for the host's
+college. Money stays with the host club.
+
+**Who can come:** each event is open to its own college (the default),
+chosen colleges too, or every college on Mesh. Students only see, and can
+only register for, events open to them.
 
 **Paperwork assignees** can move their own item along (status, notes, signed
 copy) and print its letter, whatever their role.

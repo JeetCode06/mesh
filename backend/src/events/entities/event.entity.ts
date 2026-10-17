@@ -15,6 +15,7 @@ import type { FormQuestion } from '../../common/forms/form';
 import { Registration } from '../../registrations/entities/registration.entity';
 import { EventSeries } from '../../series/entities/event-series.entity';
 import { EventAudience } from '../event-audience';
+import { Fest } from '../../fests/entities/fest.entity';
 
 /** Who can find the event: everyone, the club's members, or link holders. */
 export enum EventVisibility {
@@ -162,6 +163,14 @@ export class Event {
   /** Who can come: its own college, chosen colleges too, or everyone. */
   @Column({ type: 'varchar', length: 10, default: EventAudience.COLLEGE })
   audience: EventAudience;
+
+  /** The fest this event is part of, if any. */
+  @Column({ type: 'uuid', nullable: true })
+  fest_id: string | null;
+
+  @ManyToOne(() => Fest, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'fest_id' })
+  fest: Fest | null;
 
   /** The extra colleges when audience is 'colleges'. */
   @Column({ type: 'uuid', array: true, default: () => "'{}'" })

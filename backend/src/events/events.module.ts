@@ -19,6 +19,7 @@ import { ClubsModule } from '../clubs/clubs.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { UploadModule } from '../upload/upload.module';
 import { UsersModule } from '../users/users.module';
+import { FestsModule } from '../fests/fests.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { UsersModule } from '../users/users.module';
     UploadModule,
     UsersModule,
     VenuesModule,
+    FestsModule,
   ],
   controllers: [EventsController, CohostsController],
   providers: [EventsService, CohostsService],

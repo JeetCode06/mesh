@@ -56,6 +56,8 @@ export interface CreateEventData {
   visibility?: EventVisibility;
   audience?: EventAudience;
   audienceCollegeIds?: string[];
+  /** A fest the club hosts or partners in; null to leave one. */
+  festId?: string | null;
   registrationForm?: FormQuestion[];
   requiresApproval?: boolean;
 }

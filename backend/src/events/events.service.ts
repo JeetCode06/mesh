@@ -38,6 +38,8 @@ import {
   EventAudience,
 } from './event-audience';
 import { CollegesService } from '../colleges/colleges.service';
+import { FestsService } from '../fests/fests.service';
+import { Fest, FestStatus } from '../fests/entities/fest.entity';
 
 /** List views never carry the meeting link; see findForViewer. */
 const withoutMeetingLink = (event: Event): Event => ({
@@ -84,6 +86,11 @@ function checkNewEvent(dto: CreateEventDto): void {
   if ((dto.maxTeamSize ?? 0) < 0) {
     throw new BadRequestException('maxTeamSize cannot be negative');
   }
+}
+
+/** What an event page shows of its fest. */
+function festRef(f: Fest) {
+  return { id: f.id, name: f.name, starts_on: f.starts_on, ends_on: f.ends_on };
 }
 
 /** The college details shown beside events and clubs from many colleges. */
@@ -168,6 +175,7 @@ export class EventsService {
     private inbox: InboxService,
     private integrations: IntegrationsService,
     private colleges: CollegesService,
+    private fests: FestsService,
   ) {}
   /** Tells the host club's webhooks an event went live. */
   private emitPublished(e: Event) {
@@ -226,6 +234,9 @@ export class EventsService {
       contacts: dto.contacts ?? [],
       visibility: dto.visibility ?? EventVisibility.PUBLIC,
       ...(await this.audienceFields(dto.audience, dto.audienceCollegeIds)),
+      fest_id: dto.festId
+        ? (await this.fests.assertCanAddEvent(dto.festId, club.id), dto.festId)
+        : null,
       registration_form: validateForm(dto.registrationForm),
       requires_approval: dto.requiresApproval ?? false,
       price: dto.price,
@@ -456,7 +467,7 @@ export class EventsService {
     where: { id: string } | { deep_link_slug: string },
     viewerId?: string,
   ): Promise<
-    Event & {
+    Omit<Event, 'fest'> & {
       can_manage: boolean;
       meeting_link_from: Date | null;
       cohosts: Array<{ id: string; name: string; logo_url: string | null }>;
@@ -467,11 +478,18 @@ export class EventsService {
         name: string;
       }>;
       can_attend: boolean | null;
+      fest: ReturnType<typeof festRef> | null;
     }
   > {
     const event = await this.eventsRepo.findOne({
       where,
-      relations: ['category', 'club', 'venue_room', 'venue_room.building'],
+      relations: [
+        'category',
+        'club',
+        'venue_room',
+        'venue_room.building',
+        'fest',
+      ],
     });
     if (!event) throw new NotFoundException('Event not found');
 
@@ -532,6 +550,12 @@ export class EventsService {
       audience_colleges: await this.audienceColleges(event),
       // Whether the viewer may register; null when signed out.
       can_attend: viewerId ? await canAttend(manager, event, viewerId) : null,
+      // A draft fest stays hidden from everyone but the organisers.
+      fest:
+        event.fest &&
+        (event.fest.status === FestStatus.PUBLISHED || isOrganiser)
+          ? festRef(event.fest)
+          : null,
     };
   }
 
@@ -797,6 +821,12 @@ export class EventsService {
     };
 
     applyEventChanges(event, dto);
+    if (dto.festId !== undefined) {
+      if (dto.festId) {
+        await this.fests.assertCanAddEvent(dto.festId, event.club_id);
+      }
+      event.fest_id = dto.festId ?? null;
+    }
     if (dto.audience !== undefined || dto.audienceCollegeIds !== undefined) {
       Object.assign(
         event,

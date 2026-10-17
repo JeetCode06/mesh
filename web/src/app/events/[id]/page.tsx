@@ -75,6 +75,11 @@ export default function EventDetailPage() {
           </Link>
 
           <div className="mt-3">
+            {event.fest && (
+              <Link href={`/fests/${event.fest.id}`} className="mb-1 inline-block rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary hover:bg-primary/15">
+                Part of {event.fest.name}
+              </Link>
+            )}
             <p className="text-xs font-semibold text-primary uppercase tracking-wider">
               {event.club.name}
               {event.cohosts?.length ? ` with ${event.cohosts.map((c) => c.name).join(", ")}` : ""}

@@ -81,6 +81,10 @@ export interface Event {
   can_manage?: boolean;
   /** Clubs running the event with its host. */
   cohosts?: Array<{ id: string; name: string; logo_url: string | null }>;
+  /** The fest this event is part of. */
+  fest_id?: string | null;
+  /** On the event page: the fest, if published (or the viewer organises). */
+  fest?: { id: string; name: string; starts_on: string; ends_on: string } | null;
   /** Who can come; see EventAudience. */
   audience: EventAudience;
   /** With audience "colleges": the other colleges chosen. */

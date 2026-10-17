@@ -59,6 +59,7 @@ import { PaperworkModule } from './paperwork/paperwork.module';
 import { FundsModule } from './funds/funds.module';
 import { LibraryModule } from './library/library.module';
 import { IntegrationsModule } from './integrations/integrations.module';
+import { FestsModule } from './fests/fests.module';
 
 const appModules: any[] = [
   ConfigModule.forRoot({ isGlobal: true }),
@@ -153,6 +154,7 @@ const appModules: any[] = [
     }),
   }),
   CollegesModule,
+  FestsModule,
   OperatorsModule,
   ConnectionsModule,
   VenuesModule,

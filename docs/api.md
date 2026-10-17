@@ -29,6 +29,7 @@ The base URL is your deployment's API, for example
 | `GET /public/clubs` | Every club, with its tagline, links, verified badge and college. Query: `college` (slug). |
 | `GET /public/clubs/:id` | One club and its upcoming public events. |
 | `GET /colleges` | Colleges on this Mesh (`q` searches names). `GET /colleges/:slug` for one. |
+| `GET /fests` | Upcoming published fests (`college` slug, `past=true` for past ones). `GET /fests/:id` for one, with its clubs and events. |
 
 An event looks like this:
 

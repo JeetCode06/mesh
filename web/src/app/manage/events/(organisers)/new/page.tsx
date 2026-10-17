@@ -21,7 +21,11 @@ export default function NewEventPage() {
 function NewEvent() {
   const { state } = useAuth();
   const router = useRouter();
-  const formatId = useSearchParams().get("format");
+  const params = useSearchParams();
+  const formatId = params.get("format");
+  // From a fest page: "Add an event" starts it in the fest, for that club.
+  const festId = params.get("fest") ?? undefined;
+  const clubId = params.get("club") ?? undefined;
   // undefined: still loading a format; null: none asked for (or it failed).
   const [preset, setPreset] = useState<EventFormat | null | undefined>(formatId ? undefined : null);
 
@@ -60,7 +64,7 @@ function NewEvent() {
             Started from a shared format. Give it a title, time and place, and change anything else you like.
           </p>
         )}
-        <EventForm preset={preset ?? undefined} />
+        <EventForm preset={preset ?? undefined} initialClubId={clubId} initialFestId={festId} />
       </div>
     </main>
   );

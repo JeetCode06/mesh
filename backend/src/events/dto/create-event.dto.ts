@@ -195,6 +195,15 @@ export class CreateEventDto {
 
   @ApiProperty({
     required: false,
+    description:
+      "A fest the event's club hosts or is a partner in; null to leave it",
+  })
+  @IsOptional()
+  @IsUUID()
+  festId?: string | null;
+
+  @ApiProperty({
+    required: false,
     type: [String],
     description: "With audience 'colleges': the other colleges' ids",
   })

@@ -30,11 +30,15 @@ import { Switch } from "@/components/switch";
 import { useMeta } from "@/lib/meta/meta-context";
 import { AddRoom } from "@/components/add-room";
 import { CollegePicker, type PickedCollege } from "@/components/college-picker";
+import { getFestsForClub, type FestSummary } from "@/lib/api/fests";
 
 interface Props {
   event?: Event;
   /** A format from the template library to start a new event from. */
   preset?: EventFormat;
+  /** For a new event: start with this club, and as part of this fest. */
+  initialClubId?: string;
+  initialFestId?: string;
 }
 
 type Where = "room" | "other" | "online";
@@ -57,12 +61,13 @@ const formatTime = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** The form's starting values: the event being edited, a format, or blank. */
-function initialForm(event?: Event, preset?: EventFormat) {
+function initialForm(event?: Event, preset?: EventFormat, start?: { clubId?: string; festId?: string }) {
   const where: Where =
     event?.is_online || (!event && preset?.is_online) ? "online" : event && !event.venue_room_id ? "other" : "room";
   const asText = (n: number | null | undefined, fallback: string) => (n ? String(Number(n)) : fallback);
   return {
-  clubId: event?.club_id ?? "",
+  clubId: event?.club_id ?? start?.clubId ?? "",
+  festId: event?.fest_id ?? start?.festId ?? "",
   title: event?.title ?? "",
   description: event?.description ?? preset?.description ?? "",
   categoryId: event?.category?.id ?? preset?.category_id ?? "",
@@ -127,6 +132,7 @@ function toEventData(
 ): CreateEventData {
   return {
     clubId: form.clubId,
+    festId: form.festId || null,
     title: form.title.trim(),
     description: form.description.trim() || undefined,
     categoryId: form.categoryId || undefined,
@@ -155,7 +161,7 @@ function toEventData(
  * Creating and editing events, in four steps. Editing a published event is
  * allowed; when its time or place changes, registrants are told.
  */
-export function EventForm({ event, preset }: Props) {
+export function EventForm({ event, preset, initialClubId, initialFestId }: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const isEdit = Boolean(event);
@@ -173,7 +179,17 @@ export function EventForm({ event, preset }: Props) {
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [form, setForm] = useState(() => initialForm(event, preset));
+  const [form, setForm] = useState(() =>
+    initialForm(event, preset, { clubId: initialClubId, festId: initialFestId }),
+  );
+  // Fests the organising club can add this event to.
+  const [fests, setFests] = useState<FestSummary[]>([]);
+  useEffect(() => {
+    if (!form.clubId) return;
+    getFestsForClub(form.clubId)
+      .then(setFests)
+      .catch(() => setFests([]));
+  }, [form.clubId]);
   const [questions, setQuestions] = useState<FormQuestion[]>(event?.registration_form ?? preset?.registration_form ?? []);
   const [contacts, setContacts] = useState<EventContact[]>(event?.contacts ?? []);
 
@@ -321,6 +337,16 @@ export function EventForm({ event, preset }: Props) {
             <p className="text-sm text-red-600">You need to be a club lead to create events.</p>
           )}
           <TextField label="Title *" value={form.title} onChange={(e) => set("title", e.target.value)} maxLength={200} placeholder="e.g. Intro to Robotics" />
+          {(fests.length > 0 || form.festId) && (
+            <SelectField label="Part of a fest" value={form.festId} onChange={(e) => set("festId", e.target.value)}>
+              <option value="">Not part of a fest</option>
+              {fests.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </SelectField>
+          )}
           <div className="flex flex-col gap-1.5">
             <label className="text-xs text-text-secondary">Description</label>
             <textarea value={form.description} onChange={(e) => set("description", e.target.value)} rows={5} maxLength={5000} className={`${field} resize-none`} placeholder="What happens, who it's for, what to bring" />

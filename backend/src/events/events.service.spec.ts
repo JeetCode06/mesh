@@ -20,6 +20,7 @@ import { PaymentsService } from '../payments/payments.service';
 import { UsersService } from '../users/users.service';
 import { CollegesService } from '../colleges/colleges.service';
 import { fakeColleges } from '../colleges/colleges.testing';
+import { FestsService } from '../fests/fests.service';
 
 describe('EventsService', () => {
   let service: EventsService;
@@ -31,6 +32,7 @@ describe('EventsService', () => {
         EventsService,
         { provide: InboxService, useValue: { notify: jest.fn() } },
         { provide: CollegesService, useValue: fakeColleges() },
+        { provide: FestsService, useValue: { assertCanAddEvent: jest.fn() } },
         {
           provide: getRepositoryToken(Event),
           useValue: {
