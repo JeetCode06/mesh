@@ -31,8 +31,14 @@ jobs:
         working-directory: web
 
   codeql:
+    # Code scanning is free for public repositories only; while the repository
+    # is private this job is skipped, and it starts on its own at launch.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
+    # Listing permissions drops the defaults, so checkout needs contents: read.
     permissions:
+      actions: read
+      contents: read
       security-events: write
     steps:
       - uses: actions/checkout@v4
