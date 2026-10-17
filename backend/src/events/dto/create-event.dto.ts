@@ -25,6 +25,7 @@ import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import { EventStatus, EventVisibility } from '../entities/event.entity';
 import { IsSafeHttpsUrl } from '../../common/utils/validate-url';
+import { EventAudience } from '../event-audience';
 
 function IsAfter(sibling: string, options?: ValidationOptions) {
   return function (object: object, propertyName: string) {
@@ -182,6 +183,26 @@ export class CreateEventDto {
   @IsEnum(EventVisibility)
   @IsOptional()
   visibility?: EventVisibility;
+
+  @ApiProperty({
+    required: false,
+    enum: EventAudience,
+    description: 'Who can come: the college, chosen colleges too, or everyone',
+  })
+  @IsEnum(EventAudience)
+  @IsOptional()
+  audience?: EventAudience;
+
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description: "With audience 'colleges': the other colleges' ids",
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsUUID('all', { each: true })
+  audienceCollegeIds?: string[];
 
   @ApiProperty({
     required: false,

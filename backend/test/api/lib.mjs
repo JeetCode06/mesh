@@ -77,3 +77,22 @@ export async function dbQuery(sql, params = []) {
     await client.end();
   }
 }
+
+const TEST_PASSWORD = 'Str0ng!passw0rd-for-tests';
+
+/**
+ * A new student signed up with a password and verified the way a person
+ * would (the code is read from the test database). Pass `college` the first
+ * time a domain is used, to add that college. Returns their access token.
+ */
+export async function newStudent(email, college) {
+  const res = await call('POST', '/auth/signup', null, { name: email.split('@')[0], email, password: TEST_PASSWORD, ...(college ? { college } : {}) });
+  if (res.status !== 201) throw new Error(`Sign-up failed for ${email} (${res.status}): ${JSON.stringify(res.data)}`);
+  const token = (await call('POST', '/auth/login', null, { email, password: TEST_PASSWORD })).data.access_token;
+  const [{ token: otp }] = await dbQuery(
+    `SELECT t.token FROM verification_tokens t JOIN users u ON u.id = t.user_id WHERE u.email = $1 ORDER BY t.created_at DESC LIMIT 1`,
+    [email],
+  );
+  await call('POST', '/auth/verify-email', token, { otp });
+  return (await call('POST', '/auth/login', null, { email, password: TEST_PASSWORD })).data.access_token;
+}

@@ -98,7 +98,13 @@ await call('POST', `/webhooks/${hook.data.id}/ping`, lead);
 const before = received.filter((r) => r.type === 'ping').length;
 const retried = await waitFor(() => received.filter((r) => r.type === 'ping').length > before, 30000);
 check('a failed delivery is retried', !!retried);
-const log = (await call('GET', `/webhooks/${hook.data.id}/deliveries`, lead)).data;
+// The receiver sees the retry a moment before the server logs it.
+let log = [];
+for (let i = 0; i < 25; i++) {
+  log = (await call('GET', `/webhooks/${hook.data.id}/deliveries`, lead)).data;
+  if (log.some((d) => d.ok && d.attempt === 2)) break;
+  await sleep(200);
+}
 check('delivery log shows the failure and the retry', log.some((d) => !d.ok && d.status_code === 500) && log.some((d) => d.ok && d.attempt === 2), JSON.stringify(log.slice(0, 3).map((d) => [d.event, d.attempt, d.status_code])));
 
 check('pause', (await call('PATCH', `/webhooks/${hook.data.id}`, lead, { active: false })).data?.active === false);

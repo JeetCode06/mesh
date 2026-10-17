@@ -7,10 +7,12 @@ export async function getClubs(
   limit = 30,
   /** A college's slug; leave out for every college. */
   college?: string,
+  /** Part of a club's name. */
+  q?: string,
 ): Promise<PaginatedResult<Club>> {
   const res = await apiClient.get<ApiEnvelope<PaginatedResult<Club>>>(
     "/clubs",
-    { params: { page, limit, ...(college ? { college } : {}) } },
+    { params: { page, limit, ...(college ? { college } : {}), ...(q ? { q } : {}) } },
   );
   return res.data.data;
 }

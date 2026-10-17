@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { ApiEnvelope, Event, EventContact, EventVisibility, FormAnswers, FormQuestion, OrganiserRegistration, PaginatedResult, Registration, CalendarEvent, CohostView } from "./types";
+import type { ApiEnvelope, Event, EventAudience, EventContact, EventVisibility, FormAnswers, FormQuestion, OrganiserRegistration, PaginatedResult, Registration, CalendarEvent, CohostView } from "./types";
 
 export interface EventsQuery {
   page?: number;
@@ -8,6 +8,10 @@ export interface EventsQuery {
   category?: string;
   /** A college's slug; leave out for every college. */
   college?: string;
+  /** A state, e.g. "Kerala". */
+  state?: string;
+  /** Only events open to every college. */
+  open?: boolean;
 }
 
 export async function getEvents(query: EventsQuery = {}): Promise<PaginatedResult<Event>> {
@@ -17,6 +21,8 @@ export async function getEvents(query: EventsQuery = {}): Promise<PaginatedResul
   if (query.timeframe) params.set("timeframe", query.timeframe);
   if (query.category) params.set("category", query.category);
   if (query.college) params.set("college", query.college);
+  if (query.state) params.set("state", query.state);
+  if (query.open) params.set("open", "true");
 
   const response = await apiClient.get<ApiEnvelope<PaginatedResult<Event>>>(
     `/events?${params.toString()}`,
@@ -48,6 +54,8 @@ export interface CreateEventData {
   venueRoomId?: string | null;
   contacts?: EventContact[];
   visibility?: EventVisibility;
+  audience?: EventAudience;
+  audienceCollegeIds?: string[];
   registrationForm?: FormQuestion[];
   requiresApproval?: boolean;
 }

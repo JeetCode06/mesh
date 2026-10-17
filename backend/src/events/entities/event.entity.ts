@@ -14,6 +14,7 @@ import { VenueRoom } from '../../venues/entities/venue.entity';
 import type { FormQuestion } from '../../common/forms/form';
 import { Registration } from '../../registrations/entities/registration.entity';
 import { EventSeries } from '../../series/entities/event-series.entity';
+import { EventAudience } from '../event-audience';
 
 /** Who can find the event: everyone, the club's members, or link holders. */
 export enum EventVisibility {
@@ -157,6 +158,14 @@ export class Event {
 
   @Column({ type: 'varchar', length: 20, default: EventVisibility.PUBLIC })
   visibility: EventVisibility;
+
+  /** Who can come: its own college, chosen colleges too, or everyone. */
+  @Column({ type: 'varchar', length: 10, default: EventAudience.COLLEGE })
+  audience: EventAudience;
+
+  /** The extra colleges when audience is 'colleges'. */
+  @Column({ type: 'uuid', array: true, default: () => "'{}'" })
+  audience_college_ids: string[];
 
   @Column({ type: 'jsonb', default: [] })
   registration_form: FormQuestion[];

@@ -20,6 +20,7 @@ import type {
   Event,
   EventCategory,
   EventContact,
+  EventAudience,
   EventVisibility,
   FormQuestion,
   RoomClash,
@@ -28,6 +29,7 @@ import type {
 import { Switch } from "@/components/switch";
 import { useMeta } from "@/lib/meta/meta-context";
 import { AddRoom } from "@/components/add-room";
+import { CollegePicker, type PickedCollege } from "@/components/college-picker";
 
 interface Props {
   event?: Event;
@@ -36,6 +38,12 @@ interface Props {
 }
 
 type Where = "room" | "other" | "online";
+
+const AUDIENCES: Array<{ value: EventAudience; label: string; hint: string }> = [
+  { value: "college", label: "My college only", hint: "Your college's students" },
+  { value: "colleges", label: "Chosen colleges", hint: "Yours and the ones you pick" },
+  { value: "open", label: "Every college", hint: "Anyone on Mesh" },
+];
 
 const STEPS = ["Basics", "When & where", "Registration", "Review"] as const;
 
@@ -68,6 +76,9 @@ function initialForm(event?: Event, preset?: EventFormat) {
   capacity: event?.capacity ? String(event.capacity) : preset?.capacity === undefined ? "100" : String(preset.capacity),
   price: asText(event?.price, asText(preset?.price, "0")),
   visibility: (event?.visibility ?? preset?.visibility ?? "public") as EventVisibility,
+  audience: (event?.audience ?? "college") as EventAudience,
+  // The chosen colleges, with names to show (the event page lists them).
+  audienceColleges: (event?.audience_colleges ?? []).filter((c) => event?.audience_college_ids.includes(c.id)) as PickedCollege[],
   requiresApproval: event?.requires_approval ?? preset?.requires_approval ?? false,
   allowTeams: event?.allow_teams ?? preset?.allow_teams ?? false,
   maxTeamSize: asText(event?.max_team_size, asText(preset?.max_team_size, "4")),
@@ -87,6 +98,7 @@ function stepProblem(step: number, form: FormState, questions: FormQuestion[], c
   if (step === 2) {
     if (!(Number(form.capacity) >= 0)) return "Capacity must be a number (0 for no limit).";
     if (Number(form.price) < 0) return "The fee cannot be negative.";
+    if (form.audience === "colleges" && form.audienceColleges.length === 0) return "Choose the colleges that can come.";
     const bad = cleanForm(questions).find(
       (q) => (q.type === "single_choice" || q.type === "multiple_choice") && (q.options?.length ?? 0) < 2,
     );
@@ -128,6 +140,8 @@ function toEventData(
     capacity: Number(form.capacity),
     price: Number(form.price) || 0,
     visibility: form.visibility,
+    audience: form.audience,
+    audienceCollegeIds: form.audience === "colleges" ? form.audienceColleges.map((c) => c.id) : [],
     requiresApproval: form.requiresApproval,
     registrationForm: cleanForm(questions),
     contacts: contacts.filter((c) => c.name.trim()),
@@ -145,7 +159,10 @@ export function EventForm({ event, preset }: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const isEdit = Boolean(event);
-  const collegeSlug = useMeta()?.college?.slug;
+  const myCollege = useMeta()?.college;
+  const collegeSlug = myCollege?.slug;
+  const collegeName = myCollege?.short_name;
+  const collegeId = myCollege?.id;
 
   const [step, setStep] = useState(0);
   const [categories, setCategories] = useState<EventCategory[]>([]);
@@ -426,6 +443,32 @@ export function EventForm({ event, preset }: Props) {
             <option value="members">Club members only</option>
             <option value="link">Anyone with the link (not listed)</option>
           </SelectField>
+          <div className="space-y-2">
+            <p className="text-xs text-text-secondary">Who can come</p>
+            <div className="grid grid-cols-3 gap-2">
+              {AUDIENCES.map((a) => (
+                <button
+                  key={a.value}
+                  type="button"
+                  onClick={() => set("audience", a.value)}
+                  className={`rounded-xl border px-3 py-2 text-left text-sm transition ${form.audience === a.value ? "border-primary bg-primary/5 text-text-primary" : "border-divider text-text-secondary"}`}
+                >
+                  <span className="block font-medium">{a.value === "college" ? `${collegeName ?? "My college"} only` : a.label}</span>
+                  <span className="block text-xs text-text-secondary">{a.hint}</span>
+                </button>
+              ))}
+            </div>
+            {form.audience === "colleges" && (
+              <CollegePicker
+                value={form.audienceColleges}
+                onChange={(colleges) => set("audienceColleges", colleges)}
+                exclude={collegeId ? [collegeId] : []}
+              />
+            )}
+            {form.audience !== "open" && (
+              <p className="text-xs text-text-secondary">Clubs you co-host with bring their college along.</p>
+            )}
+          </div>
           <Switch boxed label="Approve each registration" hint="People apply, and you choose who gets a seat." on={form.requiresApproval} onChange={(v) => set("requiresApproval", v)} />
           <Switch boxed label="Team registration" hint="Teams register together, up to the size you set." on={form.allowTeams} onChange={(v) => set("allowTeams", v)} />
           {form.allowTeams && (
@@ -466,6 +509,11 @@ export function EventForm({ event, preset }: Props) {
             {Number(form.capacity) > 0 ? `${form.capacity} seats` : "No seat limit"} · {Number(form.price) > 0 ? `₹${form.price}` : "Free"}
             {form.requiresApproval ? " · needs approval" : ""}
             {form.visibility === "members" ? " · members only" : form.visibility === "link" ? " · unlisted" : ""}
+            {form.audience === "open"
+              ? " · open to every college"
+              : form.audience === "colleges"
+                ? ` · also ${form.audienceColleges.map((c) => c.short_name).join(", ")}`
+                : ""}
           </p>
           <p className="text-text-secondary">{cleanForm(questions).length} registration question(s)</p>
           {isEdit && event?.status === "published" && (

@@ -81,10 +81,21 @@ export interface Event {
   can_manage?: boolean;
   /** Clubs running the event with its host. */
   cohosts?: Array<{ id: string; name: string; logo_url: string | null }>;
+  /** Who can come; see EventAudience. */
+  audience: EventAudience;
+  /** With audience "colleges": the other colleges chosen. */
+  audience_college_ids: string[];
+  /** On the event page: the colleges that can come (empty means everyone). */
+  audience_colleges?: Array<CollegeRef & { id: string; name: string }>;
+  /** On the event page: whether the viewer may register (null signed out). */
+  can_attend?: boolean | null;
   created_at: string;
 }
 
 export type EventVisibility = "public" | "members" | "link";
+
+/** Its own college only, chosen colleges too, or every college on Mesh. */
+export type EventAudience = "college" | "colleges" | "open";
 
 export interface EventContact {
   name: string;
@@ -196,6 +207,8 @@ export interface CollegeRef {
   slug: string;
   short_name: string;
   name?: string;
+  city?: string | null;
+  state?: string | null;
 }
 
 export interface Club {

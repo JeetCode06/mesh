@@ -58,12 +58,27 @@ export function CohostsCard({ eventId, hostClubId }: { eventId: string; hostClub
   const { toast } = useToast();
   const [view, setView] = useState<CohostView | null>(null);
   const [clubs, setClubs] = useState<Club[]>([]);
-  const [pick, setPick] = useState("");
+  const [q, setQ] = useState("");
 
   useEffect(() => {
     getCohosts(eventId).then(setView).catch(() => {});
-    getClubs(1, 100).then((r) => setClubs(r.data)).catch(() => {});
   }, [eventId]);
+
+  // Clubs from any college, found by name.
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      getClubs(1, 8, undefined, term)
+        .then((r) => !cancelled && setClubs(r.data))
+        .catch(() => {});
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [q]);
 
   async function run(p: Promise<CohostView>, done?: string) {
     try {
@@ -76,14 +91,15 @@ export function CohostsCard({ eventId, hostClubId }: { eventId: string; hostClub
 
   if (!view) return null;
   const taken = new Set([hostClubId, ...view.cohosts.map((c) => c.club.id)]);
-  const options = clubs.filter((c) => !taken.has(c.id));
+  const options = q.trim().length < 2 ? [] : clubs.filter((c) => !taken.has(c.id));
 
   return (
     <div className={`${card} p-4 space-y-3`}>
       <p className="text-sm font-semibold text-text-primary">Co-hosts</p>
       <p className="text-xs text-text-secondary">
-        Run this event with another club. Once they accept, their core team can manage registrants, check-in, polls,
-        volunteers, paperwork and certificates. Payments and the budget stay with your club.
+        Run this event with another club, from your college or any other. Once they accept, their core team can manage
+        registrants, check-in, polls, volunteers, paperwork and certificates, and their college&apos;s students can come.
+        Payments and the budget stay with your club.
       </p>
       {view.cohosts.length > 0 && (
         <ul className="space-y-1.5">
@@ -106,20 +122,35 @@ export function CohostsCard({ eventId, hostClubId }: { eventId: string; hostClub
           ))}
         </ul>
       )}
-      {view.can_invite && options.length > 0 && (
-        <div className="flex gap-2">
-          <select value={pick} onChange={(e) => setPick(e.target.value)} className="h-9 flex-1 rounded-lg border border-divider bg-surface-card px-2 text-sm" aria-label="Club to invite">
-            <option value="">Invite a club…</option>
-            {options.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          <button
-            type="button"
-            disabled={!pick}
-            onClick={() => void run(inviteCohost(eventId, pick), "Invitation sent.").then(() => setPick(""))}
-            className="rounded-lg bg-primary px-4 text-xs font-semibold text-white disabled:opacity-50"
-          >
-            Invite
-          </button>
+      {view.can_invite && (
+        <div className="space-y-2">
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Invite a club: search by name"
+            className="h-9 w-full rounded-lg border border-divider bg-surface-card px-3 text-sm outline-none focus:border-primary"
+            aria-label="Search clubs to invite"
+          />
+          {options.length > 0 && (
+            <ul className="divide-y divide-divider rounded-lg border border-divider">
+              {options.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                  <span className="min-w-0 truncate text-text-primary">
+                    {c.name}
+                    {c.college && <span className="text-text-secondary"> · {c.college.short_name}</span>}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void run(inviteCohost(eventId, c.id), "Invitation sent.").then(() => setQ(""))}
+                    className="shrink-0 rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-white"
+                  >
+                    Invite
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </div>

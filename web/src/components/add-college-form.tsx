@@ -7,14 +7,8 @@ import { SelectField } from "@/components/select-field";
 import { Button } from "@/components/button";
 
 import type { NewCollegeInput as NewCollege } from "@/lib/api/auth";
+import { INDIAN_STATES } from "@/lib/india";
 
-const STATES = [
-  "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana",
-  "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur",
-  "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana",
-  "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Andaman and Nicobar Islands", "Chandigarh",
-  "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry",
-];
 
 /**
  * Shown when someone signs in with an email from a college Mesh doesn't know:
@@ -89,7 +83,7 @@ export function AddCollegeForm({
             <option value="" disabled>
               Choose
             </option>
-            {STATES.map((s) => (
+            {INDIAN_STATES.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>

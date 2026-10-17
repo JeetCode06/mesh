@@ -1,3 +1,10 @@
+jest.mock('../events/event-audience', () => ({
+  ...jest.requireActual('../events/event-audience'),
+  // Who may come is covered by the API suite; here everyone may.
+  assertCanAttend: jest.fn().mockResolvedValue(undefined),
+  canAttend: jest.fn().mockResolvedValue(true),
+  audienceCollegeIds: jest.fn().mockResolvedValue(null),
+}));
 import {
   BadRequestException,
   ConflictException,

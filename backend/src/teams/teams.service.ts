@@ -13,6 +13,7 @@ import { Event } from '../events/entities/event.entity';
 import { User } from '../users/entities/user.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { InboxService } from '../inbox/inbox.service';
+import { assertCanAttend } from '../events/event-audience';
 
 /** A team as its members see it. */
 function toTeamView(team: Team, userId: string) {
@@ -61,6 +62,7 @@ export class TeamsService {
     if (!event.allow_teams) {
       throw new BadRequestException('This event is for individuals only.');
     }
+    await assertCanAttend(this.dataSource.manager, event, userId);
     await this.assertNotInAnotherTeam(this.dataSource.manager, userId, eventId);
 
     const team = await this.teamRepo.save({
@@ -164,6 +166,8 @@ export class TeamsService {
       const event = await manager
         .getRepository(Event)
         .findOneBy({ id: team.event_id });
+      // Teammates must be able to come too.
+      if (event) await assertCanAttend(manager, event, currentUserId);
       const accepted = await memberRepo.count({
         where: { team_id: team.id, status: TeamMemberStatus.ACCEPTED },
       });

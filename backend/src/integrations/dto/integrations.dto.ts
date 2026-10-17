@@ -75,6 +75,17 @@ export class PublicEventsQueryDto {
   @Matches(/^[a-z0-9-]{1,40}$/)
   college?: string;
 
+  /** Colleges in this state, e.g. "Kerala". */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  state?: string;
+
+  /** "true": only events open to every college. */
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  open?: 'true' | 'false';
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()

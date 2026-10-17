@@ -8,6 +8,7 @@ import { getFollowedClubs } from "@/lib/api/clubs";
 import { EventCard } from "@/components/event-card";
 import { CollegeScopeSwitch } from "@/components/college-scope-switch";
 import { useCollegeScope } from "@/lib/college-scope";
+import { INDIAN_STATES } from "@/lib/india";
 import type { Event } from "@/lib/api/types";
 
 const TIMEFRAMES = [
@@ -29,6 +30,9 @@ export default function EventsPage() {
   const [timeframe, setTimeframe] = useState<Timeframe>(undefined);
   const [search, setSearch] = useState("");
   const scope = useCollegeScope();
+  // Across colleges: only events open to everyone, and/or one state.
+  const [openOnly, setOpenOnly] = useState(false);
+  const [region, setRegion] = useState("");
 
   useEffect(() => {
     if (state.status === "unauthenticated") router.replace("/login");
@@ -43,11 +47,16 @@ export default function EventsPage() {
 
   useEffect(() => {
     if (state.status !== "authenticated" || !scope.ready) return;
-    getEvents({ timeframe, limit: 50, college: scope.slug })
+    getEvents({
+      timeframe,
+      limit: 50,
+      college: scope.slug,
+      ...(scope.all ? { open: openOnly, state: region || undefined } : {}),
+    })
       .then((result) => setEvents(result.data))
       .catch(() => setEvents([]))
       .finally(() => setLoading(false));
-  }, [state.status, timeframe, scope.ready, scope.slug]);
+  }, [state.status, timeframe, scope.ready, scope.slug, scope.all, openOnly, region]);
 
   const filtered = useMemo(() => {
     if (!search.trim()) return events;
@@ -90,6 +99,39 @@ export default function EventsPage() {
               />
             )}
           </div>
+
+          {/* Across colleges: open to everyone, by state */}
+          {scope.all && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={openOnly}
+                onClick={() => {
+                  setLoading(true);
+                  setOpenOnly((v) => !v);
+                }}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${openOnly ? "bg-primary text-white" : "bg-white/10 text-white/70 hover:bg-white/20"}`}
+              >
+                Open to everyone
+              </button>
+              <select
+                value={region}
+                onChange={(e) => {
+                  setLoading(true);
+                  setRegion(e.target.value);
+                }}
+                aria-label="State"
+                className="h-8 rounded-full border-0 bg-white/10 px-3 text-xs text-white outline-none"
+              >
+                <option value="" className="text-text-primary">All of India</option>
+                {INDIAN_STATES.map((s) => (
+                  <option key={s} value={s} className="text-text-primary">
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Timeframe filter */}
           <div className="mt-5 flex gap-2 overflow-x-auto pb-1 scrollbar-none">

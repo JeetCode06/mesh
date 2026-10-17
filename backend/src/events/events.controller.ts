@@ -47,8 +47,8 @@ export class EventsController {
   // ── Public event listing (with optional timeframe filter) ──
   @Get()
   @UseGuards(OptionalJwtAuthGuard)
-  findAll(@Query() query: QueryEventsDto) {
-    return this.eventsService.findAll(query);
+  findAll(@Query() query: QueryEventsDto, @Request() req: ExpressRequest) {
+    return this.eventsService.findAll(query, req.user?.id);
   }
 
   // All named GET routes MUST appear before @Get(':id')

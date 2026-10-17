@@ -34,6 +34,8 @@ function publicEvent(e: Event) {
     category: e.category ? e.category.name : null,
     club: e.club ? { id: e.club.id, name: e.club.name } : { id: e.club_id },
     college: publicCollege(e.club?.college),
+    // 'college' (its own), 'colleges' (some), or 'open' (anyone on Mesh).
+    audience: e.audience,
     url: web() ? `${web()}/events/${e.id}` : null,
   };
 }
@@ -79,6 +81,8 @@ export class PublicApiService {
     to?: string;
     club_id?: string;
     college?: string;
+    state?: string;
+    open?: string;
     limit?: number;
   }) {
     const qb = this.eventRepo
@@ -96,6 +100,8 @@ export class PublicApiService {
     if (q.to) qb.andWhere('e.start_time <= :to', { to: new Date(q.to) });
     if (q.college)
       qb.andWhere('college.slug = :college', { college: q.college });
+    if (q.state) qb.andWhere('college.state ILIKE :state', { state: q.state });
+    if (q.open === 'true') qb.andWhere(`e.audience = 'open'`);
     if (q.club_id) {
       qb.andWhere(
         `(e.club_id = :club OR e.id IN (SELECT c.event_id FROM event_cohosts c WHERE c.club_id = :club AND c.status = 'accepted'))`,

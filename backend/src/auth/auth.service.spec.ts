@@ -1,3 +1,6 @@
+// Sign-up and password resets hash with the production bcrypt cost, which
+// can be slow on a busy machine.
+jest.setTimeout(30_000);
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {

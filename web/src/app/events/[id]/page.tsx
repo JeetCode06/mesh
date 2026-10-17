@@ -102,6 +102,14 @@ export default function EventDetailPage() {
             {event.allow_teams && (
               <MetaRow label="Teams" value={`Up to ${event.max_team_size} members`} />
             )}
+            <MetaRow
+              label="Who can come"
+              value={
+                event.audience === "open" || !event.audience_colleges?.length
+                  ? "Students from every college"
+                  : `Students of ${event.audience_colleges.map((c) => c.short_name).join(", ")}`
+              }
+            />
           </div>
 
           {event.can_manage && (
@@ -185,14 +193,20 @@ export default function EventDetailPage() {
               <p className="text-xs text-text-secondary">{spotsLeft} spots remaining</p>
             )}
           </div>
-          <button
-            type="button"
-            disabled={!isOpen}
-            onClick={() => setShowModal(true)}
-            className="h-[52px] px-8 rounded-[14px] bg-primary text-white text-sm font-medium transition hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {!isOpen ? "Closed" : isSoldOut ? "Join waitlist" : event.requires_approval ? "Apply" : "Register"}
-          </button>
+          {event.can_attend === false ? (
+            <p className="max-w-[60%] text-right text-xs text-text-secondary">
+              Open to students of {event.audience_colleges?.map((c) => c.short_name).join(", ")} only.
+            </p>
+          ) : (
+            <button
+              type="button"
+              disabled={!isOpen}
+              onClick={() => setShowModal(true)}
+              className="h-[52px] px-8 rounded-[14px] bg-primary text-white text-sm font-medium transition hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {!isOpen ? "Closed" : isSoldOut ? "Join waitlist" : event.requires_approval ? "Apply" : "Register"}
+            </button>
+          )}
         </div>
       </main>
 

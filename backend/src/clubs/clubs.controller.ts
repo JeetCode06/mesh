@@ -40,6 +40,7 @@ export class ClubsController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('college') college?: string,
+    @Query('q') q?: string,
   ) {
     // cap clubs list limit to prevent timeout attacks
     const parsedLimit = limit ? parseInt(limit, 10) : 20;
@@ -47,7 +48,13 @@ export class ClubsController {
     const slug =
       college && /^[a-z0-9-]{1,40}$/.test(college) ? college : undefined;
 
-    return this.clubsService.findAll(Number(page) || 1, safeLimit, slug);
+    const search = q?.trim().slice(0, 80) || undefined;
+    return this.clubsService.findAll(
+      Number(page) || 1,
+      safeLimit,
+      slug,
+      search,
+    );
   }
 
   // MUST appear before @Get(':clubId')

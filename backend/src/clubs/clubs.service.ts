@@ -7,7 +7,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull } from 'typeorm';
+import { Repository, IsNull, ILike } from 'typeorm';
 import { Club } from './entities/club.entity';
 import {
   ClubMembership,
@@ -89,16 +89,23 @@ export class ClubsService {
     }
   }
 
-  /** Clubs, alphabetically; `college` (a slug) narrows to one college. */
+  /**
+   * Clubs, alphabetically; `college` (a slug) narrows to one college and `q`
+   * searches names.
+   */
   async findAll(
     page = 1,
     limit = 20,
     college?: string,
+    q?: string,
   ): Promise<PaginatedResult<Club>> {
     const result = await paginateRepository(
       this.clubRepo,
       {
-        where: college ? { college: { slug: college } } : {},
+        where: {
+          ...(college ? { college: { slug: college } } : {}),
+          ...(q ? { name: ILike(`%${q}%`) } : {}),
+        },
         relations: ['college'],
         order: { name: 'ASC' },
       },

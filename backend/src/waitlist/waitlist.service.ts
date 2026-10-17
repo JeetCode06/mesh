@@ -12,6 +12,7 @@ import { Waitlist } from '../registrations/entities/waitlist.entity';
 import { Registration } from '../registrations/entities/registration.entity';
 import { Event } from '../events/entities/event.entity';
 import { RegistrationStatus } from '../common/enums/registration-status.enum';
+import { assertCanAttend } from '../events/event-audience';
 
 @Injectable()
 export class WaitlistService {
@@ -33,6 +34,7 @@ export class WaitlistService {
   async join(eventId: string, userId: string): Promise<Waitlist> {
     const event = await this.eventRepo.findOne({ where: { id: eventId } });
     if (!event) throw new NotFoundException('Event not found');
+    await assertCanAttend(this.eventRepo.manager, event, userId);
 
     if (event.capacity === 0) {
       throw new BadRequestException(

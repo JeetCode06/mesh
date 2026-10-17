@@ -1,3 +1,10 @@
+jest.mock('./event-audience', () => ({
+  ...jest.requireActual('./event-audience'),
+  // Who may come is covered by the API suite; here everyone may.
+  assertCanAttend: jest.fn().mockResolvedValue(undefined),
+  canAttend: jest.fn().mockResolvedValue(true),
+  audienceCollegeIds: jest.fn().mockResolvedValue(null),
+}));
 import { IntegrationsService } from '../integrations/integrations.service';
 import { InboxService } from '../inbox/inbox.service';
 import { VenuesService } from '../venues/venues.service';
@@ -11,6 +18,8 @@ import { Registration } from '../registrations/entities/registration.entity';
 import { ClubsService } from '../clubs/clubs.service';
 import { PaymentsService } from '../payments/payments.service';
 import { UsersService } from '../users/users.service';
+import { CollegesService } from '../colleges/colleges.service';
+import { fakeColleges } from '../colleges/colleges.testing';
 
 describe('EventsService', () => {
   let service: EventsService;
@@ -21,6 +30,7 @@ describe('EventsService', () => {
         { provide: IntegrationsService, useValue: { emit: jest.fn() } },
         EventsService,
         { provide: InboxService, useValue: { notify: jest.fn() } },
+        { provide: CollegesService, useValue: fakeColleges() },
         {
           provide: getRepositoryToken(Event),
           useValue: {

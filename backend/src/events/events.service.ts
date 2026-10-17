@@ -31,6 +31,13 @@ import { RegistrationStatus } from '../common/enums/registration-status.enum';
 import { ClubsService } from '../clubs/clubs.service';
 import { PaymentsService } from '../payments/payments.service';
 import { UsersService } from '../users/users.service';
+import {
+  attendableBy,
+  audienceCollegeIds,
+  canAttend,
+  EventAudience,
+} from './event-audience';
+import { CollegesService } from '../colleges/colleges.service';
 
 /** List views never carry the meeting link; see findForViewer. */
 const withoutMeetingLink = (event: Event): Event => ({
@@ -80,7 +87,14 @@ function checkNewEvent(dto: CreateEventDto): void {
 }
 
 /** The college details shown beside events and clubs from many colleges. */
-const COLLEGE_FIELDS = ['id', 'slug', 'short_name', 'name'] as const;
+const COLLEGE_FIELDS = [
+  'id',
+  'slug',
+  'short_name',
+  'name',
+  'city',
+  'state',
+] as const;
 
 /** Where an event's status may go next. */
 const STATUS_TRANSITIONS: Record<EventStatus, EventStatus[]> = {
@@ -153,6 +167,7 @@ export class EventsService {
     private venuesService: VenuesService,
     private inbox: InboxService,
     private integrations: IntegrationsService,
+    private colleges: CollegesService,
   ) {}
   /** Tells the host club's webhooks an event went live. */
   private emitPublished(e: Event) {
@@ -210,6 +225,7 @@ export class EventsService {
       ...placement,
       contacts: dto.contacts ?? [],
       visibility: dto.visibility ?? EventVisibility.PUBLIC,
+      ...(await this.audienceFields(dto.audience, dto.audienceCollegeIds)),
       registration_form: validateForm(dto.registrationForm),
       requires_approval: dto.requiresApproval ?? false,
       price: dto.price,
@@ -238,8 +254,15 @@ export class EventsService {
     return saved;
   }
 
-  async findAll(query: QueryEventsDto) {
+  /**
+   * Published public events. For a signed-in student, only events they may
+   * come to (their college's, ones open to it, and open-to-all ones).
+   */
+  async findAll(query: QueryEventsDto, viewerId?: string) {
     const { page = 1, limit = 20, category, club_id } = query;
+    const viewerCollege = viewerId
+      ? (await this.colleges.forUser(viewerId))?.id
+      : undefined;
 
     const qb = this.eventsRepo
       .createQueryBuilder('event')
@@ -263,6 +286,14 @@ export class EventsService {
     }
     if (query.college) {
       qb.andWhere('college.slug = :college', { college: query.college });
+    }
+    if (viewerCollege) qb.andWhere(attendableBy('event'), { viewerCollege });
+    if (query.state)
+      qb.andWhere('college.state ILIKE :state', { state: query.state });
+    if (query.city)
+      qb.andWhere('college.city ILIKE :city', { city: query.city });
+    if (query.open === 'true') {
+      qb.andWhere('event.audience = :open', { open: EventAudience.OPEN });
     }
     if (category)
       qb.andWhere('category.name ILIKE :category', {
@@ -349,6 +380,10 @@ export class EventsService {
       .orderBy('e.start_time', 'ASC')
       .take(500);
     if (college) qb.andWhere('college.slug = :college', { college });
+    const viewerCollege = viewerId
+      ? (await this.colleges.forUser(viewerId))?.id
+      : undefined;
+    if (viewerCollege) qb.andWhere(attendableBy('e'), { viewerCollege });
     if (myClubs.length) {
       qb.andWhere(
         `(e.visibility = :public OR (e.visibility = :members AND (e.club_id IN (:...mine) OR e.id IN (
@@ -425,6 +460,13 @@ export class EventsService {
       can_manage: boolean;
       meeting_link_from: Date | null;
       cohosts: Array<{ id: string; name: string; logo_url: string | null }>;
+      audience_colleges: Array<{
+        id: string;
+        slug: string;
+        short_name: string;
+        name: string;
+      }>;
+      can_attend: boolean | null;
     }
   > {
     const event = await this.eventsRepo.findOne({
@@ -487,7 +529,47 @@ export class EventsService {
           name: c.club.name,
           logo_url: c.club.logo_url ?? null,
         })),
+      audience_colleges: await this.audienceColleges(event),
+      // Whether the viewer may register; null when signed out.
+      can_attend: viewerId ? await canAttend(manager, event, viewerId) : null,
     };
+  }
+
+  /** The colleges an event is open to, for showing; empty means everyone. */
+  private async audienceColleges(event: Event) {
+    const ids = await audienceCollegeIds(this.eventsRepo.manager, event);
+    if (!ids) return [];
+    return (await Promise.all(ids.map((id) => this.colleges.profile(id)))).map(
+      (c) => ({
+        id: c.id,
+        slug: c.slug,
+        short_name: c.short_name,
+        name: c.name,
+      }),
+    );
+  }
+
+  /** Who can come, checked: the listed colleges must exist. */
+  private async audienceFields(
+    audience: EventAudience | undefined,
+    collegeIds: string[] | undefined,
+  ): Promise<Pick<Event, 'audience' | 'audience_college_ids'>> {
+    const chosen = audience ?? EventAudience.COLLEGE;
+    if (chosen !== EventAudience.COLLEGES) {
+      return { audience: chosen, audience_college_ids: [] };
+    }
+    const ids = [...new Set(collegeIds ?? [])];
+    if (ids.length === 0) {
+      throw new BadRequestException('Choose the colleges that can come.');
+    }
+    const found: Array<{ id: string }> = await this.eventsRepo.manager.query(
+      `SELECT id FROM colleges WHERE id = ANY($1)`,
+      [ids],
+    );
+    if (found.length !== ids.length) {
+      throw new BadRequestException('One of those colleges is not on Mesh.');
+    }
+    return { audience: chosen, audience_college_ids: ids };
   }
 
   /**
@@ -715,6 +797,15 @@ export class EventsService {
     };
 
     applyEventChanges(event, dto);
+    if (dto.audience !== undefined || dto.audienceCollegeIds !== undefined) {
+      Object.assign(
+        event,
+        await this.audienceFields(
+          dto.audience ?? event.audience,
+          dto.audienceCollegeIds ?? event.audience_college_ids,
+        ),
+      );
+    }
     if (placementChanged(dto)) {
       Object.assign(
         event,

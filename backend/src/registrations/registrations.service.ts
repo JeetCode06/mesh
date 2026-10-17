@@ -58,6 +58,7 @@ import {
   paginateRepository,
   PaginatedResult,
 } from '../common/utils/pagination.util';
+import { assertCanAttend } from '../events/event-audience';
 
 const qrCacheKey = (hash: string): string => `qr:${hash}`;
 const qrCacheTtl = (eventEndTime: Date): number =>
@@ -193,6 +194,8 @@ export class RegistrationsService {
       if (event.end_time && new Date(event.end_time) < new Date()) {
         throw new BadRequestException('This event has already ended.');
       }
+      // Their college must be among those the event is open to.
+      await assertCanAttend(queryRunner.manager, event, userId);
       if (event.visibility === EventVisibility.MEMBERS) {
         // Members of the host club and of co-hosting clubs.
         if (!(await isEventClubMember(queryRunner.manager, event, userId))) {
