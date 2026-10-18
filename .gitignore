@@ -15,3 +15,6 @@ backend/test/api/api.log
 
 # Personal launch checklist
 TODO.local.md
+
+# Local handbook for the team (shared by hand, not in the repo)
+handbook.local/
